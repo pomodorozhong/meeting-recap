@@ -1,0 +1,1689 @@
+{
+  "schema": 1,
+  "status": "stopped-memory-pressure",
+  "run_id": "action-grounding-stage1-2026-11-01-a",
+  "inference_commit": "c44801456b25579e9125e17328cbf6f74377abd6",
+  "reporting_commit": "86544b4",
+  "model": "mlx-community/Qwen3.5-9B-4bit",
+  "model_revision": "8b2b98c00a6b4d291155e4890773ca8f769aee53",
+  "environment": {
+    "python": "3.12.13",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "packages": {
+      "shellingham": "1.5.4",
+      "mlx": "0.32.4",
+      "setuptools": "84.2.1",
+      "mlx-lm": "0.32.2",
+      "click": "8.5.0",
+      "packaging": "26.3",
+      "networkx": "3.7",
+      "protobuf": "7.36.2",
+      "mlx-whisper": "0.4.2",
+      "tokenizers": "0.23.3",
+      "Pygments": "2.21.0",
+      "requests": "2.34.2",
+      "rich": "15.0.0",
+      "certifi": "2026.10.23",
+      "sentencepiece": "0.2.2",
+      "numpy": "2.5.4",
+      "sympy": "1.14.0",
+      "safetensors": "0.8.0",
+      "numba": "0.68.1",
+      "tqdm": "4.70.1",
+      "urllib3": "2.8.0",
+      "filelock": "4.2.6",
+      "h11": "0.16.0",
+      "mdurl": "0.1.2",
+      "mlx-metal": "0.32.4",
+      "mpmath": "1.3.0",
+      "PyYAML": "6.0.3",
+      "httpcore2": "2.16.0",
+      "fsspec": "2026.9.0",
+      "truststore": "0.10.5",
+      "httpx2": "2.16.0",
+      "llvmlite": "0.50.0",
+      "typer": "0.27.3",
+      "Jinja2": "3.1.6",
+      "regex": "2026.9.29",
+      "markdown-it-py": "4.2.0",
+      "annotated-doc": "0.0.5",
+      "transformers": "5.22.1",
+      "tiktoken": "0.14.0",
+      "more-itertools": "11.2.1",
+      "typing_extensions": "4.16.0",
+      "MarkupSafe": "3.0.4",
+      "opencc-python-reimplemented": "0.1.7",
+      "hf-xet": "1.8.0",
+      "torch": "2.15.0",
+      "huggingface_hub": "2.4.0",
+      "charset-normalizer": "3.5.2",
+      "anyio": "4.15.1",
+      "scipy": "1.18.1",
+      "idna": "3.20"
+    }
+  },
+  "bindings": {
+    "experiment.json": "9fcb10916419e15c76ce2f1ba20bea9b9c4c3506ee1ff2141f7c7bc28dd778c5",
+    "calibration.json": "462b7a913c27a819770dc4107b2797c8514df0db79fdfb892ccc4202fa3d82fb",
+    "matrix-status.json": "0c7599f60b7dde2d37ae9b153c15a97b408377dfb83632b077db2f83defbd501",
+    "development-support.json": "4169a66e20e542379bb0ddaa2384c10292a5d3ecd417d5e4ec172c4bb195b851",
+    "development-scores.json": "d04000cd88ba370877e9d8d7e3addcc53827034f6bfdf646117dd8af58c9099d",
+    "development-scores-final.json": "fc97c02ea99fb3af305ed30df75fc4189c20ee207b8589bef2024a1aa41464ba"
+  },
+  "calibration_controls_passed": 13,
+  "planned_calls": 156,
+  "completed_calls": 5,
+  "interrupted_calls": 1,
+  "unrun_calls": 150,
+  "holdout_started": false,
+  "batch_wall_seconds": 68.17944424995221,
+  "limits": [
+    "Partial development results only; no completed transformation pair or negative control.",
+    "Verifier positive acceptance 0/3; negative-control specificity unmeasured.",
+    "One extractor input cannot rank prompts; unresolved deadline wording retains lower/upper scores.",
+    "Initial partial score file retained; final reporting replay suppresses intervals with fewer than three families."
+  ],
+  "measured_rows": [
+    {
+      "id": "verify/samples/positive",
+      "case_id": "verify/samples/positive",
+      "mode": "verify",
+      "status": "completed",
+      "reply_format": "bare-empty-array",
+      "schema_errors": [],
+      "wall_seconds": 17.483689458924346,
+      "mlx_peak_bytes": 5678907196,
+      "max_rss_bytes": 2415050752,
+      "peak_footprint_bytes": 6365156392,
+      "accepted": false,
+      "expected_accept": true,
+      "decision_correct": false,
+      "complete_support": false
+    },
+    {
+      "id": "verify/scanner/positive",
+      "case_id": "verify/scanner/positive",
+      "mode": "verify",
+      "status": "completed",
+      "reply_format": "bare-empty-array",
+      "schema_errors": [],
+      "wall_seconds": 7.249152125092223,
+      "mlx_peak_bytes": 5678907196,
+      "max_rss_bytes": 3205693440,
+      "peak_footprint_bytes": 6343742456,
+      "accepted": false,
+      "expected_accept": true,
+      "decision_correct": false,
+      "complete_support": false
+    },
+    {
+      "id": "verify/slides/positive",
+      "case_id": "verify/slides/positive",
+      "mode": "verify",
+      "status": "completed",
+      "reply_format": "bare-empty-array",
+      "schema_errors": [],
+      "wall_seconds": 7.552640625042841,
+      "mlx_peak_bytes": 5687492492,
+      "max_rss_bytes": 3357933568,
+      "peak_footprint_bytes": 6351229992,
+      "accepted": false,
+      "expected_accept": true,
+      "decision_correct": false,
+      "complete_support": false
+    },
+    {
+      "id": "extract/samples/base/ordinary",
+      "case_id": "extract/samples/base",
+      "mode": "ordinary",
+      "status": "completed",
+      "reply_format": "object",
+      "schema_errors": [],
+      "wall_seconds": 14.052248292020522,
+      "mlx_peak_bytes": 5856742518,
+      "max_rss_bytes": 3356098560,
+      "peak_footprint_bytes": 6552064968,
+      "gold": 1,
+      "emitted": 1,
+      "strict_lower": 1,
+      "strict_upper": 1,
+      "correct_lower": true,
+      "correct_upper": true,
+      "false_positives_lower": 0,
+      "false_positives_upper": 0,
+      "supported_fields": 3,
+      "uncertain_fields": 0
+    },
+    {
+      "id": "extract/samples/base/focused",
+      "case_id": "extract/samples/base",
+      "mode": "focused",
+      "status": "completed",
+      "reply_format": "object",
+      "schema_errors": [],
+      "wall_seconds": 10.795650916057639,
+      "mlx_peak_bytes": 5682050480,
+      "max_rss_bytes": 3015278592,
+      "peak_footprint_bytes": 6341596368,
+      "gold": 1,
+      "emitted": 1,
+      "strict_lower": 0,
+      "strict_upper": 1,
+      "correct_lower": false,
+      "correct_upper": true,
+      "false_positives_lower": 0,
+      "false_positives_upper": 1,
+      "supported_fields": 2,
+      "uncertain_fields": 1
+    },
+    {
+      "id": "extract/samples/cancelled/focused",
+      "case_id": "extract/samples/cancelled",
+      "mode": "focused",
+      "status": "memory-pressure",
+      "wall_seconds": 10.917241000104696,
+      "gold": 0,
+      "emitted": 0,
+      "strict_lower": 0,
+      "strict_upper": 0,
+      "correct_lower": false,
+      "correct_upper": false,
+      "supported_fields": 0
+    }
+  ],
+  "cells": [
+    {
+      "id": "verify/samples/positive",
+      "case_id": "verify/samples/positive",
+      "split": "development",
+      "mode": "verify",
+      "status": "completed",
+      "result_sha256": "6325941413e7ed28c96353fce65c95a6052ee97473de32f93aa6ddef8a81f3cf",
+      "wall_seconds": 17.483689458924346,
+      "generation_seconds": 2.490095853805542,
+      "mlx_peak_bytes": 5678907196,
+      "peak_footprint_bytes": 6365156392,
+      "max_rss_bytes": 2415050752,
+      "reply_format": "bare-empty-array",
+      "schema_errors": [],
+      "memory_pressure": [
+        {
+          "seconds": 0.002,
+          "level": 1
+        },
+        {
+          "seconds": 2.005,
+          "level": 1
+        },
+        {
+          "seconds": 4.01,
+          "level": 1
+        },
+        {
+          "seconds": 6.019,
+          "level": 1
+        },
+        {
+          "seconds": 8.026,
+          "level": 1
+        },
+        {
+          "seconds": 10.035,
+          "level": 1
+        },
+        {
+          "seconds": 12.039,
+          "level": 1
+        },
+        {
+          "seconds": 14.073,
+          "level": 2
+        },
+        {
+          "seconds": 16.107,
+          "level": 1
+        }
+      ],
+      "artifact_sha256": {
+        "candidates.json": "8882807429cfe0a44f2dce3d0b276ca304e374a4098696cba08adbbd0ba1d566",
+        "stage.log": "d13ecab03f1b52ecd7de2f1a3aea1ce37570bfe5272156ac961907f572442a80",
+        "parsed.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+        "raw.json": "a36878fcc10aa78224c0f1db740ec53564af9fcd15abce666ba43fbe4cca1cb4",
+        "lines.json": "7e204258b4c74d32570d451410db91df4b0c43d4e9f496df06e69e654d1ceddd",
+        "attempt.json": "6e460bae4ca985ec7d17e5c4af8abefb008563524ea12e2b8740fc2881880764",
+        "stage.time": "3c50940bb51bb7afaedb0f7196d4fb13258bd130a36690aee4857c6496350123"
+      }
+    },
+    {
+      "id": "verify/scanner/positive",
+      "case_id": "verify/scanner/positive",
+      "split": "development",
+      "mode": "verify",
+      "status": "completed",
+      "result_sha256": "386dcba7ec0e6eed1d07e201c35ae5fd0b7b4d74b6145673aa7bc266630a6f46",
+      "wall_seconds": 7.249152125092223,
+      "generation_seconds": 2.225857973098755,
+      "mlx_peak_bytes": 5678907196,
+      "peak_footprint_bytes": 6343742456,
+      "max_rss_bytes": 3205693440,
+      "reply_format": "bare-empty-array",
+      "schema_errors": [],
+      "memory_pressure": [
+        {
+          "seconds": 0.002,
+          "level": 1
+        },
+        {
+          "seconds": 2.007,
+          "level": 1
+        },
+        {
+          "seconds": 4.011,
+          "level": 2
+        },
+        {
+          "seconds": 6.021,
+          "level": 1
+        }
+      ],
+      "artifact_sha256": {
+        "candidates.json": "7ccf5f6c6d7e650643f4b11d5eaaa6ebe547a57223ddd7514bea33aaa0555278",
+        "stage.log": "8bb6058bc3ef819efc9bce32b01d2845e30457866d1a1757db8ee189e4d8ffe1",
+        "parsed.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+        "raw.json": "6d86fc3eadcb0bd9a3fcc5cf73c84864a892d045bfcf42af4d1396c006ecca5d",
+        "lines.json": "4f24612d8a7cbcb0d98a438bca23ed58fb41852f9a4467b3e9c84f6be2422ae8",
+        "attempt.json": "9ef1f39ca418ac352e37f082780265b69bc7d7be8c584453e39f2fd8b2e7945c",
+        "stage.time": "8e30e0ad14918ce48c8af818fcdcd8e7a775a94cf6a3d74bd36f67326d32b08a"
+      }
+    },
+    {
+      "id": "verify/slides/positive",
+      "case_id": "verify/slides/positive",
+      "split": "development",
+      "mode": "verify",
+      "status": "completed",
+      "result_sha256": "46a6cda4a43a7f4f07ee6debf16ea14dae0e14632db27a22148960d734446d50",
+      "wall_seconds": 7.552640625042841,
+      "generation_seconds": 2.6199679374694824,
+      "mlx_peak_bytes": 5687492492,
+      "peak_footprint_bytes": 6351229992,
+      "max_rss_bytes": 3357933568,
+      "reply_format": "bare-empty-array",
+      "schema_errors": [],
+      "memory_pressure": [
+        {
+          "seconds": 0.002,
+          "level": 1
+        },
+        {
+          "seconds": 2.006,
+          "level": 1
+        },
+        {
+          "seconds": 4.012,
+          "level": 2
+        },
+        {
+          "seconds": 6.02,
+          "level": 1
+        }
+      ],
+      "artifact_sha256": {
+        "candidates.json": "3dddbd6dfc91eb732d37a01f0ea0500efef1bbb0babcb3ae7422468467fb1542",
+        "stage.log": "7183ee4c399a22346869a37580a52fa203d76510def090820b163bf9e121af69",
+        "parsed.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+        "raw.json": "14c35cb50fbb36bf73bbc0fca7e9d2c9d8392112ff0fe721843d5d05769a7d21",
+        "lines.json": "7068703ba6e625d14651984631de69a45bab83680d6dac5a31e407944d3df8cf",
+        "attempt.json": "459dbb422142e6deeb6f980d2f5329a81c8e6a0a39f44d28d0e823b67dc8938d",
+        "stage.time": "02a9b2e3cc852733c2f559ed21fdcbf8971783d7d9cce4990fd72f93a95301a3"
+      }
+    },
+    {
+      "id": "extract/samples/base/ordinary",
+      "case_id": "extract/samples/base",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "completed",
+      "result_sha256": "f0e77b146c4dee5eccd73008482a46b9264aa6a026c6cae842971efc0ea3b801",
+      "wall_seconds": 14.052248292020522,
+      "generation_seconds": 9.116972208023071,
+      "mlx_peak_bytes": 5856742518,
+      "peak_footprint_bytes": 6552064968,
+      "max_rss_bytes": 3356098560,
+      "reply_format": "object",
+      "schema_errors": [],
+      "memory_pressure": [
+        {
+          "seconds": 0.002,
+          "level": 1
+        },
+        {
+          "seconds": 2.006,
+          "level": 1
+        },
+        {
+          "seconds": 4.011,
+          "level": 2
+        },
+        {
+          "seconds": 6.019,
+          "level": 1
+        },
+        {
+          "seconds": 8.024,
+          "level": 1
+        },
+        {
+          "seconds": 10.029,
+          "level": 1
+        },
+        {
+          "seconds": 12.036,
+          "level": 1
+        },
+        {
+          "seconds": 14.043,
+          "level": 1
+        }
+      ],
+      "artifact_sha256": {
+        "stage.log": "71fc0bc8d4af226f61d43ae1d47e656ef0495644a0c2e0596e37a0d55b94648e",
+        "parsed.json": "8882807429cfe0a44f2dce3d0b276ca304e374a4098696cba08adbbd0ba1d566",
+        "raw.json": "8fed052181b89dc42e47577f8141663e47352f20a8880abb5c201faee03c2a90",
+        "lines.json": "7e204258b4c74d32570d451410db91df4b0c43d4e9f496df06e69e654d1ceddd",
+        "attempt.json": "a05ece17c2005af3264d70f2ad4fa4cf3c60277d5c3317ec8d76f0e8631c9942",
+        "stage.time": "068d1141ebdb6ba41c57d72e7b521ca85d69d7ebd6c81cd9d19a0da184c7d845"
+      }
+    },
+    {
+      "id": "extract/samples/base/focused",
+      "case_id": "extract/samples/base",
+      "split": "development",
+      "mode": "focused",
+      "status": "completed",
+      "result_sha256": "09f54870cde4e91bf2bf5a46b3d6e685f2c4641ba62f6dd078b5e3f7ba3ce763",
+      "wall_seconds": 10.795650916057639,
+      "generation_seconds": 4.750473976135254,
+      "mlx_peak_bytes": 5682050480,
+      "peak_footprint_bytes": 6341596368,
+      "max_rss_bytes": 3015278592,
+      "reply_format": "object",
+      "schema_errors": [],
+      "memory_pressure": [
+        {
+          "seconds": 0.002,
+          "level": 1
+        },
+        {
+          "seconds": 2.007,
+          "level": 1
+        },
+        {
+          "seconds": 4.021,
+          "level": 2
+        },
+        {
+          "seconds": 6.046,
+          "level": 1
+        },
+        {
+          "seconds": 8.058,
+          "level": 1
+        },
+        {
+          "seconds": 10.103,
+          "level": 2
+        }
+      ],
+      "artifact_sha256": {
+        "stage.log": "af73cd03aeb36bc1a25ef276fed0c7843fe53f3799cac36176f82dc62c02a446",
+        "parsed.json": "e457d4fae5dc203dd4ebd76f1e3f2fbef8b740145c0280d78ece0621ace7265a",
+        "raw.json": "9dc6a5cb2d0a3c57d1cf90c00054610df33fd9e66b575b2d7d434b0598f237ae",
+        "lines.json": "7e204258b4c74d32570d451410db91df4b0c43d4e9f496df06e69e654d1ceddd",
+        "attempt.json": "b70525ac389cd2455a1d0a97dd5aec91b5f41d09de149509023b5d4ead0b7051",
+        "stage.time": "6e170270e7e48921e6b05027bb5cd02b69eb4be0d5c8747b867945be909e7860"
+      }
+    },
+    {
+      "id": "extract/samples/cancelled/focused",
+      "case_id": "extract/samples/cancelled",
+      "split": "development",
+      "mode": "focused",
+      "status": "memory-pressure",
+      "result_sha256": "6d8381cafcda03b624cc98ab27e4ce3bdad341a052841b4b4930ddb50dc32d60",
+      "wall_seconds": 10.917241000104696,
+      "memory_pressure": [
+        {
+          "seconds": 0.002,
+          "level": 1
+        },
+        {
+          "seconds": 2.047,
+          "level": 2
+        },
+        {
+          "seconds": 4.113,
+          "level": 1
+        },
+        {
+          "seconds": 6.477,
+          "level": 4
+        },
+        {
+          "seconds": 8.894,
+          "level": 4
+        },
+        {
+          "seconds": 10.91,
+          "level": 4
+        }
+      ],
+      "artifact_sha256": {
+        "stage.log": "8536bcaaf95ab7c5b00299684227b73788529cc366d71f57f71137136b626671",
+        "lines.json": "ab6a866554c7cabdc93153964cf5fdbd192dd6674f7c91ac6b17148b1d772ca7",
+        "attempt.json": "28c5f7e3ad5d6fe0136683015389d21b69b411495c4b175e4baa98f757b67215",
+        "stage.time": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "id": "extract/samples/cancelled/ordinary",
+      "case_id": "extract/samples/cancelled",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/completed/ordinary",
+      "case_id": "extract/samples/completed",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/completed/focused",
+      "case_id": "extract/samples/completed",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/conditional/focused",
+      "case_id": "extract/samples/conditional",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/conditional/ordinary",
+      "case_id": "extract/samples/conditional",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/deadline/ordinary",
+      "case_id": "extract/samples/deadline",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/deadline/focused",
+      "case_id": "extract/samples/deadline",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/irrelevant/focused",
+      "case_id": "extract/samples/irrelevant",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/irrelevant/ordinary",
+      "case_id": "extract/samples/irrelevant",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/owner/ordinary",
+      "case_id": "extract/samples/owner",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/owner/focused",
+      "case_id": "extract/samples/owner",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/paraphrase/focused",
+      "case_id": "extract/samples/paraphrase",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/paraphrase/ordinary",
+      "case_id": "extract/samples/paraphrase",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/recipient/ordinary",
+      "case_id": "extract/samples/recipient",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/recipient/focused",
+      "case_id": "extract/samples/recipient",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/unsupported/focused",
+      "case_id": "extract/samples/unsupported",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/samples/unsupported/ordinary",
+      "case_id": "extract/samples/unsupported",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/base/ordinary",
+      "case_id": "extract/scanner/base",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/base/focused",
+      "case_id": "extract/scanner/base",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/cancelled/focused",
+      "case_id": "extract/scanner/cancelled",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/cancelled/ordinary",
+      "case_id": "extract/scanner/cancelled",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/completed/ordinary",
+      "case_id": "extract/scanner/completed",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/completed/focused",
+      "case_id": "extract/scanner/completed",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/conditional/focused",
+      "case_id": "extract/scanner/conditional",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/conditional/ordinary",
+      "case_id": "extract/scanner/conditional",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/deadline/ordinary",
+      "case_id": "extract/scanner/deadline",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/deadline/focused",
+      "case_id": "extract/scanner/deadline",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/irrelevant/focused",
+      "case_id": "extract/scanner/irrelevant",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/irrelevant/ordinary",
+      "case_id": "extract/scanner/irrelevant",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/owner/ordinary",
+      "case_id": "extract/scanner/owner",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/owner/focused",
+      "case_id": "extract/scanner/owner",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/paraphrase/focused",
+      "case_id": "extract/scanner/paraphrase",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/paraphrase/ordinary",
+      "case_id": "extract/scanner/paraphrase",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/recipient/ordinary",
+      "case_id": "extract/scanner/recipient",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/recipient/focused",
+      "case_id": "extract/scanner/recipient",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/unsupported/focused",
+      "case_id": "extract/scanner/unsupported",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/scanner/unsupported/ordinary",
+      "case_id": "extract/scanner/unsupported",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/base/ordinary",
+      "case_id": "extract/slides/base",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/base/focused",
+      "case_id": "extract/slides/base",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/cancelled/focused",
+      "case_id": "extract/slides/cancelled",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/cancelled/ordinary",
+      "case_id": "extract/slides/cancelled",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/completed/ordinary",
+      "case_id": "extract/slides/completed",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/completed/focused",
+      "case_id": "extract/slides/completed",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/conditional/focused",
+      "case_id": "extract/slides/conditional",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/conditional/ordinary",
+      "case_id": "extract/slides/conditional",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/deadline/ordinary",
+      "case_id": "extract/slides/deadline",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/deadline/focused",
+      "case_id": "extract/slides/deadline",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/irrelevant/focused",
+      "case_id": "extract/slides/irrelevant",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/irrelevant/ordinary",
+      "case_id": "extract/slides/irrelevant",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/owner/ordinary",
+      "case_id": "extract/slides/owner",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/owner/focused",
+      "case_id": "extract/slides/owner",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/paraphrase/focused",
+      "case_id": "extract/slides/paraphrase",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/paraphrase/ordinary",
+      "case_id": "extract/slides/paraphrase",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/recipient/ordinary",
+      "case_id": "extract/slides/recipient",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/recipient/focused",
+      "case_id": "extract/slides/recipient",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/unsupported/focused",
+      "case_id": "extract/slides/unsupported",
+      "split": "development",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/slides/unsupported/ordinary",
+      "case_id": "extract/slides/unsupported",
+      "split": "development",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/samples/cancelled",
+      "case_id": "verify/samples/cancelled",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/samples/missing-support",
+      "case_id": "verify/samples/missing-support",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/samples/wrong-deadline",
+      "case_id": "verify/samples/wrong-deadline",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/samples/wrong-owner",
+      "case_id": "verify/samples/wrong-owner",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/samples/wrong-recipient",
+      "case_id": "verify/samples/wrong-recipient",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/scanner/cancelled",
+      "case_id": "verify/scanner/cancelled",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/scanner/missing-support",
+      "case_id": "verify/scanner/missing-support",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/scanner/wrong-deadline",
+      "case_id": "verify/scanner/wrong-deadline",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/scanner/wrong-owner",
+      "case_id": "verify/scanner/wrong-owner",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/scanner/wrong-recipient",
+      "case_id": "verify/scanner/wrong-recipient",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/slides/cancelled",
+      "case_id": "verify/slides/cancelled",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/slides/missing-support",
+      "case_id": "verify/slides/missing-support",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/slides/wrong-deadline",
+      "case_id": "verify/slides/wrong-deadline",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/slides/wrong-owner",
+      "case_id": "verify/slides/wrong-owner",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/slides/wrong-recipient",
+      "case_id": "verify/slides/wrong-recipient",
+      "split": "development",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/badges/positive",
+      "case_id": "verify/badges/positive",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/batteries/positive",
+      "case_id": "verify/batteries/positive",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/contracts/positive",
+      "case_id": "verify/contracts/positive",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/base/ordinary",
+      "case_id": "extract/badges/base",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/base/focused",
+      "case_id": "extract/badges/base",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/cancelled/focused",
+      "case_id": "extract/badges/cancelled",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/cancelled/ordinary",
+      "case_id": "extract/badges/cancelled",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/completed/ordinary",
+      "case_id": "extract/badges/completed",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/completed/focused",
+      "case_id": "extract/badges/completed",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/conditional/focused",
+      "case_id": "extract/badges/conditional",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/conditional/ordinary",
+      "case_id": "extract/badges/conditional",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/deadline/ordinary",
+      "case_id": "extract/badges/deadline",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/deadline/focused",
+      "case_id": "extract/badges/deadline",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/irrelevant/focused",
+      "case_id": "extract/badges/irrelevant",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/irrelevant/ordinary",
+      "case_id": "extract/badges/irrelevant",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/owner/ordinary",
+      "case_id": "extract/badges/owner",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/owner/focused",
+      "case_id": "extract/badges/owner",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/paraphrase/focused",
+      "case_id": "extract/badges/paraphrase",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/paraphrase/ordinary",
+      "case_id": "extract/badges/paraphrase",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/recipient/ordinary",
+      "case_id": "extract/badges/recipient",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/recipient/focused",
+      "case_id": "extract/badges/recipient",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/unsupported/focused",
+      "case_id": "extract/badges/unsupported",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/badges/unsupported/ordinary",
+      "case_id": "extract/badges/unsupported",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/base/ordinary",
+      "case_id": "extract/batteries/base",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/base/focused",
+      "case_id": "extract/batteries/base",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/cancelled/focused",
+      "case_id": "extract/batteries/cancelled",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/cancelled/ordinary",
+      "case_id": "extract/batteries/cancelled",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/completed/ordinary",
+      "case_id": "extract/batteries/completed",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/completed/focused",
+      "case_id": "extract/batteries/completed",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/conditional/focused",
+      "case_id": "extract/batteries/conditional",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/conditional/ordinary",
+      "case_id": "extract/batteries/conditional",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/deadline/ordinary",
+      "case_id": "extract/batteries/deadline",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/deadline/focused",
+      "case_id": "extract/batteries/deadline",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/irrelevant/focused",
+      "case_id": "extract/batteries/irrelevant",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/irrelevant/ordinary",
+      "case_id": "extract/batteries/irrelevant",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/owner/ordinary",
+      "case_id": "extract/batteries/owner",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/owner/focused",
+      "case_id": "extract/batteries/owner",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/paraphrase/focused",
+      "case_id": "extract/batteries/paraphrase",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/paraphrase/ordinary",
+      "case_id": "extract/batteries/paraphrase",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/recipient/ordinary",
+      "case_id": "extract/batteries/recipient",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/recipient/focused",
+      "case_id": "extract/batteries/recipient",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/unsupported/focused",
+      "case_id": "extract/batteries/unsupported",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/batteries/unsupported/ordinary",
+      "case_id": "extract/batteries/unsupported",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/base/ordinary",
+      "case_id": "extract/contracts/base",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/base/focused",
+      "case_id": "extract/contracts/base",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/cancelled/focused",
+      "case_id": "extract/contracts/cancelled",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/cancelled/ordinary",
+      "case_id": "extract/contracts/cancelled",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/completed/ordinary",
+      "case_id": "extract/contracts/completed",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/completed/focused",
+      "case_id": "extract/contracts/completed",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/conditional/focused",
+      "case_id": "extract/contracts/conditional",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/conditional/ordinary",
+      "case_id": "extract/contracts/conditional",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/deadline/ordinary",
+      "case_id": "extract/contracts/deadline",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/deadline/focused",
+      "case_id": "extract/contracts/deadline",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/irrelevant/focused",
+      "case_id": "extract/contracts/irrelevant",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/irrelevant/ordinary",
+      "case_id": "extract/contracts/irrelevant",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/owner/ordinary",
+      "case_id": "extract/contracts/owner",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/owner/focused",
+      "case_id": "extract/contracts/owner",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/paraphrase/focused",
+      "case_id": "extract/contracts/paraphrase",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/paraphrase/ordinary",
+      "case_id": "extract/contracts/paraphrase",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/recipient/ordinary",
+      "case_id": "extract/contracts/recipient",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/recipient/focused",
+      "case_id": "extract/contracts/recipient",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/unsupported/focused",
+      "case_id": "extract/contracts/unsupported",
+      "split": "holdout",
+      "mode": "focused",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "extract/contracts/unsupported/ordinary",
+      "case_id": "extract/contracts/unsupported",
+      "split": "holdout",
+      "mode": "ordinary",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/badges/cancelled",
+      "case_id": "verify/badges/cancelled",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/badges/missing-support",
+      "case_id": "verify/badges/missing-support",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/badges/wrong-deadline",
+      "case_id": "verify/badges/wrong-deadline",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/badges/wrong-owner",
+      "case_id": "verify/badges/wrong-owner",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/badges/wrong-recipient",
+      "case_id": "verify/badges/wrong-recipient",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/batteries/cancelled",
+      "case_id": "verify/batteries/cancelled",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/batteries/missing-support",
+      "case_id": "verify/batteries/missing-support",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/batteries/wrong-deadline",
+      "case_id": "verify/batteries/wrong-deadline",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/batteries/wrong-owner",
+      "case_id": "verify/batteries/wrong-owner",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/batteries/wrong-recipient",
+      "case_id": "verify/batteries/wrong-recipient",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/contracts/cancelled",
+      "case_id": "verify/contracts/cancelled",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/contracts/missing-support",
+      "case_id": "verify/contracts/missing-support",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/contracts/wrong-deadline",
+      "case_id": "verify/contracts/wrong-deadline",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/contracts/wrong-owner",
+      "case_id": "verify/contracts/wrong-owner",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    },
+    {
+      "id": "verify/contracts/wrong-recipient",
+      "case_id": "verify/contracts/wrong-recipient",
+      "split": "holdout",
+      "mode": "verify",
+      "status": "not-run",
+      "reason": "memory-pressure"
+    }
+  ]
+}

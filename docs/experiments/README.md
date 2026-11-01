@@ -15,4 +15,4 @@ Each summary is written from [TEMPLATE.md](TEMPLATE.md) and committed **before**
 | 2026-11-01 | [Synthetic collection and local model matrix](2026-11-01-synthetic-collection.md) | Seven recordings. Turbo Q4 was fastest and matched or beat full Whisper CER on each speech input. Who merged voices on the clean four-speaker call |
 | 2026-11-01 | [Evidence-backed actions on ten calls](2026-11-01-action-evidence.md) | 70 conditions. Full Whisper + focused extraction recovered 7/14 fully supported commitments, Turbo + focused 4/14 |
 | 2026-11-01 | [Review of action experiments](2026-11-01-action-evidence-review.md) | Audit complete. Reference validity, causal grounding, attribution and transfer remain unproven |
-| 2026-11-01 | [Grounding falsification plan](2026-11-01-action-grounding-plan.md) | Evaluator calibrated; serial Stage 1 runner registered for 120 extraction and 36 verifier calls |
+| 2026-11-01 | [Grounding falsification plan](2026-11-01-action-grounding-plan.md) | Verifier accepted 0/3 known positives. Memory guard stopped Stage 1 after 5 completed calls; 150 unrun, holdout untouched |

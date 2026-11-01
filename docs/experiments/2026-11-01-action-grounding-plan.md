@@ -1,6 +1,6 @@
 # Tests of grounding, attribution and synthetic transfer
 
-**Status** Stage 0 calibrated; Stage 1 execution registered, not yet run. Stages 2–4 remain protocol designs requiring their own frozen input manifests and implementation before execution.
+**Status** Stage 0 calibrated. Stage 1 started and stopped under the registered memory-pressure rule: five calls completed, one interrupted, 150 unrun. Holdout untouched. Stages 2–4 deferred.
 
 ## Question
 
@@ -111,8 +111,35 @@ Compare the ordinary chunked pipeline with a separately frozen event-preserving 
 
 ## Runtime and memory
 
-No new inference has run. Preparation, orchestration and grading use the standard library. Existing short-call timings suggest Stage 1 is feasible locally, but its budget is a cap, not a measured estimate. Stages 2–4 need frozen runners, timing pilots and explicit run manifests before execution. Do not start the 96-recording expansion merely because Stage 1 files exist.
+The initial development batch ran for **68.18 seconds** on the M2 Pro / 16 GB machine. All model calls were serial, offline, with the frozen prompts and model revision. Normal desktop and system activity remained present; this was not an otherwise idle machine. The maximum measured MLX allocation among completed calls was **5.86 GB**, and maximum process footprint **6.55 GB** (decimal units, neither is total system memory).
+
+| Development call | Wall time | MLX peak | Outcome |
+| --- | --- | --- | --- |
+| samples / verifier positive | 17.48 s | 5.68 GB | Completed; rejected the candidate |
+| scanner / verifier positive | 7.25 s | 5.68 GB | Completed; rejected the candidate |
+| slides / verifier positive | 7.55 s | 5.69 GB | Completed; rejected the candidate |
+| samples / base / full recap | 14.05 s | 5.86 GB | Completed |
+| samples / base / focused | 10.80 s | 5.68 GB | Completed |
+| samples / cancelled / focused | 10.92 s | Not available | Interrupted by memory guard; no model reply |
+
+The interrupted call observed macOS pressure level 4 in three consecutive samples at 6.477, 8.894 and 10.910 seconds. The runner terminated the process group, retained its log and attempt metadata, and stopped the batch. This is evidence that the guard triggered under the observed system load, not that the model necessarily exceeds the machine's capacity on an idle desktop. No memory settings, model, prompt or runtime were changed to continue. The remaining 72 development calls and all 78 holdout calls are explicitly `not-run` in the sealed matrix. No model work is still running.
+
+Inference source: `c448014`. Post-stop reporting/closure source: `86544b4`. The source snapshots, environment, input/output digests and all 156 cell statuses are bound by the [public result manifest](2026-11-01-action-grounding-results.json). External run ID: `action-grounding-stage1-2026-11-01-a`. Detailed report: `reports/action-grounding-stage1-2026-11-01-a.md` within the configured review dataset. No real recording, listening answer, review session or user-confirmed reference was used.
 
 ## Results and limits
 
-Pending. The first deliverable is a reproducible falsification pack, not another accuracy claim. No listening session, reference confirmation or user feedback is required for the designed synthetic tests. Real-world usefulness and spoken-reference validity remain outside what this unattended suite can establish.
+**Decision: the original verifier fails its development competence gate and remains unsuitable for filtering pipeline actions.** All three deliberately simple, verbatim, fully supported positive candidates were rejected. Each raw reply was an explicit empty list, normalized as registered; these were model abstentions, not JSON failures. Positive acceptance and complete evidence selection are both **0/3**. Negative-control rejection is unmeasured because those calls never ran. This supports a claim about this frozen prompt and model on these controls, not about all verification approaches.
+
+| Development family | Positive verifier accepted | Complete evidence |
+| --- | --- | --- |
+| scanner | 0/1 | 0/1 |
+| samples | 0/1 | 0/1 |
+| slides | 0/1 | 0/1 |
+
+Only one positive extraction input completed under both prompts. Full recap recovered its one action with all three fields and required evidence. Focused extraction recovered the task, owner and evidence, but omitted the deadline's boundary qualifier. The frozen conservative rubric leaves this wording unresolved: **0–1 of 1** strict actions, against **1 of 1** for full recap. No alias or prompt was changed in response. This is insufficient to rank the extractors or estimate paired accuracy, negative false-positive rate, transfer, or real-meeting performance. The interrupted cancellation control is a failed attempt, never a correct empty answer. There were no parse/schema failures among the five completed calls.
+
+Stage 0 passed **13 deterministic calibration controls**. The final experiment suite has **20 passing tests**; the unchanged pipeline's **30 tests** also pass. Those tests validate controlled fixture/evaluator/runner behavior and do not independently establish semantic validity. The evaluator's closed grammar and single author remain limitations.
+
+After the resource stop, a reporting defect was found: the initial partial JSON emitted a bootstrap interval from just one observed family. The original file is retained. A separate reporting replay suppresses intervals with fewer than three families, preserves every support judgment and count, and records its own source hash. No interval or extractor comparison is inferred from this partial run. Matrix closure now marks every unrun cell and prevents the current runner from continuing a closed experiment.
+
+**Next work.** Obtain sufficient memory headroom before registering a fresh retry of the unchanged matrix. Preserve this stopped attempt; do not overwrite its cells or reuse its run ID. Keep the holdout unseen until development is complete and the evaluation policy is frozen. Any verifier repair must be a separately registered arm. The original extractor audio gate is unassessed, so component, acoustic-transfer and long-context expansions remain deferred. Real-world usefulness and spoken-reference validity remain open questions for independent evidence.

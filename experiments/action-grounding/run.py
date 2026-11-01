@@ -260,6 +260,8 @@ def freeze_holdout(root):
 
 
 def run_split(root, split):
+    if (root / 'matrix-status.json').exists():
+        raise ValueError('matrix is closed; preserve it and register a fresh experiment before more inference')
     meta = verify_inputs(root)
     results = completed_results(root, meta)
     if pressure()['level'] is None:
@@ -301,9 +303,29 @@ def run_split(root, split):
     return {'split': split, 'reason': reason}
 
 
+def close_matrix(root):
+    """Seal every planned cell, including cells left unrun by a resource stop."""
+    if (root / '.running').exists():
+        raise ValueError('cannot close a running matrix')
+    meta = verify_inputs(root)
+    results = {row['id']: row for row in completed_results(root, meta)}
+    batches = sorted((root / 'batches').glob('*.json'))
+    reason = load(batches[-1])['reason'] if batches else 'not-started'
+    cells = []
+    for job in meta['jobs']:
+        result = results.get(job['id'])
+        cells.append({**job, 'status': result['status'] if result else 'not-run',
+                      **({'result_sha256': sha(root / 'runs' / job['id'] / 'result.json')} if result else {'reason': reason})})
+    write(root / 'matrix-status.json', {'schema': 1, 'closed_utc': now(), 'reason': reason,
+                                       'experiment_sha256': sha(root / 'experiment.json'),
+                                       'reporting_source_sha256': sha(Path(__file__)), 'cells': cells})
+    from collections import Counter
+    return {'closed': True, 'reason': reason, 'statuses': dict(Counter(c['status'] for c in cells))}
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('init', 'run', 'freeze-holdout', 'status'))
+    parser.add_argument('command', choices=('init', 'run', 'freeze-holdout', 'status', 'close'))
     parser.add_argument('root', type=Path)
     parser.add_argument('--split', choices=('development', 'holdout'), default='development')
     args = parser.parse_args()
@@ -314,6 +336,8 @@ if __name__ == '__main__':
         output = freeze_holdout(root)
     elif args.command == 'run':
         output = run_split(root, args.split)
+    elif args.command == 'close':
+        output = close_matrix(root)
     else:
         from collections import Counter
         meta = verify_inputs(root)

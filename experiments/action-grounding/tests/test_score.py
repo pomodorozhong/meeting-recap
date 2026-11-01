@@ -3,7 +3,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from score import summarize
+from score import clustered_interval, summarize
 
 
 class PairedMeasurement(unittest.TestCase):
@@ -32,6 +32,9 @@ class PairedMeasurement(unittest.TestCase):
                  'status': 'completed', 'accepted': False, 'decision_correct': False,
                  'complete_support': False} for family in ('scanner', 'samples', 'slides')]
         self.assertFalse(summarize(rows)['verify']['positive_gate'])
+
+    def test_partial_family_run_has_no_bootstrap_interval(self):
+        self.assertIsNone(clustered_interval({'scanner': {'successes': 0, 'eligible': 1}}))
 
 
 if __name__ == '__main__':

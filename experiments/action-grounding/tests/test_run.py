@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from prepare import prepare
-from run import checked_path, invoke, jobs
+from run import checked_path, invoke, jobs, run_split
 
 
 class BoundedRunner(unittest.TestCase):
@@ -45,6 +45,13 @@ class BoundedRunner(unittest.TestCase):
             (root / 'escape').symlink_to(Path(temp))
             with self.assertRaises(ValueError):
                 checked_path(root, 'escape/foreign.json')
+
+    def test_closed_matrix_refuses_further_model_work(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'matrix-status.json').write_text('{}')
+            with self.assertRaisesRegex(ValueError, 'matrix is closed'):
+                run_split(root, 'development')
 
 
 if __name__ == '__main__':

@@ -37,7 +37,7 @@ def support(root, split):
 def clustered_interval(family_counts):
     """Enumerate the small family bootstrap; no variant is an independent sample."""
     values = list(family_counts.values())
-    if not values:
+    if len(values) < 3:
         return None
     rates = sorted(sum(v['successes'] for v in draw) / sum(v['eligible'] for v in draw)
                    for draw in itertools.product(values, repeat=len(values)))
@@ -113,7 +113,7 @@ def summarize(rows):
     return aggregate
 
 
-def score(root, split):
+def score(root, split, output_name=None):
     meta = verify_inputs(root)
     runs = {row['id']: row for row in completed_results(root, meta)}
     packet = load(root / f'{split}-support.json')
@@ -147,8 +147,9 @@ def score(root, split):
         rows.append(row)
     output = {'schema': 1, 'split': split, 'support_sha256': sha(root / f'{split}-support.json'),
               'experiment_sha256': sha(root / 'experiment.json'), 'rubric': 'controlled-grammar-v1',
+              'reporting_source_sha256': sha(Path(__file__)),
               'planned': 78, 'attempted': len(rows), 'rows': rows, 'aggregate': summarize(rows)}
-    write(root / f'{split}-scores.json', output)
+    write(checked_path(root, output_name or f'{split}-scores.json'), output)
     return output['aggregate']
 
 
@@ -157,6 +158,10 @@ if __name__ == '__main__':
     parser.add_argument('command', choices=('support', 'score'))
     parser.add_argument('root', type=Path)
     parser.add_argument('--split', choices=('development', 'holdout'), required=True)
+    parser.add_argument('--output', help='fresh result filename for a separately recorded reporting replay')
     args = parser.parse_args()
-    output = (support if args.command == 'support' else score)(args.root.resolve(), args.split)
+    if args.command == 'support' and args.output:
+        parser.error('--output is only valid for a scoring replay')
+    output = (support(args.root.resolve(), args.split) if args.command == 'support'
+              else score(args.root.resolve(), args.split, args.output))
     print(json.dumps(output, ensure_ascii=False, indent=2))

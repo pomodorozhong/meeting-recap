@@ -63,6 +63,10 @@ python3 experiments/action-grounding/run.py status "$GROUNDING"
 
 Every model invocation receives a copy of only `lines.json` and optionally `candidates.json`. The frozen source snapshot and locked interpreter are used throughout. Runs cannot overwrite existing attempts. Reissuing `run` skips sealed completed attempts, including failures, but refuses an interrupted directory missing its result record. A two-hour wall-clock deadline persists across batches; each call has a 120-second timeout. Failures retain their log and partial output. Sustained memory pressure stops the batch. The process lock prevents overlapping batches. Inspect the recorded stop reason before resuming.
 
+After a terminal resource stop, `python3 experiments/action-grounding/run.py close "$GROUNDING"` seals `matrix-status.json` with every completed, failed and unrun cell. The current runner refuses further inference on a closed matrix; register a fresh ID before a retry. Score only the available split and report missing cells separately. Do not treat an interrupted negative control as a successful abstention. No family bootstrap interval is reported with fewer than three families.
+
+If a reporting correction is needed, preserve the original result and use a fresh filename, for example `python3 experiments/action-grounding/score.py score "$GROUNDING" --split development --output development-scores-final.json`. The replay records the reporting source hash and retains the original support judgments; a semantic rubric change would require separately frozen judgments instead.
+
 `calibration.py` checks 13 deliberate evaluator controls. `score.py support` records a key-blind, scoped grammar judgment before `score.py score` opens intended keys. It distinguishes missing/contradicted/uncertain fields, final state, exact evidence identity and duplicate output. Unrecognized paraphrases remain unresolved and produce lower/upper scores. Neither these rules nor an automated model judge establishes general semantic validity. See the plan for the predeclared gates and the required limits on interpretation.
 
 ## Check the fixtures

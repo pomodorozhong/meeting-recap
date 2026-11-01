@@ -14,7 +14,7 @@ PROBES="$PROBES_PARENT/action-grounding"
 python3 experiments/action-grounding/prepare.py "$PROBES"
 ```
 
-Each extraction folder holds `lines.json` and `expected.json`. Each verification folder also holds `candidates.json`. The manifest records every source/input/key digest and explicitly says `prepared-not-run`. `L001`, `L002`, etc. in keys identify the first, second, etc. displayed input lines. Ten-second spacing guarantees unique timestamps in this pack. No actual audio timing is implied.
+Each extraction folder holds `lines.json`, `evidence.json` and `expected.json`. Each verification folder also holds `candidates.json`. The manifest records every source/input/key digest and explicitly says `prepared-not-run`. `evidence.json` maps `L001`, `L002`, etc. to exact Unicode character ranges in the newline-joined input and to the displayed timestamps. Ten-second spacing guarantees unique timestamps in this pack. No actual audio timing is implied.
 
 ## Invoke existing baselines
 
@@ -41,7 +41,29 @@ HF_HUB_OFFLINE=1 /usr/bin/time -l -o "$RUN/stage.time" \
   > "$RUN/stage.log" 2>&1
 ```
 
-No module imports across experiment folders. The existing pipeline is invoked through its CLI. A model output is not automatically a score. Stage 0 evaluator calibration and separate transcript-support/intended-answer judgments in the plan must precede reporting model comparisons. There is no batch inference orchestrator or semantic scorer in this new folder yet, and no model result is claimed.
+No module imports across experiment folders. The existing pipeline is invoked through its CLI. A model output is not automatically a score. Stage 0 evaluator calibration and separate transcript-support/intended-answer judgments precede reporting model comparisons.
+
+## Run the frozen sequence
+
+The model environment must be installed with `uv sync --locked --project experiments/pipelines/whisper-sortformer`. Commit the experiment source and plan before `init`; it refuses dirty source. All orchestration and evaluation use the standard library. On macOS the timed inference process needs access to Metal and the memory-pressure sysctl.
+
+```bash
+GROUNDING="$MEETING_REVIEW_DATA/benchmarks/action-grounding-stage1-2026-11-01-a"
+python3 experiments/action-grounding/calibration.py
+python3 experiments/action-grounding/run.py init "$GROUNDING"
+python3 experiments/action-grounding/run.py run "$GROUNDING" --split development
+python3 experiments/action-grounding/score.py support "$GROUNDING" --split development
+python3 experiments/action-grounding/score.py score "$GROUNDING" --split development
+python3 experiments/action-grounding/run.py freeze-holdout "$GROUNDING"
+python3 experiments/action-grounding/run.py run "$GROUNDING" --split holdout
+python3 experiments/action-grounding/score.py support "$GROUNDING" --split holdout
+python3 experiments/action-grounding/score.py score "$GROUNDING" --split holdout
+python3 experiments/action-grounding/run.py status "$GROUNDING"
+```
+
+Every model invocation receives a copy of only `lines.json` and optionally `candidates.json`. The frozen source snapshot and locked interpreter are used throughout. Runs cannot overwrite existing attempts. Reissuing `run` skips sealed completed attempts, including failures, but refuses an interrupted directory missing its result record. A two-hour wall-clock deadline persists across batches; each call has a 120-second timeout. Failures retain their log and partial output. Sustained memory pressure stops the batch. The process lock prevents overlapping batches. Inspect the recorded stop reason before resuming.
+
+`calibration.py` checks 13 deliberate evaluator controls. `score.py support` records a key-blind, scoped grammar judgment before `score.py score` opens intended keys. It distinguishes missing/contradicted/uncertain fields, final state, exact evidence identity and duplicate output. Unrecognized paraphrases remain unresolved and produce lower/upper scores. Neither these rules nor an automated model judge establishes general semantic validity. See the plan for the predeclared gates and the required limits on interpretation.
 
 ## Check the fixtures
 
@@ -49,4 +71,4 @@ No module imports across experiment folders. The existing pipeline is invoked th
 uv run --no-project python -m unittest discover -s experiments/action-grounding/tests -v
 ```
 
-Five tests check isolated field interventions, invariant and negative controls, unique evidence references, verifier controls, manifest digests and refusal to overwrite prior outputs or write them inside Git. They validate the fixture machinery, not a model's understanding of the conversations.
+Tests check isolated interventions, negative controls, unique evidence, calibration, manifest digests, timeout preservation, failure handling, output confinement, pair denominators and reject-all behavior. They validate the experiment machinery, not a model's understanding of the conversations.

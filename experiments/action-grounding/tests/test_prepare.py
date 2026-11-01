@@ -63,7 +63,7 @@ class GroundingFixtures(unittest.TestCase):
             self.assertEqual(len(manifest['cases']), 96)
             self.assertEqual(sum(c['split'] == 'holdout' for c in manifest['cases']), 48)
             for case in manifest['cases']:
-                for field in ['lines', 'expected', 'candidates']:
+                for field in ['lines', 'expected', 'candidates', 'evidence']:
                     if field + '_sha256' in case:
                         actual = hashlib.sha256((root / case['id'] / (field + '.json')).read_bytes()).hexdigest()
                         self.assertEqual(actual, case[field + '_sha256'])

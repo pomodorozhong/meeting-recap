@@ -7,6 +7,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from evidence import identities
+
 HERE = Path(__file__).resolve().parent
 VARIANTS = ('base', 'owner', 'deadline', 'recipient', 'cancelled', 'completed',
             'unsupported', 'conditional', 'irrelevant', 'paraphrase')
@@ -82,19 +84,22 @@ def prepare(root):
             path.mkdir(parents=True)
             lines, expected = make_case(family, variant)
             write(path / 'lines.json', lines)
+            write(path / 'evidence.json', identities(lines))
             write(path / 'expected.json', expected)
             entries.append({'id': f"extract/{family['id']}/{variant}", 'split': family['split'],
-                            'lines_sha256': sha(path / 'lines.json'), 'expected_sha256': sha(path / 'expected.json')})
+                            'lines_sha256': sha(path / 'lines.json'), 'expected_sha256': sha(path / 'expected.json'),
+                            'evidence_sha256': sha(path / 'evidence.json')})
         for variant, lines, item, accept in verifier_cases(family):
             path = root / 'verify' / family['id'] / variant
             path.mkdir(parents=True)
             write(path / 'lines.json', lines)
+            write(path / 'evidence.json', identities(lines))
             write(path / 'candidates.json', [item])
             write(path / 'expected.json', {'accepted_ids': [1] if accept else [],
                                          'required_support_lines': [2] if accept else []})
             entries.append({'id': f"verify/{family['id']}/{variant}", 'split': family['split'],
-                            **{f'{k}_sha256': sha(path / f'{k}.json') for k in ('lines', 'candidates', 'expected')}})
-    write(root / 'manifest.json', {'schema': 1, 'kind': 'prepared-not-run',
+                            **{f'{k}_sha256': sha(path / f'{k}.json') for k in ('lines', 'candidates', 'expected', 'evidence')}})
+    write(root / 'manifest.json', {'schema': 2, 'kind': 'prepared-not-run',
                                   'families_sha256': sha(HERE / 'families.json'),
                                   'builder_sha256': sha(Path(__file__)), 'cases': entries})
     return {'extraction_cases': 60, 'verification_cases': 36, 'manifest': str(root / 'manifest.json')}

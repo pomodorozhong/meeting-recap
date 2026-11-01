@@ -1,6 +1,6 @@
 # Tests of grounding, attribution and synthetic transfer
 
-**Status** Designed. Stage 1 inputs are materialized by committed code; no inference results yet. Stages 2–4 are protocol designs requiring their own frozen input manifests and implementation before execution.
+**Status** Stage 0 calibrated; Stage 1 execution registered, not yet run. Stages 2–4 remain protocol designs requiring their own frozen input manifests and implementation before execution.
 
 ## Question
 
@@ -51,7 +51,19 @@ Verifier controls give one candidate per call. The six controls per family are a
 
 Use Qwen3.5-9B 4-bit `8b2b98c00a6b4d291155e4890773ca8f769aee53`, greedy decoding, thinking disabled, 4096 maximum output tokens. Baselines are `full_recap`, `ACTION_PROMPT` and `VERIFY_PROMPT` in the pipeline's `summary_stage.py` at source checkpoint `cac52ea`, with its locked dependencies. No prompt edits in this comparison. The original prompts' empty-array schema inconsistency remains a recorded baseline behavior; normalize only explicit empty lists as in the old experiment and report schema errors separately.
 
-Preparation and example commands are in the [runner instructions](../../experiments/action-grounding/README.md). Use a fresh external output root. Commands pass only `lines.json` and, for verification, `candidates.json`. No new model download is needed. This initial pack does not yet implement a batch inference orchestrator or semantic scorer.
+Preparation and execution commands are in the [runner instructions](../../experiments/action-grounding/README.md). Use a fresh external output root. Commands pass only `lines.json` and, for verification, `candidates.json`. No new model download is needed.
+
+### Frozen execution protocol (2026-11-01)
+
+The initial matrix is now executable with `run.py`. It snapshots the fixture builder, evaluator and unchanged pipeline source, records their hashes, the Git checkpoint and installed environment, and runs each model call in a fresh process. The 156 run IDs above are fixed. Development runs first, starting with all three known-positive verifier controls; extractor order alternates by the frozen case index. Results preserve raw replies, parse failures, process failures, elapsed time, process footprint and MLX allocation. A process failure stops the batch for diagnosis; timeouts remain failed cells. The two-hour deadline starts with the first inference batch, includes time between development and holdout, and cannot be reset by resuming. Three consecutive elevated macOS memory-pressure samples, about four seconds apart from first to third, stop model work.
+
+The Stage 0 evaluator uses a deliberately narrow, deterministic grammar for these controlled sentences. Its support pass reads complete displayed lines and candidate fields without the intended key; it records the last explicit commitment, cancellation/completion/conditional state, supported fields, exact cited line IDs and counterevidence. A separate command reads the frozen intended key only after the support file has been saved. The grammar is not a general semantic judge or independent validation of Mandarin entailment. This is an explicit implementation of the two-pass protocol for the templated pack, rather than a claim that the original experiment's semantic judgments have been independently verified.
+
+Thirteen hand-specified controls, using a separate fictional object, cover all nine required error categories plus unsupported knowledge, completion, cancellation and an unresolved date phrase. Source-line identities include exact Unicode character ranges in the joined displayed transcript. Same-second timestamps fail as ambiguous; verifier line numbers stay line IDs and are never converted to timestamps. Unique synthetic timestamps remain the model-facing baseline format. The production pipeline's timestamp schema is unchanged.
+
+Task aliases, date aliases and uncertainty handling are frozen in `evidence.py` before inference. Only a closed set of task forms earns full support; a phrase retaining the object and destination but outside that grammar, or an unrecognized date paraphrase, remains uncertain. Missing explicit fields fail field recovery. Report strict lower/upper scores and retain all uncertain rows for inspection; do not extend aliases after inspecting holdout. Raw JSON/schema failure and the permitted focused/verifier bare-empty-array normalization are reported separately. Paired accuracy counts all nine transformations against a correct base, 27 pairs per extractor per split; report category and family denominators. Enumerate a family bootstrap for descriptive uncertainty, with the three-family limitation stated.
+
+No repair arm is registered. After development, `freeze-holdout` seals the unchanged prompt/evaluator policy and development result digests before the original holdout matrix runs once. If either extractor fails its gate, no audio expansion is authorized by this protocol. If both fail, stop at the completed original matrix and report the next repair hypothesis. Synthetic outputs live under `$MEETING_REVIEW_DATA/benchmarks/action-grounding-stage1-2026-11-01-a`, outside Git; no listening session or reference confirmation is involved.
 
 ### Outcomes and decision gates
 
@@ -99,7 +111,7 @@ Compare the ordinary chunked pipeline with a separately frozen event-preserving 
 
 ## Runtime and memory
 
-No new inference has run. Preparation is standard-library file generation. Existing short-call timings suggest Stage 1 is feasible locally, but its budget is a cap, not a measured estimate. Stages 2–4 need frozen runners, timing pilots and explicit run manifests before execution. Do not start the 96-recording expansion merely because Stage 1 files exist.
+No new inference has run. Preparation, orchestration and grading use the standard library. Existing short-call timings suggest Stage 1 is feasible locally, but its budget is a cap, not a measured estimate. Stages 2–4 need frozen runners, timing pilots and explicit run manifests before execution. Do not start the 96-recording expansion merely because Stage 1 files exist.
 
 ## Results and limits
 

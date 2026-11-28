@@ -13,6 +13,7 @@ class VoiceTurns(unittest.TestCase):
         self.assertEqual(turns.english_terms("等一下，timeout 的原因已經找到了嗎？"), ["timeout"])
         self.assertEqual(turns.english_terms("先接 USB，再看 API 的 log。"), ["USB", "API", "log"])
         self.assertEqual(turns.english_terms("沒有英文"), [])
+        self.assertEqual(turns.english_terms("先看 log，再把 log 傳上來"), ["log", "log"])
 
     def test_terms_are_heard_as_whole_words_ignoring_case_spaces_and_hyphens(self):
         for decoded in ("等一下,Time Out的原因", "TIMEOUT", "time-out 的原因"):
@@ -28,12 +29,13 @@ class VoiceTurns(unittest.TestCase):
 
     def test_voices_add_up_by_language(self):
         voices = turns.summarize([
-            {"voice": "a", "language": "zh", "errors": 1, "units": 10, "terms": {"log": True, "API": False}},
-            {"voice": "a", "language": "zh", "errors": 0, "units": 10, "terms": {}},
-            {"voice": "a", "language": "en", "errors": 2, "units": 8, "terms": {}},
-            {"voice": "b", "language": "en", "errors": 0, "units": 5, "terms": {}},
+            {"voice": "a", "language": "zh", "errors": 1, "units": 10,
+             "terms": [["log", True], ["API", False], ["log", False]]},
+            {"voice": "a", "language": "zh", "errors": 0, "units": 10, "terms": []},
+            {"voice": "a", "language": "en", "errors": 2, "units": 8, "terms": []},
+            {"voice": "b", "language": "en", "errors": 0, "units": 5, "terms": []},
         ])
-        self.assertEqual((voices["a"]["terms_heard"], voices["a"]["terms"]), (1, 2))
+        self.assertEqual((voices["a"]["terms_heard"], voices["a"]["terms"]), (1, 3))
         self.assertAlmostEqual(voices["a"]["zh_cer"], 0.05)
         self.assertAlmostEqual(voices["a"]["en_wer"], 0.25)
         self.assertIsNone(voices["b"]["zh_cer"])

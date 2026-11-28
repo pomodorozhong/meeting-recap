@@ -7,6 +7,8 @@ decoded on its own with the English-word gate's Whisper model and settings, in t
 language. Per voice it reports the English terms recovered in Mandarin turns (a term counts when
 the decode holds it as a whole word, ignoring case and a space or hyphen inside it, so
 "Time Out" is "timeout" and "multi stage" is "multi-stage"), the Mandarin character error rate and the English word error rate.
+This term match is looser than the gate's, which needs the term exactly ("Time Out" fails there), so
+these counts and the gate's verdict are not the same measure.
 """
 import argparse
 import json
@@ -41,7 +43,7 @@ def summarize(turns):
         voice[f"{turn['language']}_errors"] += turn["errors"]
         voice[f"{turn['language']}_units"] += turn["units"]
         voice["terms"] += len(turn["terms"])
-        voice["terms_heard"] += sum(turn["terms"].values())
+        voice["terms_heard"] += sum(found for _, found in turn["terms"])
     for voice in voices.values():
         voice["zh_cer"] = voice["zh_errors"] / voice["zh_units"] if voice["zh_units"] else None
         voice["en_wer"] = voice["en_errors"] / voice["en_units"] if voice["en_units"] else None
@@ -69,7 +71,7 @@ def check(folder):
             turns.append({"call": name, "turn": number, "voice": script["speakers"][turn["speaker"]]["voice"],
                           "language": language, "text": turn["text"], "decoded": decoded,
                           "errors": edit_distance(reference, normalize[language](decoded)),
-                          "units": len(reference), "terms": {term: heard(term, decoded) for term in terms}})
+                          "units": len(reference), "terms": [[term, heard(term, decoded)] for term in terms]})
         print(f"{name}: {len(script['turns'])} turns decoded", flush=True)
     return {"folder": str(folder), "model": {"repository": MODEL, "revision": REVISION},
             "settings": {"temperature": 0.0, "condition_on_previous_text": False, "language": "the script's"},

@@ -6,7 +6,9 @@ layout as generate.py. The scripts, turn order, gaps, levelling and mixing stay 
 only the voices change. Audio8 has a single default voice and clones any other voice from a
 reference clip and its transcript, so each old voice is cloned from a fixed sentence spoken
 by that voice's own engine (the F5 voice from its pinned reference clip). The references are
-kept in OUT/references/. With --simplified, Mandarin turns are converted from Traditional to
+kept in OUT/references/, each with a .json of the text, seed and engine it was spoken from, and are
+spoken again when those change. A call already in OUT is skipped only if it was made with the same
+seed and text form; otherwise the run stops. With --simplified, Mandarin turns are converted from Traditional to
 Simplified characters with OpenCC t2s before speaking, as the F5 voice's frontend does; the
 timed references keep the script's text. These recordings are for comparing voices only; they are not part
 of the hashed collection.
@@ -17,7 +19,7 @@ from pathlib import Path
 import time
 
 from collection import SCRIPTS
-from emoti_voice import VOICE_IDS as EMOTI_VOICES, render_turns
+from emoti_voice import VOICE_IDS as EMOTI_VOICES, provenance as emoti_provenance, render_turns
 from f5_voice import VOICE_ID as F5_VOICE, provenance as f5_provenance, reference_path
 from generate import LANGUAGES, MODEL as QWEN, RATE, assemble, level
 
@@ -40,6 +42,37 @@ def references_needed(names):
     return sorted(needed)
 
 
+def text_form(language, simplified):
+    """How a call's Mandarin turns were written before speaking, as its manifest records it."""
+    return "simplified (OpenCC t2s)" if simplified and language == "zh" else "as scripted"
+
+
+def already_generated(folder, script_path, seed, simplified):
+    """Whether folder already holds this call made with these settings; stop if it holds other settings."""
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.exists():
+        return False
+    manifest = json.loads(manifest_path.read_text())
+    language = json.loads(script_path.read_text()).get("language", "zh")
+    wanted = {"seed": seed, "text_form": text_form(language, simplified)}
+    found = {key: manifest.get(key) for key in wanted}
+    if found != wanted:
+        raise SystemExit(f"{folder} was generated with {found}, not {wanted}; use another OUT folder")
+    return True
+
+
+def reference_key(voice, language, pin):
+    """What a cached reference clip was spoken from: its text, seed and engine pin."""
+    engine = emoti_provenance(voice)["models"] if voice in EMOTI_VOICES else {QWEN[0]: QWEN[1]}
+    return {"text": pin["reference_text"][language], "seed": pin["reference_seed"], "engine": engine}
+
+
+def cached(path, key):
+    """Whether path holds a reference clip spoken from key, as recorded in its .json beside it."""
+    record = path.with_suffix(".json")
+    return path.exists() and record.exists() and json.loads(record.read_text(encoding="utf-8")) == key
+
+
 def render_references(folder, needed, pin):
     """Speak the reference sentence once per voice and language with that voice's own engine.
 
@@ -58,7 +91,7 @@ def render_references(folder, needed, pin):
             continue
         path = folder / f"{voice}-{language}.wav"
         references[voice, language] = (path, pin["reference_text"][language])
-        if not path.exists():
+        if not cached(path, reference_key(voice, language, pin)):
             missing.append((voice, language))
     seed = pin["reference_seed"]
     emoti = [(voice, language) for voice, language in missing if voice in EMOTI_VOICES]
@@ -84,6 +117,8 @@ def render_references(folder, needed, pin):
         del qwen
         mx.clear_cache()
     for voice, language in missing:
+        (folder / f"{voice}-{language}.json").write_text(
+            json.dumps(reference_key(voice, language, pin), ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"reference {voice} ({language}) written", flush=True)
     return references
 
@@ -137,9 +172,10 @@ def generate(model, script_path, out, references, pin, seed=7, simplified=False)
         "script": script_path.name, "engine": "audio8",
         "model": {pin["model"]["repository"]: pin["model"]["revision"]},
         "voice_config": {"audio8": pin}, "language": language, "seed": seed, "speakers": speakers,
-        "text_form": "simplified (OpenCC t2s)" if simplified and language == "zh" else "as scripted",
+        "text_form": text_form(language, simplified),
         "audio8_references": {f"{voice}/{lang}": {"clip": Path(path).name, "text": text}
-                              for (voice, lang), (path, text) in references.items() if lang == language},
+                              for (voice, lang), (path, text) in references.items()
+                              if lang == language and voice in {s["voice"] for s in speakers.values()}},
         "peak_memory_gb": peak}, elapsed)
 
 
@@ -153,8 +189,8 @@ def main():
                         help="speak Mandarin turns in Simplified characters, as the F5 voice does")
     args = parser.parse_args()
     names = [name for name in (args.names or SCRIPTS)
-             if not (args.out / name / "manifest.json").exists()
-             or print(f"{name}: already generated, skipping", flush=True)]
+             if not already_generated(args.out / name, SCRIPTS[name], args.seed, args.simplified)
+             or print(f"{name}: already generated with these settings, skipping", flush=True)]
     if not names:
         return
     pin = provenance()

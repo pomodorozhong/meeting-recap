@@ -107,7 +107,19 @@ Error rates on each voice's own turns, Mandarin CER / English WER (– where the
 
 ## Runtime and memory
 
-Measured by the generator on the M2 Pro: 35.9 minutes of audio in 26.8 minutes of wall time (about 0.75× real time), model loaded once for all calls; peak MLX memory 7.18–9.15 GB per call, against LFM3's 4.1–4.3 GB. Rendering the eleven references with Qwen and EmotiVoice and loading the models added about 3 minutes, before the first turn.
+On the M2 Pro, against the current voices:
+
+| | Current voices (F5, Qwen, EmotiVoice) | Audio8 |
+| --- | --- | --- |
+| Audio for the fourteen calls | 31.9 minutes | 35.9 minutes |
+| Generation time | 22.4 minutes (0.70× real time), models loaded for each call | 26.8 minutes (0.75× real time), plus about 3 minutes for the eleven references and loading the model once |
+| Peak MLX memory, `handoff` | 8.23 GB | 8.40 GB |
+| Peak MLX memory, `script` (the longest call) | 8.95 GB | 9.08 GB |
+| Peak MLX memory, all fourteen calls | not measured | 7.18–9.15 GB |
+
+So Audio8 needs about the same memory as the current voices and takes about a third longer, partly because it speaks more slowly: the same scripts came out 12% longer. LFM3 peaked at 4.1–4.3 GB.
+
+Audio8's figures were measured by its generator. The current voices' times are from the collection's manifests. Their memory was measured on 2026-11-29 by running `generate.py` on `handoff` and `script` with MLX's peak memory read after each call; `handoff` came out byte-identical to the collection's copy. EmotiVoice runs on the CPU in its own process and isn't counted, but neither call uses it.
 
 ## Decision
 

@@ -11,7 +11,10 @@
 | Set up once (needs the network) | `uv sync --locked --project experiments/synthetic-call`; the first run downloads the pinned model |
 | Voice the fourteen scripts | `uv run --locked --project experiments/synthetic-call python experiments/synthetic-call/generate_audio8.py "$OUT" --simplified` |
 | Run the English-word gate | `uv run --locked --project experiments/synthetic-call python experiments/synthetic-call/check_voice.py "$OUT/handoff"` |
+| Gate on seeds 8 and 9 | the two steps above with `"$OUT-8" handoff --simplified --seed 8` and `"$OUT-9" handoff --simplified --seed 9` in place of `"$OUT" --simplified`, and `"$OUT-8/handoff"` and `"$OUT-9/handoff"` for the gate |
 | Score each voice turn by turn | `uv run --locked --project experiments/synthetic-call python experiments/synthetic-call/check_voice_turns.py "$OUT"`, and the same on the collection folder and the LFM3 folder |
+
+These are separate commands, not the single entry point that [decision 11](../decisions.md) asks for, following [the LFM3 test](2026-11-27-lfm3-tts-synthetic.md); #99 should add one. The turn scoring also needs the current collection folder and the LFM3 run's folder.
 
 - **It needs:** nothing beyond the repository and the network for the first download.
 - **It writes:** `OUT/<call>/` in the [collection's layout](../../experiments/synthetic-call/README.md#what-it-makes), plus `audio8-report.json` per call, `OUT/references/` with the cloning references, `voice-check.json` from the gate, and `voice-turns.json` from the turn-by-turn scoring.

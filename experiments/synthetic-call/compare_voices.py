@@ -13,6 +13,10 @@ Each version's turn report from check_voice_turns.py (FOLDER/voice-turns.json, o
 the error count, what it heard, and any English term it missed. Each line shows the exact text given to
 Audio8 for the versions it made (from their manifests' text form), not the script's text; when versions were
 given different text, each is shown with the versions it went to.
+With --per-script, it also totals each version's Mandarin errors per call over the turns on the page, picks the
+lowest among the versions after the first (the current collection, kept as the baseline) that passed the
+English-word gate on handoff, lists ties, and prints the table and writes it to OUT/per-script.json. Ties are
+left for a listener to break.
 """
 import argparse
 import json
@@ -150,6 +154,41 @@ def build(out, versions, only_voice=None, reports=None):
     return calls
 
 
+def gate_passed(folder):
+    """Whether a version passed the English-word gate on handoff, or None if it has no gate report."""
+    path = folder / "handoff" / "voice-check.json"
+    return json.loads(path.read_text(encoding="utf-8"))["passed"] if path.is_file() else None
+
+
+def per_script(calls, versions):
+    """Each call's Mandarin errors per version, and the lowest among the gate-passing versions after the first."""
+    baseline, *candidates = versions
+    gates = {label: gate_passed(folder) for label, folder in versions.items()}
+    pool = [label for label in candidates if gates[label] is not False]
+    rows = {}
+    for call in calls:
+        errors = {label: sum(turn["scores"][label]["errors"] for turn in call["turns"] if label in turn["scores"])
+                  for label in versions if any(label in turn["scores"] for turn in call["turns"])}
+        scored = [label for label in pool if label in errors]
+        low = min((errors[label] for label in scored), default=None)
+        rows[call["name"]] = {"errors": errors, "lowest": [label for label in scored if errors[label] == low]}
+    return {"baseline": baseline, "pool": pool,
+            "excluded": {label: "failed the English-word gate on handoff" for label in candidates if gates[label] is False},
+            "calls": rows}
+
+
+def print_per_script(table, versions):
+    width = max(len(label) for label in versions) + 2
+    print("call".ljust(12) + "".join(label.rjust(width) for label in versions) + "   lowest")
+    for name, row in table["calls"].items():
+        lowest = row["lowest"]
+        verdict = lowest[0] if len(lowest) == 1 else "tie: " + ", ".join(lowest) if lowest else "-"
+        print(name.ljust(12) + "".join(str(row["errors"].get(label, "-")).rjust(width) for label in versions)
+              + "   " + verdict)
+    for label, why in table["excluded"].items():
+        print(f"({label} left out: {why})")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("out", type=Path, help="folder to write the page into")
@@ -157,6 +196,8 @@ def main():
                         help="each voice version; the first is the current collection")
     parser.add_argument("--only-voice", metavar="VOICE",
                         help="keep only the calls and turns of this voice, such as f5-news-female")
+    parser.add_argument("--per-script", action="store_true",
+                        help="total each version's Mandarin errors per call and write OUT/per-script.json")
     parser.add_argument("--turns", action="append", default=[], metavar="LABEL=REPORT",
                         help="a version's check_voice_turns.py report, if not FOLDER/voice-turns.json")
     args = parser.parse_args()
@@ -171,6 +212,11 @@ def main():
     missing = [f"{call['name']} (no {', '.join(label for label in versions if label not in call['versions'])})"
                for call in calls if len(call["versions"]) < len(versions)]
     print(f"{len(calls)} calls in {args.out}/index.html")
+    if args.per_script:
+        table = per_script(calls, versions)
+        (args.out / "per-script.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n",
+                                                  encoding="utf-8")
+        print_per_script(table, versions)
     if missing:
         print("missing in some versions: " + "; ".join(missing))
 

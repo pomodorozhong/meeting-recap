@@ -20,7 +20,8 @@
 #   voice-turns-current.json  the current collection scored turn by turn
 # each with handoff/voice-check.json and voice-turns.json, and a comparison page in OUT/compare
 # with only the F5 speaker's turns, the only ones that differ between the versions, each marked where Whisper
-# made Mandarin errors.
+# made Mandarin errors, and OUT/compare/per-script.json with each version's errors per call and the lowest among
+# the versions that passed the gate, which the script also prints.
 # Seeds, calls and reports already done are skipped.
 set -eu
 [[ $# -eq 2 || $# -eq 3 ]] || { echo "usage: $0 OUT COLLECTION [COPIES]" >&2; exit 2; }
@@ -72,6 +73,8 @@ if [[ -e "$out/voice-turns-current.json" ]]; then echo "$out/voice-turns-current
 else run "$here/check_voice_turns.py" "$collection" --output "$out/voice-turns-current.json"; fi
 run "$here/compare_voices.py" "$out/compare" current="$collection" ${copies[@]+"${copies[@]}"} \
     vivian="$out/vivian" serena="$out/serena" vivian-phone="$out/vivian-phone" serena-phone="$out/serena-phone" --only-voice f5-news-female \
-    --turns current="$out/voice-turns-current.json"
-echo "Hand step left: listen on the comparison page:"
+    --turns current="$out/voice-turns-current.json" --per-script
+echo "Hand step left: break the ties above by ear on the comparison page, and pin the picks in"
+echo "  $here/reference/audio8-voice-picks.json"
+echo "The page:"
 echo "  python3 -m http.server 5207 --bind 127.0.0.1 --directory $out/compare"

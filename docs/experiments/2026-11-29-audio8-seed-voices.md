@@ -1,21 +1,21 @@
 # 2026-11-29: Audio8 voices made from seeds, without reference clips
 
-**Status:** runs in progress
+**Status:** complete
 
-**Outcome:** pending.
+**Outcome:** Seed-made voices are not usable: with no reference clip, Audio8's voice barely changes with the seed, so all sixteen seeds sounded alike. Instead the collection's F5 speaker is copied from Qwen's `vivian` or `serena`, and each script gets whichever passing version Whisper heard with the fewest Mandarin errors, ties broken by the project owner's ear ([decision 24](../decisions.md)). Two text fixes made the difference on the gate: Audio8 garbled an English word glued to a full-width comma, and read the particle 著 left in by the Simplified conversion. With them, the chosen voices made about half the current collection's Mandarin errors on that speaker's lines. Whether to rebuild the collection with these voices is a separate decision.
 
 ## Reproduce
 
 | Step | Command |
 | --- | --- |
 | Set up once (needs the network) | `uv sync --locked --project experiments/synthetic-call`; the first run downloads the pinned model |
-| Run everything | `experiments/synthetic-call/audio8_seed_run.sh "$OUT" "$COLLECTION"`, which speaks Audio8's own voice on seeds 1 to 16, voices `handoff` in each seed's voice, runs the English-word gate and the turn-by-turn scorer on each, and builds a comparison page. Once `reference/audio8-seed-voices.json` names a seed per voice, the same command also voices the fourteen collection scripts in those voices and gates them |
-| Check saved results without models | not possible: both checks need Whisper |
+| Run everything | `experiments/synthetic-call/audio8_seed_run.sh "$OUT" "$COLLECTION"`, which speaks Audio8's own voice on seeds 1 to 16 and gates and scores each, reruns the comma check, voices the fourteen calls with `vivian` copied for the F5 speaker and the six calls with that speaker with `serena`, then that speaker's lines again from the phone-call sample for both, gates and scores every version and the current collection, and builds the comparison page |
+| Check saved results without models | `uv run --project experiments/synthetic-call python experiments/synthetic-call/check_voice_turns.py --rescore REPORT` scores a saved turn report again; the gate and the decodes need Whisper |
 
 - **It needs:** `COLLECTION`, the verified 17-recording collection built by [`collection.py`](../../experiments/synthetic-call/README.md#seventeen-recording-collection), only read. An optional third argument adds the copied voices of [the Audio8 test](2026-11-28-audio8-tts-synthetic.md) (its `seed-7` folder) to the page.
-- **It writes:** `OUT/seed-references/` (each seed's two clips spoken with no reference), `OUT/seed-NN/` per seed (`sentences/` and `handoff/` in the collection's layout, `handoff/voice-check.json` from the gate, `voice-turns.json`), `OUT/seed-summary.json` (pitch, gate verdict and English terms heard per seed), then `OUT/collection/` once seeds are chosen, and the page in `OUT/compare/`.
-- **Takes about:** not measured yet.
-- **By hand:** listen to the seeds on the comparison page and pick one per collection voice; pin the picks and the clips' hashes in `reference/audio8-seed-voices.json`; rerun; listen to the result.
+- **It writes:** `OUT/seed-references/` and `OUT/seed-NN/` (the seed voices, with `seed-summary.json`), `OUT/comma-check/`, `OUT/vivian/`, `OUT/serena/`, `OUT/vivian-phone/` and `OUT/serena-phone/` in the collection's layout, each with `handoff/voice-check.json` from the gate and `voice-turns.json`, `OUT/voice-turns-current.json`, and the page in `OUT/compare/`. The chosen voices are pinned in [`audio8-voice-picks.json`](../../experiments/synthetic-call/reference/audio8-voice-picks.json).
+- **Takes about:** on the M2 Pro, 22 minutes for the sixteen seeds with their gates and scoring; 53 minutes for the comma check, `vivian`'s fourteen calls, `serena`'s six, their gates and scoring; 15 minutes for the two phone-call versions; and a few minutes to score the current collection. In this run the 着 fix was applied afterwards to the two lines it changes; the entry point applies it from the start.
+- **By hand:** listen on the comparison page and break ties between equally scored versions per script; pin the picks in `audio8-voice-picks.json`.
 - **Expect to differ:** timings.
 
 ## Question
@@ -122,13 +122,39 @@ Showing the exact text sent to Audio8 on the comparison page revealed that two o
 | Mandarin CER | 3.5% | **1.8%** | 2.9% | 2.1% | **1.8%** |
 | Gate on `handoff` | Pass | Pass | Pass | Fail | Pass |
 
+### Choosing a voice per script
+
+The project owner proposed keeping several voices and giving each script the one with the fewest errors on it, rather than one voice for every call, after judging by ear that about 80% of the Mandarin errors Whisper reported were Audio8's mispronunciations and not Whisper's. The pool is the versions that passed the gate (`vivian`, `serena` and `serena`'s phone-call copy; `vivian`'s phone-call copy failed it). Wrong Mandarin characters on the F5 speaker's lines, per script:
+
+| Script | `vivian` | `serena` | `serena`, phone call | Current collection | Picked |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `design` | 0 | 0 | 1 | 1 | `vivian`, by ear from a tie |
+| `handoff` | 7 | 9 | 7 | 5 | `serena`, phone call, by ear from a tie |
+| `logistics` | 0 | 0 | 0 | 1 | `serena`, by ear from a tie |
+| `onboarding` | 2 | 2 | 2 | 2 | `serena`, by ear from a tie |
+| `scheduling` | 2 | 2 | 2 | 3 | `serena`, phone call, by ear from a tie |
+| `script` | 9 | 19 | 8 | 26 | `serena`, phone call, fewest errors |
+| **All six** | 20 | 32 | 20 | **38** | **19** as picked |
+
+### Listening
+
+An informal listen by the project owner on the comparison page, not blind, sorting the errors Whisper reported into the voice's and Whisper's:
+
+- **Audio8's mistakes:** every Audio8 version said 账号 as 账告 and 喔对 as 我对; half of them said `log 汇出来` as `log 款出来`; and these decodes were the voice's fault: "Backtalk" for `backlog`, "staging损尽准备好" and "staging算进准备好", "bug,给IOS的通知", "跟PM刹认", "bug,经iOS的通知" and "bug,Gain iOS的通知".
+- **Whisper's mistakes:** 胎帽 for `timeout` in `handoff` turn 10 (so the line the gate struggled with is said well), 畸形, and 孤起来要多久.
+- The project owner was happy with the result.
+
+Three of the scorer's "errors" were neither: Whisper writing digits (20分钟, 2点) and 哈喽 where the scripts write 二十分鐘, 兩點 and 哈囉. The scorer now treats those spellings as the same, as described above.
+
+**Limits.** Each version is one Audio8 reading per line, so small differences between versions are partly sampling luck, which is why ties were broken by ear. The pick is judged by Whisper Large v3, one of the recognizers the collection is used to compare: where the remaining errors are Whisper's own, picking the version it decodes best can favor Whisper-family results slightly. The F5 speaker is no longer one person across calls. The other six voices were copied as in #95 and only checked with the turn scorer, not picked. Whether any of this is better than the current collection overall was judged by one informal listen.
+
 ## Decision
 
-Pending. Rebuilding the collection with Audio8 is a separate dated decision in `docs/decisions.md`.
+Seed-made Audio8 voices are not usable, and the collection's F5 speaker is copied per script from a pool of gate-passing Qwen voices, pinned in [`audio8-voice-picks.json`](../../experiments/synthetic-call/reference/audio8-voice-picks.json) ([decision 24](../decisions.md)). Mandarin is sent to Audio8 in Simplified characters, with a space after full-width punctuation before an English letter and the particle 著 written 着. Rebuilding the collection with Audio8 is a separate dated decision, with which published results it reruns. [#106](https://github.com/pomodorozhong/meeting-recap/issues/106) proposes searching for samples automatically instead of by hand.
 
 ## Where this ran
 
-- **Code:** `feat/audio8-seed-voices`, not yet on `main`.
+- **Code:** the commit that adds this summary's decision, on `feat/audio8-seed-voices`.
 - **Models and weights:** as in the plan. The gate used Whisper Large v3 MLX `49e6aa28`.
-- **Machine:** M2 Pro, 16 GB.
+- **Machine:** M2 Pro, 16 GB; runs on 2026-11-29 and 2026-11-30.
 - **Kept outside the repository:** the generated audio and reference clips.

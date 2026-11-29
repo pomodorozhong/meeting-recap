@@ -62,13 +62,16 @@ def check(folder):
             continue
         script = json.loads(script_path.read_text(encoding="utf-8"))
         language = script.get("language", "zh")
+        # A re-voiced call may give its speakers other voices than the script does, as in a seed audition.
+        speakers = json.loads((folder / name / "manifest.json").read_text(encoding="utf-8")).get(
+            "speakers", script["speakers"])
         for number, turn in enumerate(script["turns"], 1):
             path = folder / name / "turns" / f"{number:02d}-{turn['speaker']}.wav"
             decoded = mlx_whisper.transcribe(str(path), path_or_hf_repo=model, language=language,
                                              temperature=0.0, condition_on_previous_text=False)["text"].strip()
             reference = normalize[language](turn["text"])
             terms = english_terms(turn["text"]) if language == "zh" else []
-            turns.append({"call": name, "turn": number, "voice": script["speakers"][turn["speaker"]]["voice"],
+            turns.append({"call": name, "turn": number, "voice": speakers[turn["speaker"]]["voice"],
                           "language": language, "text": turn["text"], "decoded": decoded,
                           "errors": edit_distance(reference, normalize[language](decoded)),
                           "units": len(reference), "terms": [[term, heard(term, decoded)] for term in terms]})

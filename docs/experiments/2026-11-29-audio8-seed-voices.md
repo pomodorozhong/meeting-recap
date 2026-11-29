@@ -1,0 +1,57 @@
+# 2026-11-29: Audio8 voices made from seeds, without reference clips
+
+**Status:** runs in progress
+
+**Outcome:** pending.
+
+## Reproduce
+
+| Step | Command |
+| --- | --- |
+| Set up once (needs the network) | `uv sync --locked --project experiments/synthetic-call`; the first run downloads the pinned model |
+| Run everything | `experiments/synthetic-call/audio8_seed_run.sh "$OUT" "$COLLECTION"`, which speaks Audio8's own voice on seeds 1 to 16, voices `handoff` in each seed's voice, runs the English-word gate and the turn-by-turn scorer on each, and builds a comparison page. Once `reference/audio8-seed-voices.json` names a seed per voice, the same command also voices the fourteen collection scripts in those voices and gates them |
+| Check saved results without models | not possible: both checks need Whisper |
+
+- **It needs:** `COLLECTION`, the verified 17-recording collection built by [`collection.py`](../../experiments/synthetic-call/README.md#seventeen-recording-collection), only read. An optional third argument adds the copied voices of [the Audio8 test](2026-11-28-audio8-tts-synthetic.md) (its `seed-7` folder) to the page.
+- **It writes:** `OUT/seed-references/` (each seed's two clips spoken with no reference), `OUT/seed-NN/` per seed (`sentences/` and `handoff/` in the collection's layout, `handoff/voice-check.json` from the gate, `voice-turns.json`), `OUT/seed-summary.json` (pitch, gate verdict and English terms heard per seed), then `OUT/collection/` once seeds are chosen, and the page in `OUT/compare/`.
+- **Takes about:** not measured yet.
+- **By hand:** listen to the seeds on the comparison page and pick one per collection voice; pin the picks and the clips' hashes in `reference/audio8-seed-voices.json`; rerun; listen to the result.
+- **Expect to differ:** timings.
+
+## Question
+
+Can Audio8-TTS-Realistic-0.6B make each of the collection's voices itself, from a seed, so that no voice is copied from another engine?
+
+- **Decision it informs:** whether seed-made Audio8 voices are usable for the collection. That feeds the separate decision to rebuild the collection with Audio8, which replaces decisions 8 and 9's voices.
+- **Expected result:** Audio8's voice with no reference varies with the seed enough to give four distinct female and three distinct male voices, and every chosen voice says English terms in Mandarin clearly enough to pass the gate. If every seed gives the same voice, the experiment stops there. If no female seed passes the gate, seed-made voices don't fix the failure of [#95's copy of the F5 voice](2026-11-28-audio8-tts-synthetic.md).
+- **Builds on:** [the Audio8 test](2026-11-28-audio8-tts-synthetic.md) (#95), which copied each voice from another engine and failed the gate on the copy of the F5 voice, and the [English-word gate](../../experiments/synthetic-call/README.md#voices-and-the-english-word-gate).
+
+## Plan
+
+- **Input:** the fourteen scripts of the 17-recording collection, unchanged. They use seven voices: four female (`f5-news-female`, `emotivoice-1093`, `emotivoice-1012`, `emotivoice-1066`) and three male (`dylan`, `ryan`, `aiden`).
+- **Model:** [Audio8-TTS-Realistic-0.6b MLX bf16](https://huggingface.co/mlx-community/Audio8-TTS-Realistic-0.6b-bf16) `f2addfde` through the collection's locked mlx-audio, with the model card's sampling settings, as in [`audio8-voice.json`](../../experiments/synthetic-call/reference/audio8-voice.json).
+- **Step 1, seeds.** [`audition_audio8_seeds.py`](../../experiments/synthetic-call/audition_audio8_seeds.py) speaks the fixed Mandarin and English sentences of `audio8-voice.json` with no reference clip on seeds 1 to 16, so 32 clips. Sixteen seeds, not the issue's eight, because the collection needs four distinct female voices.
+- **Step 2, the gate on every seed.** Each seed's Mandarin clip is the reference for both speakers of `handoff`, voiced from Simplified text with turn seeds 7 plus the turn index, as `generate_audio8.py` voices the collection. Then the gate ([`check_voice.py`](../../experiments/synthetic-call/check_voice.py), unchanged) runs on turns 4, 6 and 10, and [`check_voice_turns.py`](../../experiments/synthetic-call/check_voice_turns.py) decodes all twelve turns, including turn 1, the other line with `timeout`. So every candidate voice is gated before it is chosen, not only the female one.
+- **Step 3, picks by ear.** The project owner listens to the seeds on the [comparison page](../../experiments/synthetic-call/README.md#listen-to-voices-side-by-side) and picks a seed per collection voice, matching the current genders. A median pitch per clip is given as a hint only. Each pick's two clips become that voice's references, pinned by seed and sha256 in `reference/audio8-seed-voices.json`; Mandarin scripts copy the Mandarin clip and English scripts the English clip. Whether a seed's two clips sound like the same person is checked in the same listen; if they don't, the plan changes here and says so.
+- **Step 4, the collection.** `generate_audio8.py --simplified --voices reference/audio8-seed-voices.json` voices the fourteen scripts with seed 7, checking that the clips it speaks again match the pinned hashes. The gate runs on `handoff` and `check_voice_turns.py` on every call, compared with the current collection and with #95's copied voices in [that summary's tables](2026-11-28-audio8-tts-synthetic.md#every-voice-turn-by-turn).
+- **Step 5, listen** against the current collection on the comparison page. #95's copied audio is no longer on disk, so it is compared by its published numbers only, unless it is regenerated.
+- **Pass rule for usable:** every chosen voice passes the gate on `handoff` (as the gate's turns 4, 6 and 10), every voice hears at least as many English terms in Mandarin turns as the current collection's voice in `check_voice_turns.py`, and the project owner judges the voices distinct and natural. This is the issue's done-when, written before the runs.
+
+### Changes to the plan
+
+None yet.
+
+## Results
+
+Pending.
+
+## Decision
+
+Pending. Rebuilding the collection with Audio8 is a separate dated decision in `docs/decisions.md`.
+
+## Where this ran
+
+- **Code:** `feat/audio8-seed-voices`, not yet on `main`.
+- **Models and weights:** as in the plan. The gate used Whisper Large v3 MLX `49e6aa28`.
+- **Machine:** M2 Pro, 16 GB.
+- **Kept outside the repository:** the generated audio and reference clips.

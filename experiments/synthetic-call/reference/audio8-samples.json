@@ -1,7 +1,7 @@
 {
- "north-wind": {
+ "phone-call": {
   "language": "zh",
-  "description": "The North Wind and the Sun, the passage phoneticians use as a voice sample, in this project's own Mandarin wording, with no English",
-  "text": "有一次，北风和太阳正在争论谁的本事比较大。这时候，路上来了一个穿着厚外套的旅人。他们就说好了，谁能先让这个旅人把外套脱下来，就算谁的本事大。北风使出全身的力气拼命地吹，可是它吹得越厉害，旅人就把外套裹得越紧。最后北风没办法，只好放弃了。接着太阳出来，暖暖地一晒，旅人马上就把外套脱了下来。于是北风只好承认，还是太阳的本事比较大。"
+  "description": "A short phone call asking a shop whether it is still open, chosen by the project owner, with no English. Written in Traditional characters; spoken and transcribed in Simplified (OpenCC t2s), like every Mandarin line given to Audio8",
+  "text": "哈囉，不好意思，我想問一下，你們今天還有營業嗎？我大概半小時後會到，想確認一下還有沒有位置。如果沒有的話也沒關係，我可以改天再過去。謝謝你喔。"
  }
 }

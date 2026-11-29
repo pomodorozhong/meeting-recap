@@ -14,8 +14,8 @@ Simplified characters with OpenCC t2s before speaking, as the F5 voice's fronten
 timed references keep the script's text. With --space-latin, a space is put between full-width punctuation
 and a Latin letter that follows it (等一下，timeout becomes 等一下， timeout), since Audio8 garbles a word glued
 to the comma. --copy f5-news-female=vivian copies a collection voice from another Qwen or EmotiVoice voice's
-reference instead of its own; give it once per voice. --sample f5-news-female=north-wind has that voice's
-reference speak the named text in reference/audio8-samples.json instead of the usual sentence. --only-voice
+reference instead of its own; give it once per voice. --sample f5-news-female=phone-call has that voice's
+reference speak the named text in reference/audio8-samples.json instead of the usual sentence (Mandarin samples in Simplified characters). --only-voice
 f5-news-female --reuse FOLDER voices only that voice's turns and copies every other turn from the same call in
 FOLDER, which must have been made with the same seed and text form. These recordings are for comparing voices only; they are not part
 of the hashed collection.
@@ -85,7 +85,11 @@ def reference_text(voice, language, pin, samples):
     sample = json.loads(SAMPLES_PATH.read_text(encoding="utf-8"))[samples[voice]]
     if sample["language"] != language:
         raise SystemExit(f"sample {samples[voice]} is in {sample['language']}, but {voice} needs {language}")
-    return sample["text"]
+    if language != "zh":
+        return sample["text"]
+    from opencc import OpenCC
+
+    return OpenCC("t2s").convert(sample["text"])
 
 
 def reference_key(voice, language, pin, samples=None):

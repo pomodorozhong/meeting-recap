@@ -10,13 +10,19 @@ This file is the plan, committed before any run. Results and the sections after 
 
 ## Reproduce
 
-Stage A's entry point is [`experiments/recap-stage/run.py`](../../experiments/recap-stage/run.py). It reads one saved labeled transcript (a JSON list of lines like `[00:01:05] Speaker A: ...`) and writes one recap per variant, with each reply, its timing, peak MLX memory and evidence check in its `run.json`. Variants A0, A0-noise, A1, A2 and A3 are implemented, with the recap model pinned to the pipeline's revision. A4 and A5 are added after the plan's table names the A4 models and Stage A's winners.
+| Step | Command |
+| --- | --- |
+| Set up once (needs the network) | `uv sync --locked --project experiments/recap-stage`; the first run downloads the pinned recap model |
+| Run everything | `experiments/recap-stage/run.sh "$TRANSCRIPTS" "$OUT"` (`--variants A0,A1` runs only those) |
+| Check saved results without models | `uv run --locked --project experiments/recap-stage python experiments/recap-stage/scores.py "$OUT"` rebuilds the mechanical tally below from the saved `run.json` files |
 
-```bash
-uv run --project experiments/recap-stage experiments/recap-stage/run.py LABELED_TRANSCRIPT.json OUT_FOLDER
-```
+- **It needs:** `TRANSCRIPTS`, a folder of saved labeled transcripts, one `<call>.json` per call, each a JSON list of lines like `[00:01:05] Speaker A: ...`. They come from full Whisper with Mandarin declared, Sortformer, word attachment and one line per Whisper segment, and are kept in the private review dataset. `OUT` must be outside the repository; the script refuses a folder inside it.
+- **It writes:** for each call, `OUT/<call>/inputs.json` (the transcript's SHA-256) and `OUT/<call>/<variant>/{notes.json,summary.md,run.json}`, where `run.json` holds each reply, its timing, peak MLX memory and the evidence check; and the tally in `OUT/scores.json`: per variant, the calls with valid notes, the calls not run, how the others failed (a reply cut off in a chunk or in the merge, a thinking reply still reasoning at the cap, or JSON that closes but is invalid), and the citation counts.
+- **Takes about:** not timed as a whole. Each call's variants run one after another in one process, which loads the model once.
+- **By hand:** the screening against Amie, the answer keys and the grading, as the plan below describes.
+- **Expect to differ:** timings and memory. Decoding is greedy, so text should repeat on the same machine and MLX build.
 
-It skips variants that already finished (`--force` reruns them) and refuses an output folder holding recaps of a different transcript. A1 is reported as "not run" when its prompt is over 32,000 tokens (`--max-prompt-tokens`), not shortened. Grading, the screening against Amie and the answer keys are not in the script. Tests, on generated transcripts with a fake model: `tests/experiments/test_recap_stage.py`.
+Variants that already finished are skipped (`run.py --force` reruns one call's variants), and `run.py` refuses an output folder holding recaps of a different transcript. A1 is reported as "not run" when its prompt is over 32,000 tokens (`--max-prompt-tokens`), not shortened. Variants A0, A0-noise, A1, A2 and A3 are implemented, with the recap model pinned to the pipeline's revision; A4 and A5 are added after the plan's table names the A4 models and Stage A's winners. Tests, on generated transcripts with a fake model: `tests/experiments/test_recap_stage.py`.
 
 ## Question
 

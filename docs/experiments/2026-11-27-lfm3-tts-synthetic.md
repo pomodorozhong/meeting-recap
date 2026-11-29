@@ -8,14 +8,14 @@
 
 | Step | Command |
 | --- | --- |
-| Set up once (needs the network) | `uv sync --frozen --project experiments/lfm3-audio`; the first run downloads the pinned model |
-| Voice the fourteen scripts | `uv run --locked --project experiments/synthetic-call python experiments/synthetic-call/generate_lfm3.py "$OUT"` |
-| Run the English-word gate | `uv run --locked --project experiments/synthetic-call python experiments/synthetic-call/check_voice.py "$OUT/handoff"` |
+| Set up once (needs the network) | `uv sync --frozen --project experiments/lfm3-audio` and `uv sync --locked --project experiments/synthetic-call`; the first run downloads the pinned model |
+| Run everything | `experiments/synthetic-call/lfm3_voice_run.sh "$OUT"`, which voices the fourteen scripts and runs the English-word gate on `handoff` |
+| Check saved results without models | not possible: the gate's verdict needs Whisper; the saved verdict is `OUT/handoff/voice-check.json` |
 
 - **It needs:** nothing beyond the repository and the network for the first download.
-- **It writes:** `OUT/<call>/` in the [collection's layout](../../experiments/synthetic-call/README.md#what-it-makes), plus `lfm3-report.json` per call and `voice-check.json` from the gate.
+- **It writes:** `OUT/<call>/` in the [collection's layout](../../experiments/synthetic-call/README.md#what-it-makes), plus `lfm3-report.json` per call and `OUT/handoff/voice-check.json` from the gate. The [Audio8 test](2026-11-28-audio8-tts-synthetic.md) scores this folder turn by turn.
 - **Takes about:** 12.8 minutes for all fourteen calls on the M2 Pro, plus the first download (about 4 GB).
-- **By hand:** listening.
+- **By hand:** listening, for example on the [comparison page](../../experiments/synthetic-call/README.md#listen-to-voices-side-by-side).
 - **Expect to differ:** timings. Two runs of `handoff` on the same machine gave the same WAV bytes.
 
 ## Question

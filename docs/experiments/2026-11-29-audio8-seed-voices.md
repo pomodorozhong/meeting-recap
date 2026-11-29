@@ -43,7 +43,11 @@ None yet.
 
 ## Results
 
-Pending.
+### Steps 1 and 2: sixteen seeds with no reference
+
+- **The gate failed on every seed, always on the same line.** On `handoff` turn 10 (等一下，timeout 的原因…) no seed's `timeout` was heard ("TimeMode", "Time2", "猜MOD", "清透" and others), while on turn 1 (…付款测试的 timeout 还有出现吗？) all sixteen were heard as "Timeout". `rollback` in turn 9 was missed on every seed too. `log` was heard on every seed, and the gate's Mandarin agreement was 94.9% to 100%. Every seed spoke each turn with the same turn seed (7 plus the turn index), so the failure follows the line and its turn seed, not the voice; which of the two causes it was not tested.
+- **Pitch.** The median pitch of the Mandarin clips was 150 to 233 Hz, and of the English clips 146 to 225 Hz ([`seed-summary.json`](#reproduce) per seed). Only seed 9's Mandarin clip and seed 13's English clip were below 160 Hz.
+- **Listening (informal, not blind):** the project owner heard seeds 8 and 9 as male and seeds 1 and 16 as somewhat neutral, but judged that all sixteen seeds sound too similar: the seed alone doesn't give the collection distinct voices. So step 1's check failed, and steps 3 to 5 were not run on seed-made voices.
 
 ## Decision
 

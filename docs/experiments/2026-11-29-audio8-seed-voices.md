@@ -82,6 +82,22 @@ Can Audio8-TTS-Realistic-0.6B make each of the collection's voices itself, from 
 - **Memory:** the one-line check showed no change, but over the six calls the peak rose by about 0.5 GB, to 9.74 GB.
 - The sample the run spoke has the same audio, sample for sample, as the one the project owner listened to before choosing it; only the WAV header differs.
 
+### The female voice copied from the phone-call sample
+
+The female speaker's 54 lines in the six calls, with each voice's sample (about 4 seconds for the usual sentence; 14.6 seconds for `vivian` and 15.3 for `serena` reading the phone call):
+
+| Check | Current collection | `vivian` | `serena` | `vivian`, phone call | `serena`, phone call |
+| --- | --- | --- | --- | --- | --- |
+| Gate on `handoff` | Pass | Pass | Pass | **Fail** ("TiMall") | **Pass** (Mandarin 100%) |
+| English terms heard | 34 of 37 | 36 of 37 | 35 of 37 | 36 of 37 | 36 of 37 |
+| Lines with Mandarin errors | 26 | 18 | 17 | 20 | **16** |
+| Wrong Mandarin characters in all | 46 | 32 | 39 | 37 | **27** |
+| `handoff` turn 10 decoded alone | heard | missed | missed | missed | missed |
+
+- **`serena` copied from the phone call made the fewest Mandarin errors** of any version and passed the gate; **`vivian` copied from it failed the gate**, on `timeout` in turn 10.
+- Some counted errors are not the voice's: in `logistics` turn 13 every version has one, and what Whisper heard matches the script apart from a character variant (著 and 着) the scorer's conversion doesn't align. Small counts are therefore weak evidence either way.
+- Each phone-call version took about 4 minutes for these lines, with peak MLX memory 9.19 GB (`vivian`) and 9.74 GB (`serena`). No turn hit the frame limit.
+
 ## Decision
 
 Pending. Rebuilding the collection with Audio8 is a separate dated decision in `docs/decisions.md`.

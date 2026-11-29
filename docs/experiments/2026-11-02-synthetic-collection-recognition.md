@@ -4,6 +4,8 @@
 
 **Outcome:** Declaring the spoken language improved all six English calls. Turbo was the fastest recognizer on every spoken recording and had the lowest error rate of the three in both languages, but full Whisper made fewer edits on six calls, and most of Turbo's Mandarin lead comes from one call. Full Whisper stays the default because this synthetic evidence doesn't justify switching before the private listening review, not because it won. Turbo is offered as an option.
 
+**Rerun on Audio8 voices:** this ran on the collection's original voices. Decision 26 (2026-11-30) rebuilt the collection with Audio8, so build it with `collection.py --voices original` to reproduce these results; [the rerun on the Audio8 collection](2026-11-30-audio8-collection-reruns.md) compares the two.
+
 ## Reproduce
 
 | Step | Command |

@@ -4,6 +4,8 @@
 
 **Outcome:** on facts a reader can safely rely on, all four settings are within two facts of each other (8 to 10 of 12), so neither part explains the earlier gap. The one difference that follows a part is the diarizer's: Who mixed up the onboarding account-test owner with both recognizers, as expected. Turbo's cost is citations: on the English audit, two of its safe facts cite no line, with both diarizers. Facts are graded on the four levels of decision 23.
 
+**Rerun on Audio8 voices:** this ran on the collection's original voices. Decision 26 (2026-11-30) rebuilt the collection with Audio8, so build it with `collection.py --voices original` to reproduce these results; [the rerun on the Audio8 collection](2026-11-30-audio8-collection-reruns.md) compares the two.
+
 ## Reproduce
 
 | Step | Command |

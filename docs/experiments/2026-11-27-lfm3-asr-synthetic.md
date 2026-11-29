@@ -4,6 +4,8 @@
 
 **Outcome:** With the language declared, LFM3 had a lower Mandarin error rate than the full Whisper component baseline (7.27% against 9.27%) and a slightly higher English one (2.01% against 1.88%), so under the rule set before the run it is a candidate for Mandarin only. Most of its Mandarin lead comes from the two calls with long pauses, where whole-call Whisper inserts text; Whisper and Turbo with the existing digital-pause split both beat it there. It writes only Simplified Chinese and gives no word timestamps. The current recognizers stay, and #27 closes.
 
+**Rerun on Audio8 voices:** this ran on the collection's original voices. Decision 26 (2026-11-30) rebuilt the collection with Audio8, so build it with `collection.py --voices original` to reproduce these results; [the rerun on the Audio8 collection](2026-11-30-audio8-collection-reruns.md) compares the two.
+
 ## Reproduce
 
 | Step | Command |

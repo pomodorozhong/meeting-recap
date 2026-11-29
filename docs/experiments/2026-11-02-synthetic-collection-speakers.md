@@ -4,6 +4,8 @@
 
 **Outcome:** Who took about 95× less total time than Sortformer and had lower error on one to three voices, but merged speakers on all three clean four-person calls, and beat Sortformer on the four-person overlap mix. Word-level attachment recovered the most turns with full Whisper, Breeze and Turbo, though with Turbo the margin over the other methods is one to three turns of 270. Sortformer and word attachment stay the default. Who is offered when speed matters more than speaker accuracy, especially with one to three speakers.
 
+**Rerun on Audio8 voices:** this ran on the collection's original voices. Decision 26 (2026-11-30) rebuilt the collection with Audio8, so build it with `collection.py --voices original` to reproduce these results; [the rerun on the Audio8 collection](2026-11-30-audio8-collection-reruns.md) compares the two.
+
 ## Reproduce
 
 | Step | Command |

@@ -4,6 +4,8 @@
 
 **Outcome:** Better transcripts alone didn't ensure better notes: on two calls, the recap stated 7 of 9 facts fully correctly with full Whisper + Sortformer, 6 of 9 with Turbo + Who, and 6 of 9 from the script's exact turns. Starting a transcript line at each Whisper segment removed the uncited items from the English audit call's recap and gave more correct facts with supporting citations, so it's offered as an option. The recap model and prompt don't change. This rests on 12 targeted facts from three calls, graded once by a grader who knew which version was which.
 
+**Rerun on Audio8 voices:** this ran on the collection's original voices. Decision 26 (2026-11-30) rebuilt the collection with Audio8, so build it with `collection.py --voices original` to reproduce these results; [the rerun on the Audio8 collection](2026-11-30-audio8-collection-reruns.md) compares the two.
+
 ## Reproduce
 
 | Step | Command |

@@ -4,6 +4,8 @@
 
 **Outcome:** oMLX 0.8.4 did not reproduce the stage's output: its reply matched `summary_stage.py` byte for byte on 1 of 4 synthetic calls. The same code in oMLX's newer MLX and mlx-lm matched on all 4, so the server causes the difference, not the versions. It loaded the pinned snapshot, its memory peak matched the stage's within 0.1 GB, and it took thinking off. A repeat run reused the cached prompt and finished 18 to 36% faster, from skipping the model load and the prefill; generation was no faster. Under the rule set before the run, the slow runs in the recap-stage plan keep `mlx-lm`.
 
+**Rerun on Audio8 voices:** this ran on the collection's original voices. Decision 26 (2026-11-30) rebuilt the collection with Audio8, so build it with `collection.py --voices original` to reproduce these results; [the rerun on the Audio8 collection](2026-11-30-audio8-collection-reruns.md) compares the two.
+
 ## Reproduce
 
 | Step | Command |

@@ -13,7 +13,8 @@ these counts and the gate's verdict are not the same measure.
 Before Mandarin is compared, both sides are put into one spelling where the script and Whisper write the
 same speech differently, so that these don't count as errors: digits become Chinese numerals (Whisper writes
 20分钟 for the script's 二十分鐘), 两 becomes 二 (下午2点 for 下午兩點), and the sentence-final particle
-啰 and 喽 become one character (Whisper writes 哈喽 for the script's 哈囉, which OpenCC turns into 哈啰). The
+啰 and 喽 become one character (Whisper writes 哈喽 for the script's 哈囉, which OpenCC turns into 哈啰), as do
+著 and 着 (OpenCC keeps the script's 留著, which Whisper writes 留着). The
 collection's own transcript scorer, score_transcripts.py, doesn't do this, so its error rates are not
 comparable with these. With --rescore REPORT, an existing report is scored again this way from the text
 and decodes it holds, without Whisper.
@@ -29,7 +30,7 @@ from score_transcripts import edit_distance, normalizers
 
 TERM = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[.+#-][A-Za-z0-9]+)*")
 DIGITS = "零一二三四五六七八九"
-SAME_SPEECH = {"两": "二", "啰": "喽"}  # applied after OpenCC, which turns 兩 into 两 and 囉 into 啰
+SAME_SPEECH = {"两": "二", "啰": "喽", "著": "着"}  # applied after OpenCC, which turns 兩 into 两 and 囉 into 啰
 
 
 def chinese_number(digits):

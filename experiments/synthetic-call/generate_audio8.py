@@ -17,7 +17,9 @@ to the comma. --copy f5-news-female=vivian copies a collection voice from anothe
 reference instead of its own; give it once per voice. --sample f5-news-female=phone-call has that voice's
 reference speak the named text in reference/audio8-samples.json instead of the usual sentence (Mandarin samples in Simplified characters). --only-voice
 f5-news-female --reuse FOLDER voices only that voice's turns and copies every other turn from the same call in
-FOLDER, which must have been made with the same seed and text form. These recordings are for comparing voices only; they are not part
+FOLDER, which must have been made with the same seed (the reused turns keep the text form they were made with,
+so reuse only turns whose text doesn't change). --zhe writes the particle 著 as 着 (留著 becomes 留着), which
+OpenCC leaves as 著. These recordings are for comparing voices only; they are not part
 of the hashed collection.
 """
 import argparse
@@ -53,26 +55,37 @@ def references_needed(names, copies=None):
 
 
 LATIN_AFTER_PUNCTUATION = re.compile(r"([，。！？、；：（）「」『』])(?=[A-Za-z])")
+# OpenCC t2s keeps 著 because it is also the Simplified character for zhù (著名, 显著); everywhere else in the
+# scripts it is the particle zhe (留著), which Simplified writes 着.
+ZHE = re.compile(r"(?<![显卓土原名编巨专论遗新拙合译])著(?![作名称者])")
 
 
-def text_form(language, simplified, space_latin=False):
+def text_form(language, simplified, space_latin=False, zhe=False):
     """How a call's Mandarin turns were written before speaking, as its manifest records it."""
-    if language != "zh" or not (simplified or space_latin):
+    if language != "zh" or not (simplified or space_latin or zhe):
         return "as scripted"
     return ", ".join([*(["simplified (OpenCC t2s)"] if simplified else []),
+                      *(["著 as 着 outside zhù words"] if zhe else []),
                       *(["space after full-width punctuation before a Latin letter"] if space_latin else [])])
 
 
-def spoken_text(language, simplified, space_latin=False):
+def spoken_text(language, simplified, space_latin=False, zhe=False):
     """Return the function that turns a script line into the exact text given to Audio8."""
-    convert = lambda text: text
-    if simplified and language == "zh":
+    steps = []
+    if language == "zh" and simplified:
         from opencc import OpenCC
 
-        convert = OpenCC("t2s").convert
-    if not (space_latin and language == "zh"):
-        return convert
-    return lambda text: LATIN_AFTER_PUNCTUATION.sub(r"\1 ", convert(text))
+        steps.append(OpenCC("t2s").convert)
+    if language == "zh" and zhe:
+        steps.append(lambda text: ZHE.sub("着", text))
+    if language == "zh" and space_latin:
+        steps.append(lambda text: LATIN_AFTER_PUNCTUATION.sub(r"\1 ", text))
+
+    def speak(text):
+        for step in steps:
+            text = step(text)
+        return text
+    return speak
 
 
 def spoken_text_of(manifest):
@@ -80,17 +93,17 @@ def spoken_text_of(manifest):
     if manifest.get("engine") != "audio8":
         return None
     form = manifest.get("text_form", "as scripted")
-    return spoken_text(manifest.get("language", "zh"), "simplified" in form, "space after" in form)
+    return spoken_text(manifest.get("language", "zh"), "simplified" in form, "space after" in form, "著 as 着" in form)
 
 
-def already_generated(folder, script_path, seed, simplified, space_latin=False, copies=None, samples=None):
+def already_generated(folder, script_path, seed, simplified, space_latin=False, copies=None, samples=None, zhe=False):
     """Whether folder already holds this call made with these settings; stop if it holds other settings."""
     manifest_path = folder / "manifest.json"
     if not manifest_path.exists():
         return False
     manifest = json.loads(manifest_path.read_text())
     language = json.loads(script_path.read_text()).get("language", "zh")
-    wanted = {"seed": seed, "text_form": text_form(language, simplified, space_latin), "copied_from": copies or None,
+    wanted = {"seed": seed, "text_form": text_form(language, simplified, space_latin, zhe), "copied_from": copies or None,
               "samples": samples or None}
     found = {key: manifest.get(key) for key in wanted}
     if found != wanted:
@@ -213,7 +226,7 @@ def render_references(folder, needed, pin, samples=None):
 
 
 def generate(model, script_path, out, references, pin, seed=7, simplified=False, speakers=None, space_latin=False,
-             copies=None, samples=None, only_voice=None, reuse=None):
+             copies=None, samples=None, only_voice=None, reuse=None, zhe=False):
     import mlx.core as mx
     import numpy as np
     import soundfile as sf
@@ -223,7 +236,7 @@ def generate(model, script_path, out, references, pin, seed=7, simplified=False,
     speakers, turns = speakers or script["speakers"], script["turns"]
     language = script.get("language", "zh")
     copies = copies or {}
-    speak = spoken_text(language, simplified, space_latin)
+    speak = spoken_text(language, simplified, space_latin, zhe)
     settings = {key: pin["settings"][key] for key in ("temperature", "top_p", "top_k", "max_tokens")}
     (out / "turns").mkdir(parents=True, exist_ok=True)
     mx.reset_peak_memory()
@@ -266,7 +279,7 @@ def generate(model, script_path, out, references, pin, seed=7, simplified=False,
         "script": script_path.name, "engine": "audio8",
         "model": {pin["model"]["repository"]: pin["model"]["revision"]},
         "voice_config": {"audio8": pin}, "language": language, "seed": seed, "speakers": speakers,
-        "text_form": text_form(language, simplified, space_latin),
+        "text_form": text_form(language, simplified, space_latin, zhe),
         **({"copied_from": copies} if copies else {}),
         **({"samples": samples} if samples else {}),
         **({"reused": {"voices other than": only_voice, "from": str(reuse)}} if only_voice else {}),
@@ -287,6 +300,7 @@ def main():
                          help="speak Mandarin turns in Simplified characters, as the F5 voice does")
     parser.add_argument("--space-latin", action="store_true",
                         help="put a space between full-width punctuation and a Latin letter after it")
+    parser.add_argument("--zhe", action="store_true", help="write the particle 著 as 着 after the Simplified conversion")
     parser.add_argument("--copy", action="append", default=[], metavar="VOICE=SOURCE",
                         help="copy a collection voice from another voice's reference, e.g. f5-news-female=vivian")
     parser.add_argument("--sample", action="append", default=[], metavar="VOICE=NAME",
@@ -300,13 +314,13 @@ def main():
     samples = dict(pair.split("=", 1) for pair in args.sample)
     names = [name for name in (args.names or SCRIPTS)
              if not already_generated(args.out / name, SCRIPTS[name], args.seed, args.simplified, args.space_latin,
-                                      copies, samples)
+                                      copies, samples, args.zhe)
              or print(f"{name}: already generated with these settings, skipping", flush=True)]
     if args.reuse:
         for name in names:
             manifest = json.loads((args.reuse / name / "manifest.json").read_text(encoding="utf-8"))
             language = json.loads(SCRIPTS[name].read_text()).get("language", "zh")
-            wanted = {"seed": args.seed, "text_form": text_form(language, args.simplified, args.space_latin)}
+            wanted = {"seed": args.seed}
             if {key: manifest.get(key) for key in wanted} != wanted:
                 raise SystemExit(f"{args.reuse / name} was not made with {wanted}")
     if not names:
@@ -323,7 +337,7 @@ def main():
         print(f"{name}: voicing {SCRIPTS[name].name} with Audio8", flush=True)
         generate(model, SCRIPTS[name], args.out / name, references, pin, args.seed, args.simplified,
                  space_latin=args.space_latin, copies=copies, samples=samples or None,
-                 only_voice=args.only_voice, reuse=args.reuse)
+                 only_voice=args.only_voice, reuse=args.reuse, zhe=args.zhe)
 
 
 if __name__ == "__main__":

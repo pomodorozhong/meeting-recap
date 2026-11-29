@@ -111,6 +111,17 @@ The project owner pointed out three lines in `script` counted as errors when Whi
 
 With the spellings matched, `vivian` with its usual 4-second sample and `serena` with the phone-call sample tie on Mandarin errors, and both pass the gate.
 
+### The particle 著 written 着
+
+Showing the exact text sent to Audio8 on the comparison page revealed that two of the female speaker's lines still held the Traditional 著 after the Simplified conversion: `handoff` turn 12 (先留著) and `logistics` turn 13 (这一项先留著). OpenCC keeps 著 because it is also the Simplified character for *zhù* (著名, 显著); here it is the particle *zhe*, which Simplified writes 着. `generate_audio8.py --zhe` now writes it 着 outside *zhù* words, and `check_voice_turns.py` treats 著 and 着 as one character. Only those two lines were voiced again in each version (every other line came out byte-identical), and Whisper heard 留着 in all eight. The entry point now passes `--zhe` from the start, so a fresh run gives these versions in one step.
+
+| The female speaker's 54 lines | Current collection | `vivian` | `serena` | `vivian`, phone call | `serena`, phone call |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Lines with Mandarin errors | 21 | **8** | 11 | 10 | 10 |
+| Wrong Mandarin characters in all | 38 | **20** | 32 | 23 | **20** |
+| Mandarin CER | 3.5% | **1.8%** | 2.9% | 2.1% | **1.8%** |
+| Gate on `handoff` | Pass | Pass | Pass | Fail | Pass |
+
 ## Decision
 
 Pending. Rebuilding the collection with Audio8 is a separate dated decision in `docs/decisions.md`.

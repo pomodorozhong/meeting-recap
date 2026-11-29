@@ -12,7 +12,8 @@
 #                      with handoff/voice-check.json from the gate and voice-turns.json
 #   seed-summary.json  per seed: pitch, gate verdict, English terms heard
 #   comma-check/       handoff turn 10 with and without a space after its comma, with comma-check.json
-#   vivian/            all fourteen calls, Simplified text with that space, seed 7, F5's speakers copied from vivian
+#   vivian/            all fourteen calls, Simplified text with that space and the particle 著 written 着, seed 7,
+#                      F5's speakers copied from vivian
 #   serena/            the six calls with an F5 speaker, the same way with serena
 #   vivian-phone/, serena-phone/  those six calls with only the F5 speaker's lines voiced again, copying vivian or
 #                      serena reading a longer sample (reference/audio8-samples.json); other lines reused from vivian/
@@ -54,13 +55,13 @@ done
 run "$here/audition_audio8_seeds.py" "$out" --seeds "$seeds" --summary
 [[ -e "$out/comma-check/comma-check.json" ]] || run "$here/audio8_comma_check.py" "$out/comma-check" "$out/seed-references"
 echo "== The collection, with vivian, then serena, in place of the F5 voice"
-run "$here/generate_audio8.py" "$out/vivian" --simplified --space-latin --copy f5-news-female=vivian
+run "$here/generate_audio8.py" "$out/vivian" --simplified --space-latin --zhe --copy f5-news-female=vivian
 run "$here/generate_audio8.py" "$out/serena" script handoff logistics scheduling design onboarding \
-    --simplified --space-latin --copy f5-news-female=serena
+    --simplified --space-latin --zhe --copy f5-news-female=serena
 echo "== The F5 speaker's lines again, copying vivian and serena speaking a longer sample"
 for name in vivian serena; do
     run "$here/generate_audio8.py" "$out/$name-phone" script handoff logistics scheduling design onboarding \
-        --simplified --space-latin --copy f5-news-female=$name --sample f5-news-female=phone-call \
+        --simplified --space-latin --zhe --copy f5-news-female=$name --sample f5-news-female=phone-call \
         --only-voice f5-news-female --reuse "$out/vivian"
 done
 for name in vivian serena vivian-phone serena-phone; do

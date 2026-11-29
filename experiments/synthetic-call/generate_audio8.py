@@ -18,7 +18,9 @@ reference instead of its own; give it once per voice. --sample f5-news-female=ph
 reference speak the named text in reference/audio8-samples.json instead of the usual sentence (Mandarin samples in Simplified characters). --only-voice
 f5-news-female --reuse FOLDER voices only that voice's turns and copies every other turn from the same call in
 FOLDER, which must have been made with the same seed (the reused turns keep the text form they were made with,
-so reuse only turns whose text doesn't change). --zhe writes the particle 著 as 着 (留著 becomes 留着), which
+so reuse only turns whose text doesn't change). --picks reference/audio8-voice-picks.json voices each script with the
+copy and sample picked for it (decision 24), using the file's seed and text options, and stops unless each copied
+voice's reference clip has the audio hash the file pins. --zhe writes the particle 著 as 着 (留著 becomes 留着), which
 OpenCC leaves as 著. These recordings are for comparing voices only; they are not part
 of the hashed collection.
 """
@@ -36,6 +38,7 @@ from generate import LANGUAGES, MODEL as QWEN, RATE, assemble, level
 HERE = Path(__file__).resolve().parent
 PIN_PATH = HERE / "reference" / "audio8-voice.json"
 SAMPLES_PATH = HERE / "reference" / "audio8-samples.json"
+PICKS_PATH = HERE / "reference" / "audio8-voice-picks.json"
 
 
 def provenance():
@@ -225,8 +228,61 @@ def render_references(folder, needed, pin, samples=None):
     return references
 
 
+def audio_sha256(path):
+    """Hash a clip's decoded float32 samples, which stay the same when its WAV header doesn't."""
+    import hashlib
+
+    import numpy as np
+    import soundfile as sf
+
+    audio, _ = sf.read(path, dtype="float32")
+    return hashlib.sha256(np.ascontiguousarray(audio).tobytes()).hexdigest()
+
+
+def read_picks(path):
+    """Read a picks file: {script: (copies, samples, pool name)}, plus its seed, text options and sha256.
+
+    Every collection script with the picked voice must have a pick, and every pick must name a voice in the pool.
+    """
+    import hashlib
+
+    raw = path.read_bytes()
+    picks = json.loads(raw)
+    voice, pool = picks["voice"], picks["pool"]
+    per_script = {}
+    for name, pick in picks["picks"].items():
+        if name not in SCRIPTS:
+            raise SystemExit(f"{path.name}: {name} is not a collection script")
+        if pick["voice"] not in pool:
+            raise SystemExit(f"{path.name}: {name} picks {pick['voice']}, which is not in the pool")
+        source = pool[pick["voice"]]
+        samples = {} if source["sample"] == "usual" else {voice: source["sample"]}
+        per_script[name] = ({voice: source["copied_from"]}, samples, pick["voice"])
+    for name, script in SCRIPTS.items():
+        voices = {speaker["voice"] for speaker in json.loads(script.read_text())["speakers"].values()}
+        if voice in voices and name not in per_script:
+            raise SystemExit(f"{path.name}: {name} has {voice} but no pick")
+    options = set(picks["text_options"])
+    unknown = options - {"--simplified", "--space-latin", "--zhe"}
+    if unknown:
+        raise SystemExit(f"{path.name}: unknown text options {sorted(unknown)}")
+    return {"voice": voice, "pool": pool, "scripts": per_script, "seed": picks["seed"],
+            "simplified": "--simplified" in options, "space_latin": "--space-latin" in options,
+            "zhe": "--zhe" in options, "file": path.name, "sha256": hashlib.sha256(raw).hexdigest()}
+
+
+def check_pick_reference(picks, pick, references, language):
+    """Stop unless the reference clip a pick copies from holds the audio the picks file pins."""
+    source = picks["pool"][pick]
+    path, _ = references[source["copied_from"], language]
+    found = audio_sha256(path)
+    if found != source["sample_audio_sha256"]:
+        raise SystemExit(f"{path} does not hold the {pick} sample the picks pin: audio sha256 {found}, "
+                         f"expected {source['sample_audio_sha256']}")
+
+
 def generate(model, script_path, out, references, pin, seed=7, simplified=False, speakers=None, space_latin=False,
-             copies=None, samples=None, only_voice=None, reuse=None, zhe=False):
+             copies=None, samples=None, only_voice=None, reuse=None, zhe=False, picked=None):
     import mlx.core as mx
     import numpy as np
     import soundfile as sf
@@ -283,6 +339,7 @@ def generate(model, script_path, out, references, pin, seed=7, simplified=False,
         **({"copied_from": copies} if copies else {}),
         **({"samples": samples} if samples else {}),
         **({"reused": {"voices other than": only_voice, "from": str(reuse)}} if only_voice else {}),
+        **({"voice_pick": picked} if picked else {}),
         "audio8_references": {f"{voice}/{lang}": {"clip": Path(path).name, "text": text}
                               for (voice, lang), (path, text) in references.items()
                               if lang == language
@@ -290,12 +347,49 @@ def generate(model, script_path, out, references, pin, seed=7, simplified=False,
         "peak_memory_gb": peak}, elapsed)
 
 
+def voice_picks(args):
+    """Voice the named scripts (all fourteen by default) with each one's pick from args.picks."""
+    picks = read_picks(args.picks)
+    if args.seed not in (None, picks["seed"]):
+        raise SystemExit(f"{picks['file']} was picked with seed {picks['seed']}, not {args.seed}")
+    seed, options = picks["seed"], {key: picks[key] for key in ("simplified", "space_latin", "zhe")}
+    plans = []
+    for name in args.names or SCRIPTS:
+        copies, samples, pick = picks["scripts"].get(name, ({}, {}, None))
+        if already_generated(args.out / name, SCRIPTS[name], seed, options["simplified"], options["space_latin"],
+                             copies, samples, options["zhe"]):
+            print(f"{name}: already generated with these settings, skipping", flush=True)
+            continue
+        plans.append((name, copies, samples, pick))
+    if not plans:
+        return
+    pin = provenance()
+    references = {}
+    for name, copies, samples, pick in plans:
+        by_source = {copies.get(voice, voice): sample for voice, sample in samples.items()}
+        references[name] = render_references(args.out / "references", references_needed([name], copies), pin,
+                                             by_source)
+        if pick:
+            language = json.loads(SCRIPTS[name].read_text()).get("language", "zh")
+            check_pick_reference(picks, pick, references[name], language)
+    from mlx_audio.tts.utils import load_model
+
+    model = load_model(pin["model"]["repository"], revision=pin["model"]["revision"])
+    for name, copies, samples, pick in plans:
+        print(f"{name}: voicing {SCRIPTS[name].name} with Audio8" + (f", {picks['voice']} from {pick}" if pick else ""),
+              flush=True)
+        picked = {"file": picks["file"], "sha256": picks["sha256"], "pick": pick} if pick else None
+        generate(model, SCRIPTS[name], args.out / name, references[name], pin, seed, options["simplified"],
+                 space_latin=options["space_latin"], copies=copies, samples=samples or None, zhe=options["zhe"],
+                 picked=picked)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("out", type=Path)
     parser.add_argument("names", nargs="*", choices=[[], *SCRIPTS], metavar="name",
                         help=f"collection scripts to voice (default: all): {', '.join(SCRIPTS)}")
-    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--seed", type=int, default=None, help="sampling seed (default 7, or the picks file's)")
     parser.add_argument("--simplified", action="store_true",
                          help="speak Mandarin turns in Simplified characters, as the F5 voice does")
     parser.add_argument("--space-latin", action="store_true",
@@ -307,9 +401,16 @@ def main():
                         help="speak this voice's reference from a named text in reference/audio8-samples.json")
     parser.add_argument("--only-voice", metavar="VOICE", help="voice only this voice's turns; needs --reuse")
     parser.add_argument("--reuse", type=Path, metavar="FOLDER", help="copy every other turn from FOLDER's calls")
+    parser.add_argument("--picks", type=Path, metavar="FILE",
+                        help="voice each script with its pick in FILE, e.g. reference/audio8-voice-picks.json")
     args = parser.parse_args()
     if bool(args.only_voice) != bool(args.reuse):
         parser.error("--only-voice and --reuse go together")
+    if args.picks:
+        if args.copy or args.sample or args.only_voice or args.simplified or args.space_latin or args.zhe:
+            parser.error("--picks sets the copies, samples and text options itself")
+        return voice_picks(args)
+    args.seed = 7 if args.seed is None else args.seed
     copies = dict(pair.split("=", 1) for pair in args.copy)
     samples = dict(pair.split("=", 1) for pair in args.sample)
     names = [name for name in (args.names or SCRIPTS)

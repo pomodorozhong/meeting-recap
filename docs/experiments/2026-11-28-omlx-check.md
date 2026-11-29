@@ -96,6 +96,26 @@ All from `/usr/bin/time -l`, one process at a time on the M2 Pro with the deskto
 
 Keep running the recap stage, and the slow runs of the recap-stage plan, with `mlx-lm` in its own process, as now. oMLX fails the first check: its replies aren't the stage's, so it would break the plan's exact-repeat control and make its results incomparable with earlier ones. Its prefix cache does work, but it saves only the prefill, which is a small share of a recap's time on these calls. See decision 22.
 
+### Pros and cons of switching to oMLX
+
+What oMLX would offer, from this run unless marked otherwise:
+
+- **Faster repeat runs.** Its prefix cache made a repeat of the same prompt 18 to 36% faster by skipping the prefill. Not measured: prefill is a bigger share on long calls, so the gain should be larger there.
+- **The model stays loaded.** Requests after the first skip the 3.9 s load.
+- **Same memory.** Its peak footprint was within 0.1 GB of the stage's, so the A4 rule (under 9 GB) still holds.
+- **Repeatable with itself.** Every repeat run gave the same reply as the first, byte for byte.
+- **Server features.** A thinking budget, continuous batching and an OpenAI-compatible endpoint, which a long-running server for the app could use. Not tested here, except that the 2026-11-28 small-recap-models experiment copied its thinking budget into the existing runner.
+
+What it would cost:
+
+- **Different output.** It matched the stage on 1 of 4 calls, so it would break the recap-stage plan's exact-repeat control, and later results couldn't be compared with earlier ones without rerunning them.
+- **No faster generation.** Generation takes most of a recap's time and was no faster, so a first run on a new transcript gains little; on three of the four calls it was slower, model load included.
+- **More moving parts.** A server with a port, a cache folder and a settings file, instead of one process that starts and exits. Two of its defaults had to be overridden before it would run the model the way the stage does (vision-language detection and the memory guard).
+- **Output tied to oMLX's own code.** It pins its own MLX and mlx-lm, and its serving path, not those versions, changed the output, so an oMLX upgrade could change recaps with no change in this repository.
+- **Unknown quality.** Its different recaps weren't graded, so there is no evidence they are better or worse.
+
+It could fit exploratory runs that repeat prompts on one long transcript and don't need exact repeats, or the main stage if a setting makes its output match (see the open questions). Neither has been tested.
+
 ## Open questions
 
 - Which part of oMLX's serving path changes the output: the batch generator, the paged cache or the native kernels? oMLX may have settings that turn some of them off; this run didn't try.
@@ -103,7 +123,7 @@ Keep running the recap stage, and the slow runs of the recap-stage plan, with `m
 
 ## Where this ran
 
-- **Code:** commit `8d9cdf3` on the branch for #60, which holds the plan and every script the run used.
+- **Code:** commit `f349e89` on the branch for #60, which holds the plan and every script the run used.
 - **Models and weights:** the revisions in the plan.
 - **Machine:** one M2 Pro with 16 GB, macOS 26.6.2. Stage: MLX 0.32.4, mlx-lm 0.32.2. Control and oMLX: oMLX 0.8.4 (release wheel sha256 `0f1e350de597ce0d9948003d95cd3cec1f3bc38e85c6ec7b9991ca4b51b96ae6`), MLX 0.32.5, mlx-lm at `0d4d3d04`, transformers 5.22.2, all native kernels loaded.
 - **Kept outside the repository:** the transcript lines and replies, in the private review dataset under benchmark ID `omlx-check-20261128`. [The saved comparison](2026-11-28-omlx-check-results.json) holds digests, counts and times only.

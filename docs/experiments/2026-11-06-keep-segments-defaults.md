@@ -2,7 +2,7 @@
 
 **Status:** complete
 
-**Outcome:** the flag doesn't help the pipeline's defaults. With full Whisper + Sortformer it gave no call a fact more that is fully correct with supporting citations, and it lost one on the English audit (9 of 12 without the flag, 8 with it). It fails the pass rule, so the flag's documentation now says so.
+**Outcome:** the flag doesn't help the pipeline's defaults. With full Whisper + Sortformer it gave no call a fact more that a reader can safely rely on (9 of 12 with and without it, all with supporting citations), and on the English audit two facts went from stated to marked as still to check. As the plan says for this case, the flag's documentation now says the defaults have nothing for it to improve. Facts are graded on the four levels of decision 23.
 
 ## Reproduce
 
@@ -46,7 +46,7 @@ The comparison uses the same recap model, prompt and 12 fact checks as the recap
 
 ### Changes to the plan
 
-None.
+- **2026-11-29, after the first grading: a fourth grade level.** The grades follow [decision 23](../decisions.md), set by the project owner during the spot-check: a fact that is right but that the recap marks as still to check is **harmless**, and full and harmless facts count together as **safe**. The pass rule's "fully correct with supporting citations" is read as safe with supporting citations. The result on the plan's three levels is given too, because the rule was set after the grades were seen.
 
 ## Results
 
@@ -65,18 +65,19 @@ The batch ran on 2026-11-06, and the recaps were graded on 2026-11-29 in the sha
 
 The flag more than doubled the lines on onboarding and English training and gave the audit 39 lines instead of 2. No setting has uncited items or invalid citations, with or without the flag. So rule 1 of the pass rule has nothing to apply to on these three calls, and the flag can only pass through rule 2: more facts fully correct with supporting citations on at least one call, graded by hand.
 
-**Graded facts.** Facts graded full, with the number of those a cited line supports in brackets. [Per-recap grades](2026-11-06-recap-pairs-judgments.json).
+**Graded facts.** Facts that are safe (graded full or harmless), with the number of those a cited line supports in brackets. [Per-recap grades](2026-11-06-recap-pairs-judgments.json).
 
 | Call (checks) | without the flag | with `--keep-asr-segments` |
 | --- | ---: | ---: |
 | Onboarding (4) | 2 (2) | 2 (2) |
-| English audit (5) | 5 (5) | 4 (4) |
+| English audit (5) | 5 (5) | 5 (5) |
 | English training (3) | 2 (2) | 2 (2) |
-| **All 12** | **9 (9)** | **8 (8)** |
+| **Safe, all 12** | **9 (9)** | **9 (9)** |
+| Of the 12: full, harmless, partial, wrong or absent | 7, 2, 2, 1 | 5, 4, 2, 1 |
 
-The fact lost is the audit's delivery: with the flag, the recap says the cables are expected on Friday and not today, then lists whether they have arrived as an open question. On onboarding and training the same facts were full with and without the flag. On onboarding the segmented transcript also kept a hallucinated line (a request to like and subscribe) that the recap cites for a topic. Both settings reopened a settled question on onboarding and the audit, and on training every recap did.
+The two facts that moved are both on the audit, and both went from full to harmless. With the flag, the recap states the right booking and delivery, then lists checking the booking as a proposal not yet decided and asks whether the cables have arrived. On onboarding and training every fact got the same grade with and without the flag. On onboarding the segmented transcript also kept a hallucinated line (a request to like and subscribe) that the recap cites for a topic. Both settings reopened a settled question on every call.
 
-**Pass rule.** Rule 1 had nothing to apply to, as counted above. Rule 2 fails: no call has more facts fully correct with supporting citations with the flag. Rule 3 fails: the audit's delivery fact is full without the flag and partial with it. One fact on one call is within what one regrading could change, so this doesn't show the flag hurts; it shows the defaults have nothing here for it to improve.
+**Pass rule.** Rule 1 had nothing to apply to, as counted above. Rule 2 fails: no call has more safe facts with supporting citations with the flag. Rule 3 holds: no safe fact was lost. So the plan's last case applies: no uncited items to remove and no gain, so the documentation says the defaults have nothing for the flag to improve. On the plan's three levels (harmless counted as partial), full facts with supporting citations fall from 7 to 5 of 12 with the flag, and rule 3 fails too; under decision 23 those two facts are still safe, so this run doesn't show the flag hurts.
 
 ## Decision
 

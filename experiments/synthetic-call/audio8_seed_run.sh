@@ -1,19 +1,21 @@
 #!/bin/bash
-# Find out whether Audio8-TTS's own voice changes with the seed, gate every seed's voice on the English-word gate,
-# and, once a seed is chosen per voice, voice the collection scripts with those voices and gate every voice.
-# Plan and results: docs/experiments/2026-11-29-audio8-seed-voices.md.
+# Find out whether Audio8-TTS's own voice changes with the seed and gate every seed's voice; check the comma before
+# timeout in handoff turn 10; then voice the collection scripts with Audio8 copying Qwen's vivian or serena in place
+# of the F5 voice, and gate every voice. Plan and results: docs/experiments/2026-11-29-audio8-seed-voices.md.
 #
 #   experiments/synthetic-call/audio8_seed_run.sh OUT COLLECTION [COPIES]
 #
 # COLLECTION is the verified 17-recording collection (collection.py), and COPIES, if given, is the seed-7 folder of
 # audio8_voice_run.sh (#95's copied voices); both are only read. OUT gets:
-#   seed-references/   each seed's two clips spoken with no reference, the clips a chosen voice is copied from
+#   seed-references/   each seed's two clips spoken with no reference
 #   seed-NN/           per seed: sentences/ (the two clips as a call) and handoff/ voiced in that seed's voice,
 #                      with handoff/voice-check.json from the gate and voice-turns.json
 #   seed-summary.json  per seed: pitch, gate verdict, English terms heard
-# Then, only once reference/audio8-seed-voices.json names a seed per voice (the hand step):
-#   collection/        all fourteen calls, Simplified text, seed 7, with handoff/voice-check.json and voice-turns.json
-# and a comparison page in OUT/compare. Seeds and calls already done are skipped.
+#   comma-check/       handoff turn 10 with and without a space after its comma, with comma-check.json
+#   vivian/            all fourteen calls, Simplified text with that space, seed 7, F5's speakers copied from vivian
+#   serena/            the six calls with an F5 speaker, the same way with serena
+# each of the last two with handoff/voice-check.json and voice-turns.json, and a comparison page in OUT/compare.
+# Seeds, calls and reports already done are skipped.
 set -eu
 [[ $# -eq 2 || $# -eq 3 ]] || { echo "usage: $0 OUT COLLECTION [COPIES]" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
@@ -40,24 +42,21 @@ turns() {  # FOLDER
 }
 echo "== Audio8's own voice on seeds $seeds"
 run "$here/audition_audio8_seeds.py" "$out" --seeds "$seeds"
-versions=()
 for folder in "$out"/seed-[0-9][0-9]; do
     [[ -e "$folder/handoff/voice-check.json" ]] || gate "$folder/handoff"
     turns "$folder"
-    versions+=("$(basename "$folder")=$folder")
 done
 run "$here/audition_audio8_seeds.py" "$out" --seeds "$seeds" --summary
-voices="$here/reference/audio8-seed-voices.json"
-if [[ ! -f "$voices" ]]; then
-    run "$here/compare_voices.py" "$out/compare" current="$collection" ${copies[@]+"${copies[@]}"} "${versions[@]}"
-    echo "Hand step left: listen on the comparison page, pick a seed per voice and pin it in $voices:"
-    echo "  python3 -m http.server 5207 --bind 127.0.0.1 --directory $out/compare"
-    exit 0
-fi
-echo "== The collection in the chosen seed voices"
-run "$here/generate_audio8.py" "$out/collection" --simplified --voices "$voices"
-gate "$out/collection/handoff"
-turns "$out/collection"
-run "$here/compare_voices.py" "$out/compare" current="$collection" ${copies[@]+"${copies[@]}"} seeds="$out/collection"
+[[ -e "$out/comma-check/comma-check.json" ]] || run "$here/audio8_comma_check.py" "$out/comma-check" "$out/seed-references"
+echo "== The collection, with vivian, then serena, in place of the F5 voice"
+run "$here/generate_audio8.py" "$out/vivian" --simplified --space-latin --copy f5-news-female=vivian
+run "$here/generate_audio8.py" "$out/serena" script handoff logistics scheduling design onboarding \
+    --simplified --space-latin --copy f5-news-female=serena
+for name in vivian serena; do
+    gate "$out/$name/handoff"
+    turns "$out/$name"
+done
+run "$here/compare_voices.py" "$out/compare" current="$collection" ${copies[@]+"${copies[@]}"} \
+    vivian="$out/vivian" serena="$out/serena"
 echo "Hand step left: listen on the comparison page:"
 echo "  python3 -m http.server 5207 --bind 127.0.0.1 --directory $out/compare"

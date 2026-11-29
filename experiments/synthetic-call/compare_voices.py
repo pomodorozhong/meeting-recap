@@ -10,7 +10,9 @@ With --only-voice, the page keeps only the calls where that voice speaks (as the
 call names it, such as f5-news-female in the current collection) and only that voice's turns.
 Each version's turn report from check_voice_turns.py (FOLDER/voice-turns.json, or the REPORT given with
 --turns, for a folder that should only be read) marks the Mandarin turns Whisper decoded with errors, with
-the error count, what it heard, and any English term it missed.
+the error count, what it heard, and any English term it missed. Each line shows the exact text given to
+Audio8 for the versions it made (from their manifests' text form), not the script's text; when versions were
+given different text, each is shown with the versions it went to.
 """
 import argparse
 import json
@@ -19,6 +21,7 @@ import re
 import shutil
 
 from check_voice import TERMS, TURN_INDICES
+from generate_audio8 import spoken_text_of
 
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE / "compare_voices.html"
@@ -100,12 +103,19 @@ def collect(versions, only_voice=None, reports=None):
         if only_voice and only_voice not in voices.values():
             continue
         marks = gate_turns(name)
+        speakers_of = {label: spoken_text_of(json.loads((versions[label] / name / "manifest.json").read_text(
+            encoding="utf-8"))) for label in have if (versions[label] / name / "manifest.json").is_file()}
+        speakers_of = {label: speak for label, speak in speakers_of.items() if speak}
         turns = []
         for number, segment in enumerate(segments, 1):
             if only_voice and voices[segment["speaker"]] != only_voice:
                 continue
             file = f"turns/{number:02d}-{segment['speaker']}.wav"
+            sent = {}
+            for label, speak in speakers_of.items():
+                sent.setdefault(speak(segment["text"]), []).append(label)
             turns.append({"n": number, "speaker": segment["speaker"], "text": segment["text"], "file": file,
+                          "sent": [{"text": text, "versions": labels} for text, labels in sent.items()],
                           "have": [label for label in have if (versions[label] / name / file).is_file()],
                           "mark": marks.get(number, ""), "scores": scores(reports or {}, name, number)})
         durations = {}

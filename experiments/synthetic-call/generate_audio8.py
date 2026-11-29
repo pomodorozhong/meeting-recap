@@ -63,6 +63,26 @@ def text_form(language, simplified, space_latin=False):
                       *(["space after full-width punctuation before a Latin letter"] if space_latin else [])])
 
 
+def spoken_text(language, simplified, space_latin=False):
+    """Return the function that turns a script line into the exact text given to Audio8."""
+    convert = lambda text: text
+    if simplified and language == "zh":
+        from opencc import OpenCC
+
+        convert = OpenCC("t2s").convert
+    if not (space_latin and language == "zh"):
+        return convert
+    return lambda text: LATIN_AFTER_PUNCTUATION.sub(r"\1 ", convert(text))
+
+
+def spoken_text_of(manifest):
+    """The same function for a call this generator made, read from its manifest, or None for another engine."""
+    if manifest.get("engine") != "audio8":
+        return None
+    form = manifest.get("text_form", "as scripted")
+    return spoken_text(manifest.get("language", "zh"), "simplified" in form, "space after" in form)
+
+
 def already_generated(folder, script_path, seed, simplified, space_latin=False, copies=None, samples=None):
     """Whether folder already holds this call made with these settings; stop if it holds other settings."""
     manifest_path = folder / "manifest.json"
@@ -203,13 +223,7 @@ def generate(model, script_path, out, references, pin, seed=7, simplified=False,
     speakers, turns = speakers or script["speakers"], script["turns"]
     language = script.get("language", "zh")
     copies = copies or {}
-    convert = lambda text: text
-    if simplified and language == "zh":
-        from opencc import OpenCC
-
-        convert = OpenCC("t2s").convert
-    spaced = space_latin and language == "zh"
-    speak = lambda text: LATIN_AFTER_PUNCTUATION.sub(r"\1 ", convert(text)) if spaced else convert(text)
+    speak = spoken_text(language, simplified, space_latin)
     settings = {key: pin["settings"][key] for key in ("temperature", "top_p", "top_k", "max_tokens")}
     (out / "turns").mkdir(parents=True, exist_ok=True)
     mx.reset_peak_memory()

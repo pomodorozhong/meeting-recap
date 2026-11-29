@@ -66,6 +66,21 @@ Can Audio8-TTS-Realistic-0.6B make each of the collection's voices itself, from 
 - **The other misses** are the same in both versions and are said by the copied male voices: `rollback` in `handoff` turn 9 (heard as "ROBIC"), `Kotlin`, `pull` and `cache` in `script` and `design`. `serena` also missed `backlog` once ("Backtalk").
 - **Generation:** the fourteen `vivian` calls, 35.3 minutes of audio, took 28.1 minutes; peak MLX memory 7.2 to 9.2 GB per call (9.4 GB for `serena`). No turn hit the frame limit.
 
+### The female voice copied from the 38-second sample
+
+| Check, the F5 speaker's lines in the six calls | `vivian`, 4-second sample | `vivian`, 38-second fable |
+| --- | --- | --- |
+| Gate on `handoff` | Pass (Mandarin 100%) | Pass (Mandarin 97.9%) |
+| English terms heard | 36 of 37 | 36 of 37 |
+| Mandarin CER | 2.9% | 3.6% |
+| `handoff` turn 10 decoded alone | 胎帽 | 胎帽 |
+| Generation time for these lines | not timed separately | 9.6 minutes |
+| Peak MLX memory, largest call | 9.22 GB | 9.74 GB |
+
+- **By the numbers the longer sample changed little:** the same terms heard, slightly more Mandarin errors, and turn 10 still missed when decoded alone. The listen decides whether the odd words improved.
+- **Memory:** the one-line check showed no change, but over the six calls the peak rose by about 0.5 GB, to 9.74 GB.
+- The sample the run spoke has the same audio, sample for sample, as the one the project owner listened to before choosing it; only the WAV header differs.
+
 ## Decision
 
 Pending. Rebuilding the collection with Audio8 is a separate dated decision in `docs/decisions.md`.

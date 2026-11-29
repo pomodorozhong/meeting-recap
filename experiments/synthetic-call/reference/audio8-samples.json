@@ -1,0 +1,7 @@
+{
+ "phone-call": {
+  "language": "zh",
+  "description": "A short phone call asking a shop whether it is still open, chosen by the project owner, with no English. Written in Traditional characters; spoken and transcribed in Simplified (OpenCC t2s), like every Mandarin line given to Audio8",
+  "text": "哈囉，不好意思，我想問一下，你們今天還有營業嗎？我大概半小時後會到，想確認一下還有沒有位置。如果沒有的話也沒關係，我可以改天再過去。謝謝你喔。"
+ }
+}

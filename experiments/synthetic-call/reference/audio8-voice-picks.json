@@ -1,0 +1,67 @@
+{
+ "voice": "f5-news-female",
+ "rule": "Each script's F5 speaker is copied from the pool voice with the fewest wrong Mandarin characters on that speaker's lines (check_voice_turns.py, Whisper Large v3); the project owner breaks ties by ear. Decision 24, docs/experiments/2026-11-29-audio8-seed-voices.md.",
+ "text_options": [
+  "--simplified",
+  "--space-latin",
+  "--zhe"
+ ],
+ "seed": 7,
+ "pool": {
+  "vivian": {
+   "copied_from": "vivian",
+   "sample": "usual",
+   "sample_seconds": 5.28,
+   "sample_rate": 24000,
+   "sample_audio_sha256": "d44852d20a19d8c0f9eeb0f06abec075c0803ea1c0d2df3be6a48280d5b4c3e6"
+  },
+  "serena": {
+   "copied_from": "serena",
+   "sample": "usual",
+   "sample_seconds": 4.8,
+   "sample_rate": 24000,
+   "sample_audio_sha256": "cd07b90429c1515e8fb2bd5e6fc08c334e77e043603343acdb53a727e031cf43"
+  },
+  "serena-phone": {
+   "copied_from": "serena",
+   "sample": "phone-call",
+   "sample_seconds": 15.28,
+   "sample_rate": 24000,
+   "sample_audio_sha256": "6308454441fde3205676e1bb3299b680d0eaaccd0c86eaf72f8b0af94fbc6141"
+  }
+ },
+ "excluded": {
+  "vivian-phone": {
+   "copied_from": "vivian",
+   "sample": "phone-call",
+   "excluded": "failed the English-word gate on handoff"
+  }
+ },
+ "picks": {
+  "design": {
+   "voice": "vivian",
+   "why": "tie with serena at 0 wrong characters; picked by ear"
+  },
+  "handoff": {
+   "voice": "serena-phone",
+   "why": "tie with vivian at 7; picked by ear"
+  },
+  "logistics": {
+   "voice": "serena",
+   "why": "three-way tie at 0; picked by ear"
+  },
+  "onboarding": {
+   "voice": "serena",
+   "why": "three-way tie at 2; picked by ear"
+  },
+  "scheduling": {
+   "voice": "serena-phone",
+   "why": "three-way tie at 2; picked by ear"
+  },
+  "script": {
+   "voice": "serena-phone",
+   "why": "fewest wrong characters: 8, against vivian 9 and serena 19"
+  }
+ },
+ "note": "sample_audio_sha256 hashes the decoded float32 samples, not the WAV file, whose header can differ between identical runs. 'usual' is reference_text.zh in audio8-voice.json; 'phone-call' is in audio8-samples.json."
+}

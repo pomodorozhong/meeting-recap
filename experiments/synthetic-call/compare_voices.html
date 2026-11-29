@@ -6,10 +6,10 @@
 <title>Voice comparison</title>
 <!-- Template for compare_voices.py, which writes data.js and the version links beside it. -->
 <style>
-  :root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e3de; --hi:#fff4c2;
+  :root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e3de; --hi:#fff4c2; --err:#c0392b;
           --v0:#2f6fb0; --v1:#b0582f; --v2:#2f8a5b; --v3:#8a3fa8; --v4:#a8862f; }
   @media (prefers-color-scheme: dark) { :root { --bg:#161615; --panel:#1f1f1d; --ink:#ececea;
-          --muted:#9a9a94; --line:#33332f; --hi:#3d3720;
+          --muted:#9a9a94; --line:#33332f; --hi:#3d3720; --err:#ff6b5b;
           --v0:#6aa6e0; --v1:#e08a5f; --v2:#5fc48f; --v3:#c18ae0; --v4:#e0c25f; } }
   * { box-sizing:border-box; }
   body { margin:0; font:15px/1.5 -apple-system, system-ui, sans-serif; background:var(--bg); color:var(--ink);
@@ -39,6 +39,11 @@
   td, th { padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; text-align:left; }
   th { font-size:12px; color:var(--muted); font-weight:600; }
   tr.hi td { background:var(--hi); }
+  tr.err td:first-child { box-shadow:inset 4px 0 0 var(--err); }
+  .sent { display:block; } .sent + .sent { margin-top:4px; }
+  .heard { display:block; font-size:12px; color:var(--muted); margin-top:3px; }
+  .heard b { color:var(--err); font-weight:600; }
+  td.btns .count { font-size:11px; margin-left:4px; color:var(--err); }
   tr.playing td { outline:2px solid var(--muted); outline-offset:-2px; }
   td.n { color:var(--muted); width:2.5em; }
   td.who { width:9em; font-size:13px; } td.who small { color:var(--muted); display:block; }
@@ -108,17 +113,23 @@ function render() {
       <div class="card"><h3 style="color:${tint(v)}">${esc(name(v, i))} <span>${fmt(c.seconds[v])}</span></h3>
         ${c.versions.includes(v) ? `<audio controls preload="none" src="${esc(v)}/${esc(c.name)}/call.wav"></audio>`
                                  : '<div class="none">Not generated for this call.</div>'}</div>`).join('')}</div>
-    <div class="table"><table><thead><tr><th>#</th><th>Speaker</th><th>Line</th><th>Play this turn</th></tr></thead><tbody>
-    ${c.turns.map(t => `<tr class="${t.mark ? 'hi' : ''}">
+    <div class="table"><table><thead><tr><th>#</th><th>Speaker</th><th>Text sent to Audio8</th><th>Play this turn</th></tr></thead><tbody>
+    ${c.turns.map(t => `<tr class="${t.mark ? 'hi' : ''} ${Object.values(t.scores || {}).some(x => x.errors) ? 'err' : ''}">
         <td class="n">${t.n}</td><td class="who">${esc(t.speaker)}<small>${blind ? '' : esc(c.speakers[t.speaker] || '')}</small></td>
-        <td>${esc(t.text)}${t.mark ? ` <small style="color:var(--muted)">(${esc(t.mark)})</small>` : ''}</td>
+        <td>${(t.sent && t.sent.length ? t.sent : [{text: t.text, versions: []}]).map(x => `<span class="sent">${esc(x.text)}${
+            t.sent.length > 1 && !blind ? ` <small style="color:var(--muted)">(${esc(x.versions.join(', '))})</small>` : ''}</span>`).join('')}${
+            t.mark ? ` <small style="color:var(--muted)">(${esc(t.mark)})</small>` : ''}
+          ${sides.map((v, i) => { const x = (t.scores || {})[v]; return x && x.errors ? `<span class="heard">
+            <b>${esc(name(v, i))}: ${x.errors} error${x.errors > 1 ? 's' : ''}</b> · Whisper heard “${esc(x.heard)}”${x.missed.length
+            ? ` · missed ${esc(x.missed.join(', '))}` : ''}</span>` : ''; }).join('')}</td>
         <td class="btns">${sides.map((v, i) => `<button style="color:${tint(v)}" ${t.have.includes(v) ? '' : 'disabled'}
-            data-src="${esc(v)}/${esc(c.name)}/${esc(t.file)}">${esc(blind ? 'ABCDEFGH'[i] : v)}</button>`).join('')}</td></tr>`).join('')}
+            data-src="${esc(v)}/${esc(c.name)}/${esc(t.file)}">${esc(blind ? 'ABCDEFGH'[i] : v)}${(t.scores || {})[v]?.errors
+            ? `<span class="count">${t.scores[v].errors}</span>` : ''}</button>`).join('')}</td></tr>`).join('')}
     </tbody></table></div>
     <div class="notes"><h3>Your notes on ${esc(c.name)}</h3>
       <textarea id="note" placeholder="Which sounds more natural? Mispronounced words, odd pauses, voices that sound alike?">${esc(notes[c.name] || '')}</textarea>
       <div class="row"><button id="copy">Copy all notes</button>${blind ? '<button id="reveal">Reveal versions for this call</button>' : ''}</div></div>
-    <p class="help">Keys: ← / → previous or next call · Space stops a turn. Notes are kept in this browser; in blind mode they still name the letters, so reveal before copying.</p>`;
+    <p class="help">A red edge marks a Mandarin turn Whisper decoded with errors in some version; the red number on a button is that version's character errors, and the line under the text says what Whisper heard. Keys: ← / → previous or next call · Space stops a turn. Notes are kept in this browser; in blind mode they still name the letters, so reveal before copying.</p>`;
   renderList();
 }
 

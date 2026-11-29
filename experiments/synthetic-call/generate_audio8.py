@@ -1,6 +1,7 @@
 """Re-voice the existing collection scripts with Audio8-TTS-Realistic-0.6B, for comparison with the old voices.
 
-Usage: uv run generate_audio8.py OUT [name ...] [--seed 7] [--simplified]
+Usage: uv run generate_audio8.py OUT [name ...] [--seed 7] [--simplified] [--space-latin] [--copy VOICE=SOURCE ...]
+       [--sample VOICE=NAME ...] [--only-voice VOICE --reuse FOLDER]
 Writes OUT/<name>/ for each named collection script (all fourteen by default), in the same
 layout as generate.py. The scripts, turn order, gaps, levelling and mixing stay the same;
 only the voices change. Audio8 has a single default voice and clones any other voice from a
@@ -10,12 +11,21 @@ kept in OUT/references/, each with a .json of the text, seed and engine it was s
 spoken again when those change. A call already in OUT is skipped only if it was made with the same
 seed and text form; otherwise the run stops. With --simplified, Mandarin turns are converted from Traditional to
 Simplified characters with OpenCC t2s before speaking, as the F5 voice's frontend does; the
-timed references keep the script's text. These recordings are for comparing voices only; they are not part
+timed references keep the script's text. With --space-latin, a space is put between full-width punctuation
+and a Latin letter that follows it (等一下，timeout becomes 等一下， timeout), since Audio8 garbles a word glued
+to the comma. --copy f5-news-female=vivian copies a collection voice from another Qwen or EmotiVoice voice's
+reference instead of its own; give it once per voice. --sample f5-news-female=phone-call has that voice's
+reference speak the named text in reference/audio8-samples.json instead of the usual sentence (Mandarin samples in Simplified characters). --only-voice
+f5-news-female --reuse FOLDER voices only that voice's turns and copies every other turn from the same call in
+FOLDER, which must have been made with the same seed (the reused turns keep the text form they were made with,
+so reuse only turns whose text doesn't change). --zhe writes the particle 著 as 着 (留著 becomes 留着), which
+OpenCC leaves as 著. These recordings are for comparing voices only; they are not part
 of the hashed collection.
 """
 import argparse
 import json
 from pathlib import Path
+import re
 import time
 
 from collection import SCRIPTS
@@ -25,6 +35,7 @@ from generate import LANGUAGES, MODEL as QWEN, RATE, assemble, level
 
 HERE = Path(__file__).resolve().parent
 PIN_PATH = HERE / "reference" / "audio8-voice.json"
+SAMPLES_PATH = HERE / "reference" / "audio8-samples.json"
 
 
 def provenance():
@@ -32,39 +43,93 @@ def provenance():
     return json.loads(PIN_PATH.read_text(encoding="utf-8"))
 
 
-def references_needed(names):
-    """List the (voice, language) pairs that the named scripts use."""
+def references_needed(names, copies=None):
+    """List the (voice, language) pairs whose references the named scripts need, after any copies."""
+    copies = copies or {}
     needed = set()
     for name in names:
         script = json.loads(SCRIPTS[name].read_text())
         language = script.get("language", "zh")
-        needed |= {(speaker["voice"], language) for speaker in script["speakers"].values()}
+        needed |= {(copies.get(speaker["voice"], speaker["voice"]), language) for speaker in script["speakers"].values()}
     return sorted(needed)
 
 
-def text_form(language, simplified):
+LATIN_AFTER_PUNCTUATION = re.compile(r"([，。！？、；：（）「」『』])(?=[A-Za-z])")
+# OpenCC t2s keeps 著 because it is also the Simplified character for zhù (著名, 显著); everywhere else in the
+# scripts it is the particle zhe (留著), which Simplified writes 着.
+ZHE = re.compile(r"(?<![显卓土原名编巨专论遗新拙合译])著(?![作名称者])")
+
+
+def text_form(language, simplified, space_latin=False, zhe=False):
     """How a call's Mandarin turns were written before speaking, as its manifest records it."""
-    return "simplified (OpenCC t2s)" if simplified and language == "zh" else "as scripted"
+    if language != "zh" or not (simplified or space_latin or zhe):
+        return "as scripted"
+    return ", ".join([*(["simplified (OpenCC t2s)"] if simplified else []),
+                      *(["著 as 着 outside zhù words"] if zhe else []),
+                      *(["space after full-width punctuation before a Latin letter"] if space_latin else [])])
 
 
-def already_generated(folder, script_path, seed, simplified):
+def spoken_text(language, simplified, space_latin=False, zhe=False):
+    """Return the function that turns a script line into the exact text given to Audio8."""
+    steps = []
+    if language == "zh" and simplified:
+        from opencc import OpenCC
+
+        steps.append(OpenCC("t2s").convert)
+    if language == "zh" and zhe:
+        steps.append(lambda text: ZHE.sub("着", text))
+    if language == "zh" and space_latin:
+        steps.append(lambda text: LATIN_AFTER_PUNCTUATION.sub(r"\1 ", text))
+
+    def speak(text):
+        for step in steps:
+            text = step(text)
+        return text
+    return speak
+
+
+def spoken_text_of(manifest):
+    """The same function for a call this generator made, read from its manifest, or None for another engine."""
+    if manifest.get("engine") != "audio8":
+        return None
+    form = manifest.get("text_form", "as scripted")
+    return spoken_text(manifest.get("language", "zh"), "simplified" in form, "space after" in form, "著 as 着" in form)
+
+
+def already_generated(folder, script_path, seed, simplified, space_latin=False, copies=None, samples=None, zhe=False):
     """Whether folder already holds this call made with these settings; stop if it holds other settings."""
     manifest_path = folder / "manifest.json"
     if not manifest_path.exists():
         return False
     manifest = json.loads(manifest_path.read_text())
     language = json.loads(script_path.read_text()).get("language", "zh")
-    wanted = {"seed": seed, "text_form": text_form(language, simplified)}
+    wanted = {"seed": seed, "text_form": text_form(language, simplified, space_latin, zhe), "copied_from": copies or None,
+              "samples": samples or None}
     found = {key: manifest.get(key) for key in wanted}
     if found != wanted:
         raise SystemExit(f"{folder} was generated with {found}, not {wanted}; use another OUT folder")
     return True
 
 
-def reference_key(voice, language, pin):
+def reference_text(voice, language, pin, samples):
+    """The text a voice's reference speaks: a named sample if one is given for it, else the usual sentence."""
+    if voice not in samples:
+        return pin["reference_text"][language]
+    sample = json.loads(SAMPLES_PATH.read_text(encoding="utf-8"))[samples[voice]]
+    if sample["language"] != language:
+        raise SystemExit(f"sample {samples[voice]} is in {sample['language']}, but {voice} needs {language}")
+    if language != "zh":
+        return sample["text"]
+    from opencc import OpenCC
+
+    return OpenCC("t2s").convert(sample["text"])
+
+
+def reference_key(voice, language, pin, samples=None):
     """What a cached reference clip was spoken from: its text, seed and engine pin."""
     engine = emoti_provenance(voice)["models"] if voice in EMOTI_VOICES else {QWEN[0]: QWEN[1]}
-    return {"text": pin["reference_text"][language], "seed": pin["reference_seed"], "engine": engine}
+    return {"text": reference_text(voice, language, pin, samples or {}), "seed": pin["reference_seed"],
+            "engine": engine}
 
 
 def cached(path, key):
@@ -73,12 +138,49 @@ def cached(path, key):
     return path.exists() and record.exists() and json.loads(record.read_text(encoding="utf-8")) == key
 
 
-def render_references(folder, needed, pin):
+def seed_reference_key(seed, language, pin):
+    """What a clip in Audio8's own voice was spoken from: its text, seed, model and sampling settings."""
+    settings = {key: pin["settings"][key] for key in ("temperature", "top_p", "top_k", "max_tokens")}
+    return {"text": pin["reference_text"][language], "seed": seed, "reference": None,
+            "engine": {pin["model"]["repository"]: pin["model"]["revision"]}, "settings": settings}
+
+
+def render_seed_references(folder, seeds, pin, model):
+    """Speak the reference sentence in each language with no reference clip, once per seed.
+
+    Returns {("seed-NN", language): (wav path, transcript)}. Clips stay at Audio8's 44.1 kHz.
+    """
+    import numpy as np
+    import soundfile as sf
+
+    folder.mkdir(parents=True, exist_ok=True)
+    references = {}
+    for seed in seeds:
+        for language in ("zh", "en"):
+            key = seed_reference_key(seed, language, pin)
+            path = folder / f"seed-{seed:02d}-{language}.wav"
+            references[f"seed-{seed:02d}", language] = (path, key["text"])
+            if cached(path, key):
+                continue
+            results = list(model.generate(text=key["text"], seed=seed, **key["settings"]))
+            if len(results) != 1 or results[0].token_count >= key["settings"]["max_tokens"]:
+                raise ValueError(f"seed {seed} ({language}): expected one complete result")
+            sf.write(path, np.array(results[0].audio, dtype=np.float32).reshape(-1), results[0].sample_rate,
+                     subtype="FLOAT")
+            path.with_suffix(".json").write_text(json.dumps(key, ensure_ascii=False, indent=1), encoding="utf-8")
+            print(f"seed {seed} ({language}) reference written", flush=True)
+    return references
+
+
+def render_references(folder, needed, pin, samples=None):
     """Speak the reference sentence once per voice and language with that voice's own engine.
 
     Returns {(voice, language): (wav path, transcript)}. Clips stay at their engine's native
-    rate; Audio8 resamples references to 44.1 kHz itself.
+    rate; Audio8 resamples references to 44.1 kHz itself. samples maps a voice to a named sample text
+    to speak instead of the usual sentence; its clip is named <voice>-<language>-<sample>.wav.
     """
+    samples = samples or {}
+    name = lambda voice, language: f"{voice}-{language}" + (f"-{samples[voice]}" if voice in samples else "")
     import numpy as np
     import soundfile as sf
 
@@ -89,20 +191,20 @@ def render_references(folder, needed, pin):
             f5 = f5_provenance()["reference"]
             references[voice, language] = (reference_path(f5), f5["text"])
             continue
-        path = folder / f"{voice}-{language}.wav"
-        references[voice, language] = (path, pin["reference_text"][language])
-        if not cached(path, reference_key(voice, language, pin)):
+        path = folder / f"{name(voice, language)}.wav"
+        references[voice, language] = (path, reference_text(voice, language, pin, samples))
+        if not cached(path, reference_key(voice, language, pin, samples)):
             missing.append((voice, language))
     seed = pin["reference_seed"]
     emoti = [(voice, language) for voice, language in missing if voice in EMOTI_VOICES]
     if emoti:
-        turns = [{"speaker": str(i), "text": pin["reference_text"][language]}
+        turns = [{"speaker": str(i), "text": reference_text(voice, language, pin, samples)}
                  for i, (voice, language) in enumerate(emoti)]
         speakers = {str(i): {"voice": voice} for i, (voice, _) in enumerate(emoti)}
         with render_turns(turns, speakers, seed) as clips:
             for i, (voice, language) in enumerate(emoti):
                 audio, rate = sf.read(clips[i], dtype="float32")
-                sf.write(folder / f"{voice}-{language}.wav", audio, rate, subtype="FLOAT")
+                sf.write(folder / f"{name(voice, language)}.wav", audio, rate, subtype="FLOAT")
     qwen_needed = [(voice, language) for voice, language in missing if voice not in EMOTI_VOICES]
     if qwen_needed:
         import mlx.core as mx
@@ -112,31 +214,29 @@ def render_references(folder, needed, pin):
         for voice, language in qwen_needed:
             mx.random.seed(seed)
             audio = np.concatenate([np.array(result.audio, dtype=np.float32) for result in qwen.generate(
-                text=pin["reference_text"][language], voice=voice, lang_code=LANGUAGES[language])])
-            sf.write(folder / f"{voice}-{language}.wav", audio, qwen.sample_rate, subtype="FLOAT")
+                text=reference_text(voice, language, pin, samples), voice=voice, lang_code=LANGUAGES[language])])
+            sf.write(folder / f"{name(voice, language)}.wav", audio, qwen.sample_rate, subtype="FLOAT")
         del qwen
         mx.clear_cache()
     for voice, language in missing:
-        (folder / f"{voice}-{language}.json").write_text(
-            json.dumps(reference_key(voice, language, pin), ensure_ascii=False, indent=1), encoding="utf-8")
+        (folder / f"{name(voice, language)}.json").write_text(
+            json.dumps(reference_key(voice, language, pin, samples), ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"reference {voice} ({language}) written", flush=True)
     return references
 
 
-def generate(model, script_path, out, references, pin, seed=7, simplified=False):
+def generate(model, script_path, out, references, pin, seed=7, simplified=False, speakers=None, space_latin=False,
+             copies=None, samples=None, only_voice=None, reuse=None, zhe=False):
     import mlx.core as mx
     import numpy as np
     import soundfile as sf
     from scipy.signal import resample_poly
 
     script = json.loads(script_path.read_text())
-    speakers, turns = script["speakers"], script["turns"]
+    speakers, turns = speakers or script["speakers"], script["turns"]
     language = script.get("language", "zh")
-    speak = lambda text: text
-    if simplified and language == "zh":
-        from opencc import OpenCC
-
-        speak = OpenCC("t2s").convert
+    copies = copies or {}
+    speak = spoken_text(language, simplified, space_latin, zhe)
     settings = {key: pin["settings"][key] for key in ("temperature", "top_p", "top_k", "max_tokens")}
     (out / "turns").mkdir(parents=True, exist_ok=True)
     mx.reset_peak_memory()
@@ -144,7 +244,14 @@ def generate(model, script_path, out, references, pin, seed=7, simplified=False)
     clips, report = [], []
     for i, turn in enumerate(turns):
         voice = speakers[turn["speaker"]]["voice"]
-        reference, reference_text = references[voice, language]
+        file = f"{i + 1:02d}-{turn['speaker']}.wav"
+        if only_voice and voice != only_voice:
+            audio, _ = sf.read(reuse / out.name / "turns" / file, dtype="float32")
+            clips.append(audio)
+            sf.write(out / "turns" / file, audio, RATE)
+            report.append({"index": i, "voice": voice, "reused_from": str(reuse)})
+            continue
+        reference, reference_text = references[copies.get(voice, voice), language]
         turn_started = time.time()
         results = list(model.generate(text=speak(turn["text"]), ref_audio=str(reference),
                                       ref_text=reference_text, seed=seed + i, **settings))
@@ -165,17 +272,21 @@ def generate(model, script_path, out, references, pin, seed=7, simplified=False)
     elapsed = time.time() - started
     peak = round(mx.get_peak_memory() / 1e9, 2)
     (out / "audio8-report.json").write_text(json.dumps({"turns": report, "peak_memory_gb": peak}, indent=1))
-    capped = [t["index"] + 1 for t in report if t["hit_token_limit"]]
+    capped = [t["index"] + 1 for t in report if t.get("hit_token_limit")]
     if capped:
         print(f"warning: turns {capped} hit the token limit before ending", flush=True)
     assemble(out, turns, clips, {
         "script": script_path.name, "engine": "audio8",
         "model": {pin["model"]["repository"]: pin["model"]["revision"]},
         "voice_config": {"audio8": pin}, "language": language, "seed": seed, "speakers": speakers,
-        "text_form": text_form(language, simplified),
+        "text_form": text_form(language, simplified, space_latin, zhe),
+        **({"copied_from": copies} if copies else {}),
+        **({"samples": samples} if samples else {}),
+        **({"reused": {"voices other than": only_voice, "from": str(reuse)}} if only_voice else {}),
         "audio8_references": {f"{voice}/{lang}": {"clip": Path(path).name, "text": text}
                               for (voice, lang), (path, text) in references.items()
-                              if lang == language and voice in {s["voice"] for s in speakers.values()}},
+                              if lang == language
+                              and voice in {copies.get(s["voice"], s["voice"]) for s in speakers.values()}},
         "peak_memory_gb": peak}, elapsed)
 
 
@@ -186,21 +297,47 @@ def main():
                         help=f"collection scripts to voice (default: all): {', '.join(SCRIPTS)}")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--simplified", action="store_true",
-                        help="speak Mandarin turns in Simplified characters, as the F5 voice does")
+                         help="speak Mandarin turns in Simplified characters, as the F5 voice does")
+    parser.add_argument("--space-latin", action="store_true",
+                        help="put a space between full-width punctuation and a Latin letter after it")
+    parser.add_argument("--zhe", action="store_true", help="write the particle 著 as 着 after the Simplified conversion")
+    parser.add_argument("--copy", action="append", default=[], metavar="VOICE=SOURCE",
+                        help="copy a collection voice from another voice's reference, e.g. f5-news-female=vivian")
+    parser.add_argument("--sample", action="append", default=[], metavar="VOICE=NAME",
+                        help="speak this voice's reference from a named text in reference/audio8-samples.json")
+    parser.add_argument("--only-voice", metavar="VOICE", help="voice only this voice's turns; needs --reuse")
+    parser.add_argument("--reuse", type=Path, metavar="FOLDER", help="copy every other turn from FOLDER's calls")
     args = parser.parse_args()
+    if bool(args.only_voice) != bool(args.reuse):
+        parser.error("--only-voice and --reuse go together")
+    copies = dict(pair.split("=", 1) for pair in args.copy)
+    samples = dict(pair.split("=", 1) for pair in args.sample)
     names = [name for name in (args.names or SCRIPTS)
-             if not already_generated(args.out / name, SCRIPTS[name], args.seed, args.simplified)
+             if not already_generated(args.out / name, SCRIPTS[name], args.seed, args.simplified, args.space_latin,
+                                      copies, samples, args.zhe)
              or print(f"{name}: already generated with these settings, skipping", flush=True)]
+    if args.reuse:
+        for name in names:
+            manifest = json.loads((args.reuse / name / "manifest.json").read_text(encoding="utf-8"))
+            language = json.loads(SCRIPTS[name].read_text()).get("language", "zh")
+            wanted = {"seed": args.seed}
+            if {key: manifest.get(key) for key in wanted} != wanted:
+                raise SystemExit(f"{args.reuse / name} was not made with {wanted}")
     if not names:
         return
     pin = provenance()
-    references = render_references(args.out / "references", references_needed(names), pin)
+    needed = [(voice, language) for voice, language in references_needed(names, copies)
+              if not args.only_voice or voice == copies.get(args.only_voice, args.only_voice)]
+    by_source = {copies.get(voice, voice): name for voice, name in samples.items()}
+    references = render_references(args.out / "references", needed, pin, by_source)
     from mlx_audio.tts.utils import load_model
 
     model = load_model(pin["model"]["repository"], revision=pin["model"]["revision"])
     for name in names:
         print(f"{name}: voicing {SCRIPTS[name].name} with Audio8", flush=True)
-        generate(model, SCRIPTS[name], args.out / name, references, pin, args.seed, args.simplified)
+        generate(model, SCRIPTS[name], args.out / name, references, pin, args.seed, args.simplified,
+                 space_latin=args.space_latin, copies=copies, samples=samples or None,
+                 only_voice=args.only_voice, reuse=args.reuse, zhe=args.zhe)
 
 
 if __name__ == "__main__":

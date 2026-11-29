@@ -1,12 +1,12 @@
 """Tally Stage A's mechanical results from saved runs, without models.
 
-    python3 experiments/recap-stage/scores.py OUT > OUT/scores.json
+    uv run --locked --project experiments/recap-stage python experiments/recap-stage/scores.py OUT > OUT/scores.json
 
 OUT is the folder run.sh wrote: OUT/<call>/<variant>/run.json, and notes.json for variants that gave valid notes.
 For each variant it counts the calls with valid notes, the calls not run, and how the others failed: a reply cut
 off in a chunk or in the merge (its JSON object never closes), a thinking reply still reasoning when it stopped
 (no closing </think>), or JSON that closes but is still invalid. For valid notes it counts the items, the items
-left with no matching timestamp, and the cited timestamps dropped as matching no line. Standard library only.
+left with no matching timestamp, and the cited timestamps dropped as matching no line.
 """
 import argparse
 import json

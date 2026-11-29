@@ -14,7 +14,7 @@ This file is the plan, committed before any run. Results and the sections after 
 | --- | --- |
 | Set up once (needs the network) | `uv sync --locked --project experiments/recap-stage`; the first run downloads the pinned recap model |
 | Run everything | `experiments/recap-stage/run.sh "$TRANSCRIPTS" "$OUT"` (`--variants A0,A1` runs only those) |
-| Check saved results without models | `python3 experiments/recap-stage/scores.py "$OUT"` rebuilds the mechanical tally below from the saved `run.json` files |
+| Check saved results without models | `uv run --locked --project experiments/recap-stage python experiments/recap-stage/scores.py "$OUT"` rebuilds the mechanical tally below from the saved `run.json` files |
 
 - **It needs:** `TRANSCRIPTS`, a folder of saved labeled transcripts, one `<call>.json` per call, each a JSON list of lines like `[00:01:05] Speaker A: ...`. They come from full Whisper with Mandarin declared, Sortformer, word attachment and one line per Whisper segment, and are kept in the private review dataset. `OUT` must be outside the repository; the script refuses a folder inside it.
 - **It writes:** for each call, `OUT/<call>/inputs.json` (the transcript's SHA-256) and `OUT/<call>/<variant>/{notes.json,summary.md,run.json}`, where `run.json` holds each reply, its timing, peak MLX memory and the evidence check; and the tally in `OUT/scores.json`: per variant, the calls with valid notes, the calls not run, how the others failed (a reply cut off in a chunk or in the merge, a thinking reply still reasoning at the cap, or JSON that closes but is invalid), and the citation counts.

@@ -161,5 +161,44 @@ class EntryPoint(unittest.TestCase):
                 self.run_main(*extra)
 
 
+scores = load("experiments/recap-stage/scores.py", "recap_stage_scores")
+
+
+class Scores(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.out = Path(self.temp.name)
+
+    def save(self, call, reply, variant="A0", lines=200):
+        record, notes = stage.run_variant(variant, transcript(lines), FakeModel(reply))
+        folder = self.out / call / variant
+        folder.mkdir(parents=True)
+        if notes is not None:
+            (folder / "notes.json").write_text(json.dumps(notes))
+        (folder / "run.json").write_text(json.dumps(record))
+
+    def test_counts_valid_notes_and_tells_how_the_others_ended(self):
+        whole = json.dumps(NOTES)
+        self.save("short", whole, lines=2)
+        self.save("cut-merge", whole[:-5], lines=2)  # one chunk, so the cut reply is a chunk reply
+        self.save("not-json", '{"topics": [}', lines=2)
+        self.save("long", "{\"topics\": [{\"title\": \"}{\"")  # cut inside a string, in a chunk reply
+        self.save("thinking", "still thinking", variant="A2", lines=2)
+        result = scores.tally(self.out)
+        self.assertEqual(result["A0"]["calls"], 4)
+        self.assertEqual(result["A0"]["valid_notes"], 1)
+        self.assertEqual(result["A0"]["failed"], {"cut off in a chunk reply": 2, "invalid JSON, not cut off": 1})
+        self.assertEqual(result["A0"]["items"], 2)
+        self.assertEqual(result["A0"]["items_without_evidence"], 1)
+        self.assertEqual(result["A0"]["evidence_dropped"], 1)
+        self.assertEqual(result["A2"]["failed"], {"still reasoning at the cap": 1})
+
+    def test_a_merge_reply_cut_off_is_named_as_the_merge(self):
+        record = {"thinking": False, "replies": [{"kind": "extract", "reply": json.dumps(NOTES)},
+                                                 {"kind": "merge", "reply": "```json\n{\"topics\": ["}]}
+        self.assertEqual(scores.failure(record), "cut off in the merge reply")
+
+
 if __name__ == "__main__":
     unittest.main()

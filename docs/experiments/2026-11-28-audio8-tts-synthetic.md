@@ -9,17 +9,13 @@
 | Step | Command |
 | --- | --- |
 | Set up once (needs the network) | `uv sync --locked --project experiments/synthetic-call`; the first run downloads the pinned model |
-| Voice the fourteen scripts | `uv run --locked --project experiments/synthetic-call python experiments/synthetic-call/generate_audio8.py "$OUT" --simplified` |
-| Run the English-word gate | `uv run --locked --project experiments/synthetic-call python experiments/synthetic-call/check_voice.py "$OUT/handoff"` |
-| Gate on seeds 8 and 9 | the two steps above with `"$OUT-8" handoff --simplified --seed 8` and `"$OUT-9" handoff --simplified --seed 9` in place of `"$OUT" --simplified`, and `"$OUT-8/handoff"` and `"$OUT-9/handoff"` for the gate |
-| Score each voice turn by turn | `uv run --locked --project experiments/synthetic-call python experiments/synthetic-call/check_voice_turns.py "$OUT"`, and the same on the collection folder and the LFM3 folder |
+| Run everything | `experiments/synthetic-call/audio8_voice_run.sh "$OUT" "$COLLECTION" "$LFM3"`, which voices `handoff` from the script text, all fourteen calls from Simplified text with seed 7 and `handoff` with seeds 8 and 9, runs the English-word gate on each `handoff`, and scores Audio8, the collection and LFM3 turn by turn |
+| Check saved results without models | not possible: both checks need Whisper; the saved reports are each version's `handoff/voice-check.json` and the `voice-turns` reports below |
 
-These are separate commands, not the single entry point that [decision 11](../decisions.md) asks for, following [the LFM3 test](2026-11-27-lfm3-tts-synthetic.md); #99 should add one. The turn scoring also needs the current collection folder and the LFM3 run's folder.
-
-- **It needs:** nothing beyond the repository and the network for the first download.
-- **It writes:** `OUT/<call>/` in the [collection's layout](../../experiments/synthetic-call/README.md#what-it-makes), plus `audio8-report.json` per call, `OUT/references/` with the cloning references, `voice-check.json` from the gate, and `voice-turns.json` from the turn-by-turn scoring.
-- **Takes about:** 30 minutes for all fourteen calls on the M2 Pro, including the references, plus the first download (about 4.8 GB).
-- **By hand:** listening, for example on the [comparison page](../../experiments/synthetic-call/README.md#listen-to-voices-side-by-side).
+- **It needs:** `COLLECTION`, the verified 17-recording collection built by [`collection.py`](../../experiments/synthetic-call/README.md#seventeen-recording-collection), and `LFM3`, the folder written by the [LFM3 voice test](2026-11-27-lfm3-tts-synthetic.md)'s `lfm3_voice_run.sh`. Both are only read.
+- **It writes:** `OUT/script-text/`, `OUT/seed-7/`, `OUT/seed-8/` and `OUT/seed-9/`, each in the [collection's layout](../../experiments/synthetic-call/README.md#what-it-makes) with `audio8-report.json` per call, `references/` with the cloning references, and `handoff/voice-check.json` from the gate; `voice-turns.json` in each seed's folder, and `OUT/voice-turns-collection.json` and `OUT/voice-turns-lfm3.json`. Each turn report holds every turn's decoded text, so the table of `timeout` lines decoded alone below comes from turns 1 and 10 of `handoff` in these reports. Calls already voiced and turn reports already written are skipped.
+- **Takes about:** 30 minutes for all fourteen calls on the M2 Pro, including the references, plus the first download (about 4.8 GB). The other versions of `handoff` and the turn-by-turn scoring were not timed.
+- **By hand:** listening, for example on the [comparison page](../../experiments/synthetic-call/README.md#listen-to-voices-side-by-side); the script prints the command.
 - **Expect to differ:** timings. Two runs of `handoff` on the same machine gave the same WAV bytes.
 
 ## Question

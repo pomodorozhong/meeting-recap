@@ -1,8 +1,8 @@
 # 2026-11-06: per-segment lines with full Whisper + Sortformer
 
-**Status:** review pending
+**Status:** complete
 
-**Outcome:** pending. The recaps are written and waiting for hand grading; only what can be counted without grading is below.
+**Outcome:** the flag doesn't help the pipeline's defaults. With full Whisper + Sortformer it gave no call a fact more that is fully correct with supporting citations, and it lost one on the English audit (9 of 12 without the flag, 8 with it). It fails the pass rule, so the flag's documentation now says so.
 
 ## Reproduce
 
@@ -15,7 +15,7 @@ This test uses the same run and the same grading round as [the recognizer and di
 | Count the grades once filled in | `uv run --project experiments/synthetic-call experiments/synthetic-call/collection_recap_pairs.py "$FIXTURES" "$PAIRS" --report` |
 
 - **It needs:** `FIXTURES` and a new `PAIRS` folder, as in the other summary.
-- **It writes:** the folder for each call and setting, including `whisper-sortformer-segments`, and the shared grading sheets. A verdicts file committed after grading will hold this test's grades.
+- **It writes:** the folder for each call and setting, including `whisper-sortformer-segments`, and the shared grading sheets. This test's grades are in the shared [`2026-11-06-recap-pairs-judgments.json`](2026-11-06-recap-pairs-judgments.json).
 - **Takes about:** 7.7 minutes for its three runs with the flag, and 8.0 minutes for its three runs without it, inside the 32 minutes of the shared batch (pipeline run totals added).
 - **By hand:** the shared grading round. Nothing separate.
 - **Expect to differ:** timings, and possibly model text on another machine.
@@ -50,7 +50,7 @@ None.
 
 ## Results
 
-The batch ran on 2026-11-06. The recaps are not graded yet, so the pass rule can't be applied.
+The batch ran on 2026-11-06, and the recaps were graded on 2026-11-29 in the shared round (see the other summary's grading notes for who graded and how blind it was).
 
 **What can be counted without grading.** A **line** is one transcript line the recap can cite. An **uncited item** is a recap item with no valid cited line, and an **invalid citation** is one the pipeline removed because it pointed at no transcript line. Lower is better for both.
 
@@ -65,4 +65,19 @@ The batch ran on 2026-11-06. The recaps are not graded yet, so the pass rule can
 
 The flag more than doubled the lines on onboarding and English training and gave the audit 39 lines instead of 2. No setting has uncited items or invalid citations, with or without the flag. So rule 1 of the pass rule has nothing to apply to on these three calls, and the flag can only pass through rule 2: more facts fully correct with supporting citations on at least one call, graded by hand.
 
-**Waiting on grading.** Whether the flag changes how many of the 12 facts are fully correct with supporting citations, and whether it loses any. The result and the wording for the flag's documentation go here after grading.
+**Graded facts.** Facts graded full, with the number of those a cited line supports in brackets. [Per-recap grades](2026-11-06-recap-pairs-judgments.json).
+
+| Call (checks) | without the flag | with `--keep-asr-segments` |
+| --- | ---: | ---: |
+| Onboarding (4) | 2 (2) | 2 (2) |
+| English audit (5) | 5 (5) | 4 (4) |
+| English training (3) | 2 (2) | 2 (2) |
+| **All 12** | **9 (9)** | **8 (8)** |
+
+The fact lost is the audit's delivery: with the flag, the recap says the cables are expected on Friday and not today, then lists whether they have arrived as an open question. On onboarding and training the same facts were full with and without the flag. On onboarding the segmented transcript also kept a hallucinated line (a request to like and subscribe) that the recap cites for a topic. Both settings reopened a settled question on onboarding and the audit, and on training every recap did.
+
+**Pass rule.** Rule 1 had nothing to apply to, as counted above. Rule 2 fails: no call has more facts fully correct with supporting citations with the flag. Rule 3 fails: the audit's delivery fact is full without the flag and partial with it. One fact on one call is within what one regrading could change, so this doesn't show the flag hurts; it shows the defaults have nothing here for it to improve.
+
+## Decision
+
+Keep the flag off by default, and say in [the pipeline's README](../../experiments/pipelines/whisper-sortformer/README.md) that it helped Turbo + Who and not the defaults. Decision 15 stands: the flag stays on offer.

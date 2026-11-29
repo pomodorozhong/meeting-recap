@@ -82,7 +82,7 @@ uv run --project experiments/pipelines/whisper-sortformer experiments/pipelines/
 - **Long digital pauses:** `--split-digital-pauses` decodes (with full Whisper or Turbo) speech spans separately when at least five seconds of samples are exactly zero. It keeps 250 ms of context at each cut and restores the source timestamps. This option targets digital edits and mutes; ordinary room noise does not trigger it.
 - **Digital silence:** when every converted sample is exactly zero, the transcript is empty and the recap identifies the silent recording. Neither Whisper nor the recap model runs. Quiet nonzero audio takes the ordinary path.
 
-Use `--keep-asr-segments` to give the recap a timestamp for each Whisper segment even when the speaker stays the same. On three synthetic calls this improved citation support on two and tied on one. Check the cited words: two lines can share a displayed second, and a valid timestamp does not guarantee a correct claim.
+Use `--keep-asr-segments` to give the recap a timestamp for each Whisper segment even when the speaker stays the same. With Turbo + Who, on three synthetic calls, this improved citation support on two and tied on one. With the defaults (full Whisper + Sortformer) it didn't help: on the same three calls no recap gained a supported fact and one lost a fact ([summary](../../../docs/experiments/2026-11-06-keep-segments-defaults.md)), so use it mainly with Turbo. Check the cited words: two lines can share a displayed second, and a valid timestamp does not guarantee a correct claim.
 
 - **Order:** stages run one after another. Each model runs in its own process, so its memory is freed before the next model loads.
 - **`--no-summary`:** stops after the transcript.

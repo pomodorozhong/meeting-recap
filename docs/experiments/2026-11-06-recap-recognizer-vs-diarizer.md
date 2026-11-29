@@ -1,8 +1,8 @@
 # 2026-11-06: which part of Turbo + Who changed the recap facts
 
-**Status:** review pending
+**Status:** complete
 
-**Outcome:** pending. The 12 recaps are written and waiting for hand grading; only what can be counted without grading is below.
+**Outcome:** each part costs about one fact, in a different place, so neither explains the whole gap. Who lost the onboarding account-test owner with both recognizers, as expected. Turbo lost citations and one fact on the English audit with both diarizers, and gained one fact on onboarding. Fully correct facts out of 12: 9 for full Whisper + Sortformer, 9 for Turbo + Sortformer, 8 for full Whisper + Who and 8 for Turbo + Who; with supporting citations, 9, 7, 8 and 6. Each difference is one fact on one call, which the plan doesn't call an effect.
 
 ## Reproduce
 
@@ -14,7 +14,7 @@
 | Count the grades once filled in | `uv run --project experiments/synthetic-call experiments/synthetic-call/collection_recap_pairs.py "$FIXTURES" "$PAIRS" --report` |
 
 - **It needs:** `FIXTURES`, the verified collection built by [`collection.py`](../../experiments/synthetic-call/README.md#seventeen-recording-collection), and `PAIRS`, a new absolute path outside Git. The script is shared with the test of `--keep-asr-segments` with the defaults (issue #50), which uses the same run and the same grading round.
-- **It writes:** one pipeline output folder per call and setting under `PAIRS`, plus a grading sheet for each call whose recaps are labeled by letter, the key to those letters (`key.json`), and an empty `grades.json`. `--report` writes `report.json` with the counts and, in a verdicts file committed after grading, the grades bound to the hash of each recap.
+- **It writes:** one pipeline output folder per call and setting under `PAIRS`, plus a grading sheet for each call whose recaps are labeled by letter, the key to those letters (`key.json`), and an empty `grades.json`. `--report` writes `report.json` with the counts and the grades bound to the hash of each recap. This run's grades are in [`2026-11-06-recap-pairs-judgments.json`](2026-11-06-recap-pairs-judgments.json).
 - **Takes about:** 32 minutes for the 15 runs of the shared batch (the pipeline's own run totals added; they ranged from 48 to 202 s).
 - **By hand:** grade each lettered recap on the page that `--serve` opens (it shows each recap beside its own transcript with speakers in different colors, highlights the lines the recap cites, and plays the call's audio, so each timestamp jumps to that moment; answers save to `grades.json` as you click), or read `PAIRS/grading/<call>.md` and fill in `grades.json` yourself, for the 12 checks; then run `--report`. The sheet doesn't say which setting made a recap, but the number of transcript lines can give it away, so the grading is blinded only in part.
 - **Expect to differ:** timings, and possibly model text on another machine. On the same machine and code, rerunning a setting that was run before (full Whisper + Sortformer and Turbo + Who on two calls) should give byte-identical text, because decoding is greedy.
@@ -54,7 +54,7 @@ None.
 
 ## Results
 
-The batch ran on 2026-11-06 and wrote all 12 recaps for these four settings. They are not graded yet, so there are no fact counts, and the question above is open.
+The batch ran on 2026-11-06 and wrote all 12 recaps for these four settings. They were graded on 2026-11-29 (see the grading notes below).
 
 **Repeats.** The four settings that were graded in the recap facts experiment (full Whisper + Sortformer and Turbo + Who, on onboarding and English audit) produced transcripts and recaps that match the saved ones byte for byte. Turbo + Who on English training matches the saved merged-lines recap too.
 
@@ -79,4 +79,34 @@ On English audit, which has one speaker, the diarizer made no difference: each r
 
 Run seconds come from one run of each setting and include loading models, so they can't rank the settings precisely.
 
-**Waiting on grading.** For each recap: the 12 facts, which cited lines support them, and the two flags. Counts and the effect on the question go here after grading.
+**Graded facts.** Facts graded full, with the number of those a cited line supports in brackets. [Per-recap grades](2026-11-06-recap-pairs-judgments.json).
+
+| Call (checks) | full Whisper + Sortformer | Turbo + Sortformer | full Whisper + Who | Turbo + Who |
+| --- | ---: | ---: | ---: | ---: |
+| Onboarding (4) | 2 (2) | 3 (3) | 1 (1) | 2 (2) |
+| English audit (5) | 5 (5) | 4 (2) | 5 (5) | 4 (2) |
+| English training (3) | 2 (2) | 2 (2) | 2 (2) | 2 (2) |
+| **All 12** | **9 (9)** | **9 (7)** | **8 (8)** | **8 (6)** |
+| Recaps that reopen a settled question | 3 of 3 | 2 of 3 | 3 of 3 | 2 of 3 |
+| Recaps with unsupported or garbled detail | 2 of 3 | 3 of 3 | 2 of 3 | 3 of 3 |
+
+Three facts moved, each in the same direction in both pairs that share the other part, so each can be assigned to one part:
+
+- **The diarizer, on onboarding's account-test owner.** Full with Sortformer, partial with Who, whichever recognizer. Who gave the person who took the test (C) and the person who left early (D) one label, so the recap names an owner who could be either. This is the expected result.
+- **The recognizer, on onboarding's production access.** Full with Turbo, partial with full Whisper, whichever diarizer. Full Whisper heard 正式權限 (production access) as 正是全線, so its recaps say only that "全線" rules aren't approved, not that production access is separate and unapproved. Turbo heard it correctly.
+- **The recognizer, on English audit's delivery.** Full with full Whisper, partial with Turbo, whichever diarizer. Turbo's recaps say the cables haven't arrived and then ask whether they have. Turbo's recaps also cite no line for the scale fault or the booking, which is where its 21 uncited items fall.
+
+English training didn't separate any setting: every recap got the two assignments and none stated that the count of 18 was verified.
+
+**Answer to the question.** The onboarding owner error follows Who, as expected. The rest of the gap between Turbo + Who and the default isn't one part's: Turbo cost the audit its citations and one fact, and won one fact on onboarding. Turbo + Sortformer matched the default on fully correct facts (9 of 12) but had fewer with supporting citations (7 against 9), all on the audit's two-line transcript. Every difference is one fact on one call, below what the plan counts as an effect.
+
+**Grading notes.**
+
+- **Who graded.** Claude (an AI model) graded all 15 recaps of the shared batch on 2026-11-29, from the lettered sheets, and opened the letter key only after saving every grade and running `--report`. The project owner's spot-check of the grades that decide each difference above is pending.
+- **Not fully blind.** Line counts and Who's merged speaker labels can give a setting away, as the plan warned. Before grading, the grader had also read the recap facts experiment's grades, and 5 of these recaps turned out to be byte-identical to recaps graded there (full Whisper + Sortformer and Turbo + Who on onboarding and the audit, and Turbo + Who on training). Their fact grades and flags here match the earlier ones exactly, but they aren't an independent check.
+- **Supporting lines on partial facts.** Here a cited line counts as supporting whenever it contains the fact, even when the recap states the fact only in part. The earlier grader marked supporting lines false on partial facts. The counts are unaffected, because only full facts are counted with citations.
+- **A close call.** On training, Turbo + Who's recap mentions "a step-by-step process for scanning 18 pages" without saying the count was checked; it was graded partial, like the others. Graded full, it would give Turbo + Who 9 of 12.
+
+## Decision
+
+None new. Decision 13 already offers Who only when speed matters more than speaker accuracy and warns that it can merge people under one label, and this run's only Who effect is that merge. Turbo + Sortformer matched the default on facts here, but on one call it lost the citations, so this run gives no reason to change decision 12's default.

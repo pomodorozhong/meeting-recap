@@ -1,6 +1,6 @@
 # 2026-11-30: the synthetic collection's experiments, rerun on Audio8 voices
 
-**Status:** planned
+**Status:** runs in progress. The collection is built and pinned; the reruns started on 2026-11-30.
 
 **Outcome:** pending.
 
@@ -58,6 +58,14 @@ Do the results published on the synthetic collection hold when its voices are Au
 None yet.
 
 ## Results
+
+### The collection
+
+- **The voices are decision 24's picks.** `generate_audio8.py --picks` voiced all fourteen calls in one process, and each copied voice's reference audio matched the hash the picks file pins. The F5 speaker's 54 lines had 19 wrong Mandarin characters (`script` 8, `handoff` 7, `scheduling` 2, `onboarding` 2, `design` 0, `logistics` 0), the same per script as [the picks' table](2026-11-29-audio8-seed-voices.md), and `handoff` passed the English-word gate.
+- **No drift between processes.** `collection.py` then voiced each call in its own process, as decision 26 says. All fourteen `call.wav` files and every turn clip came out byte-identical to the one-process run, so the cross-run drift that [#102](https://github.com/pomodorozhong/meeting-recap/issues/102) found with the original voices did not appear on Audio8. The seventeen recordings are pinned in [`collection-sha256.json`](../../experiments/synthetic-call/reference/collection-sha256.json).
+- **Time:** about 33 minutes to build the collection one call per process, and about 23 minutes for the one-process run (part of it shared the machine with a Swift build).
+
+### The reruns
 
 Pending.
 

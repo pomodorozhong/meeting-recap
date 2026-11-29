@@ -287,7 +287,7 @@ Audio8 has one default voice and clones any other voice from a reference clip an
 
 ### Text Audio8 reads badly
 
-Audio8 garbles some Mandarin text that the collection's other voices read well. Two causes are known, and each has an option that changes only the text Audio8 is given, never the script or its timed references:
+Audio8 garbles some Mandarin text that the collection's other voices read well. Three causes are known, and each has an option that changes only the text Audio8 is given, never the script or its timed references:
 
 - **Traditional characters.** Spoken from the scripts' Traditional text, Audio8's Mandarin was garbled. `--simplified` converts it with OpenCC t2s first. Found in [the Audio8 test](../../docs/experiments/2026-11-28-audio8-tts-synthetic.md#changes-to-the-plan).
 - **An English word glued to full-width punctuation.** In `handoff` turn 10, 等一下，timeout 的原因…, Audio8 never said `timeout` clearly: Whisper heard it in 0 of 15 clips (three voices, five sampling seeds), and this failed the English-word gate for every voice tried. With a space after the comma, 等一下， timeout…, it was heard in 13 of 15. `--space-latin` puts a space between any of `，。！？、；：（）「」『』` and an English letter right after it (`LATIN_AFTER_PUNCTUATION` in `generate_audio8.py`). [`audio8_comma_check.py`](audio8_comma_check.py) reruns the comparison; results are in [the seed-voice summary](../../docs/experiments/2026-11-29-audio8-seed-voices.md#changes-to-the-plan).

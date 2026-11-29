@@ -8,12 +8,12 @@
 
 | Step | Command |
 | --- | --- |
-| Set up once (needs the network) | `uv sync --frozen --project experiments/lfm3-audio`; the first run downloads the pinned model |
-| Run one configuration | `uv run --frozen --project experiments/lfm3-audio python experiments/lfm3-audio/run.py "$FIXTURES" "$RUNS/lfm3-declared" --prompt declared` (and `"$RUNS/lfm3-auto" --prompt auto`) |
-| Score a run without models | `uv run --locked --project experiments/synthetic-call python experiments/synthetic-call/score_transcripts.py "$FIXTURES" "$RUNS/lfm3-declared" --output lfm3-declared-scores.json` |
+| Set up once (needs the network) | `uv sync --frozen --project experiments/lfm3-audio` and `uv sync --locked --project experiments/synthetic-call`; the first run downloads the pinned model |
+| Run everything | `experiments/lfm3-audio/run.sh "$FIXTURES" "$RUNS"`, which transcribes with `--prompt declared` and `--prompt auto` and scores both runs |
+| Check saved results without models | `uv run --locked --project experiments/synthetic-call python experiments/synthetic-call/score_transcripts.py "$FIXTURES" "$RUNS/lfm3-declared" --output lfm3-declared-scores.json` (and the same for `lfm3-auto`) |
 
 - **It needs:** `FIXTURES`, the verified collection built by [`collection.py`](../../experiments/synthetic-call/README.md#seventeen-recording-collection). The runner refuses a folder whose audio or scripts differ from the committed collection hashes.
-- **It writes:** `RUNS/<run>/<call>/asr.json` for the fourteen scripted calls, each with its text, its windows, the audio and script hashes, the model pin, the settings and its timing. Calls with a report are skipped.
+- **It writes:** `RUNS/lfm3-declared/<call>/asr.json` and `RUNS/lfm3-auto/<call>/asr.json` for the fourteen scripted calls, each with its text, its windows, the audio and script hashes, the model pin, the settings and its timing; and the scores in `RUNS/lfm3-declared-scores.json` and `RUNS/lfm3-auto-scores.json`. Calls with a report are skipped.
 - **By hand:** nothing.
 - **Expect to differ:** timings. Decoding is greedy, so text should repeat on the same machine and MLX build.
 

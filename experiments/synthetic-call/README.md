@@ -269,6 +269,8 @@ Each call gets a folder under the output folder in the same layout as above, plu
 
 LFM3 has no named voices: its TTS prompt is `Perform TTS in <language> using a <female|male> voice.` So each speaker gets the gender of their old voice, Mandarin scripts use `Chinese` and English scripts use `American English`. **Speakers of the same gender in one call share one voice prompt**, so they may sound alike; this affects every call with two speakers of the same gender, namely `script`, `design`, `logistics`, `onboarding`, `localization`, `english-design`, `english-committee` and `english-tabletop`. Sampling uses the model card's speech settings with the turn's seed (seed + turn index), and a repeat run of `handoff` gave the same WAV bytes.
 
+[`lfm3_voice_run.sh`](lfm3_voice_run.sh) `OUT` reruns the whole test in [its summary](../../docs/experiments/2026-11-27-lfm3-tts-synthetic.md): it voices the fourteen scripts and runs the English-word gate on `handoff`.
+
 **Rejected as a collection voice on 2026-11-27.** It failed the English-word gate on the handoff call and sounded poor in an informal listen; see [the summary](../../docs/experiments/2026-11-27-lfm3-tts-synthetic.md). The generator stays so a later LFM release can be compared on the same scripts with one command.
 
 ## Audio8 voices for comparison
@@ -288,6 +290,8 @@ Audio8 has one default voice and clones any other voice from a reference clip an
 ```bash
 uv run --locked --project "$S" python "$S/check_voice_turns.py" "$S/out/audio8"
 ```
+
+[`audio8_voice_run.sh`](audio8_voice_run.sh) `OUT COLLECTION LFM3` reruns the whole test in [its summary](../../docs/experiments/2026-11-28-audio8-tts-synthetic.md): every version of `handoff` it reports with the gate on each, all fourteen calls with seed 7, and the turn-by-turn scoring of Audio8, the collection and the LFM3 folder.
 
 **Not adopted on 2026-11-28, but promising.** The project owner judged it the most natural voice tried, but its copy of the F5 voice failed the English-word gate on the handoff call with three seeds, while a copied male voice said the same word cleanly; see [the summary](../../docs/experiments/2026-11-28-audio8-tts-synthetic.md). [#99](https://github.com/pomodorozhong/meeting-recap/issues/99) tests voices Audio8 makes from seeds instead of copies.
 

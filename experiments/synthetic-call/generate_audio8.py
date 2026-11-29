@@ -47,7 +47,7 @@ def references_needed(names, copies=None):
     return sorted(needed)
 
 
-LATIN_AFTER_PUNCTUATION = re.compile(r"([，。！？、；：）」』])(?=[A-Za-z])")
+LATIN_AFTER_PUNCTUATION = re.compile(r"([，。！？、；：（）「」『』])(?=[A-Za-z])")
 
 
 def text_form(language, simplified, space_latin=False):

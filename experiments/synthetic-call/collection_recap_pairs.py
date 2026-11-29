@@ -29,7 +29,7 @@ SETTINGS = {
     "whisper-who": ["--diarizer", "who"],
     "turbo-who": ["--asr", "turbo-q4", "--diarizer", "who"],
 }
-VERDICTS = ("full", "partial", "wrong_or_absent")
+VERDICTS = ("full", "harmless", "partial", "wrong_or_absent")  # best first; see decision 23 in docs/decisions.md
 STAMP = re.compile(r"\d\d:\d\d:\d\d")
 
 
@@ -80,9 +80,15 @@ def sheets(pairs):
                                 "reopens_settled_issue": None, "unsupported_or_garbled_detail": None}
                         for label in key[call]}
         text = [f"# Grading sheet: {call}", "",
-                "For each recap, grade every check **full**, **partial** or **wrong_or_absent**, and say whether a line "
-                "the recap cites supports it (`supported`). Also say whether the recap reopens a question the call "
-                "settled, and whether it contains unsupported or garbled detail. Put the answers in `grades.json`.", "",
+                "For each recap, grade every check **full**, **harmless**, **partial** or **wrong_or_absent**, and say "
+                "whether a line the recap cites supports it (`supported`). Also say whether the recap reopens a question "
+                "the call settled, and whether it contains unsupported or garbled detail. Put the answers in `grades.json`.", "",
+                "- **full:** the recap states the fact; the key value is there, even if worded loosely.",
+                "- **harmless:** the fact is right, but the recap also marks it as still to check (reopens it, lists it as "
+                "undecided, or says unknown) instead of stating anything wrong.",
+                "- **partial:** the task or fact is there, but part of it is wrong, ambiguous or missing without the recap "
+                "saying it's unsure. A wrong or mixed-up owner on a listed task is partial.",
+                "- **wrong_or_absent:** the fact is missing, or the recap states it wrongly (a false positive or false negative).", "",
                 "Checks, in the order of the `verdicts` and `supported` lists:", ""]
         text += [f"{n + 1}. {check}" for n, check in enumerate(info["checks"])]
         for label, name in key[call].items():
@@ -103,7 +109,7 @@ PAGE = """<!doctype html><meta charset=utf-8><title>Recap grading</title>
 .row{margin:.4rem 0}.ok{color:#080}.todo{color:#b60}audio{width:100%;position:sticky;top:0;background:Canvas;z-index:2}.cols{display:grid;grid-template-columns:1fr 1fr;gap:1rem}@media(max-width:900px){.cols{grid-template-columns:1fr}}.tr{max-height:78vh;overflow:auto;position:sticky;top:3rem;align-self:start;border:1px solid #8884;border-radius:4px;padding:.4rem;font-size:13px}.ln{padding:2px 4px 2px 6px;border-radius:3px;margin:2px 0}.ln.cited{background:#fc03}.ln.hit{outline:2px solid #06c}a.t{cursor:pointer;color:#06c;text-decoration:underline}</style><h1>Recap grading</h1><nav id=nav></nav><div id=progress></div><div id=main></div>
 <script>
 const TOKEN=new URLSearchParams(location.search).get('token');const D=__DATA__;let G=__GRADES__;let call=Object.keys(D)[0];
-const V=['full','partial','wrong_or_absent'];
+const V=['full','harmless','partial','wrong_or_absent'];
 function save(){fetch('/save?token='+TOKEN,{method:'POST',body:JSON.stringify(G)});render(false)}
 function done(c,l){const g=G[c][l];return g.verdicts.every(v=>v)&&g.supported.every(v=>v!==null)&&g.reopens_settled_issue!==null&&g.unsupported_or_garbled_detail!==null}
 function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
@@ -226,16 +232,21 @@ def report(pairs):
                 "line_count": len(load(folder / "turns.json")), "citation_checks": summary["checks"],
                 "summary_seconds": load(folder / "stages.json")["summary"]["seconds"]}
     (pairs / "report.json").write_text(json.dumps(rows, indent=2) + "\n")
-    print(f"{'setting':30} {'fully correct':>14} {'with citations':>15} {'uncited':>8} {'invalid':>8} {'reopened':>9} {'unsupported':>12}")
+    print(f"{'setting':30} {'full':>6} {'harmless':>9} {'partial':>8} {'wrong':>6} {'safe':>6} {'safe, cited':>12} "
+          f"{'uncited':>8} {'invalid':>8} {'reopened':>9} {'unsupported':>12}")
     for name in SETTINGS:
-        full = sum(v == "full" for c in rows.values() for v in c[name]["verdicts"])
-        cited = sum(v == "full" and s for c in rows.values() for v, s in zip(c[name]["verdicts"], c[name]["supported"]))
+        verdicts = [v for c in rows.values() for v in c[name]["verdicts"]]
+        counts = [verdicts.count(v) for v in VERDICTS]
+        safe = counts[0] + counts[1]
+        cited = sum(v in ("full", "harmless") and s
+                    for c in rows.values() for v, s in zip(c[name]["verdicts"], c[name]["supported"]))
         uncited = sum(c[name]["citation_checks"]["items_without_evidence"] for c in rows.values())
         invalid = sum(c[name]["citation_checks"]["evidence_dropped"] for c in rows.values())
         reopened = sum(c[name]["reopens_settled_issue"] for c in rows.values())
         garbled = sum(c[name]["unsupported_or_garbled_detail"] for c in rows.values())
         total = sum(len(i["checks"]) for i in CHECKS.values())
-        print(f"{name:30} {full:>11}/{total:<2} {cited:>12}/{total:<2} {uncited:>8} {invalid:>8} {reopened:>9} {garbled:>12}")
+        print(f"{name:30} {counts[0]:>6} {counts[1]:>9} {counts[2]:>8} {counts[3]:>6} {safe:>3}/{total:<2} {cited:>9}/{total:<2} "
+              f"{uncited:>8} {invalid:>8} {reopened:>9} {garbled:>12}")
 
 
 if __name__ == "__main__":

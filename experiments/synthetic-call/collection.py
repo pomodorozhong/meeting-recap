@@ -1,4 +1,12 @@
-"""Build or verify the seventeen seed-7 synthetic recordings."""
+"""Build or verify the seventeen seed-7 synthetic recordings.
+
+The collection is voiced with Audio8 as decision 26 says, each call in its own process from the picks in
+reference/audio8-voice-picks.json, and pinned in reference/collection-sha256.json. --voices original builds the
+collection as it was before, with the voices of decisions 8 and 9, pinned in reference/collection-sha256-original.json;
+the results published before decision 26 were made on it. Without --voices, a collection already in ROOT is checked
+against the hashes of the voices it was made with, so runners that call --check work on either. --record writes the hash file for a collection built with
+voices that have none yet, instead of checking against it.
+"""
 import argparse
 import hashlib
 import json
@@ -31,7 +39,10 @@ SCRIPTS = {
     "english-committee": HERE / "scripts/english-committee.json",
     "english-training": HERE / "scripts/english-training.json",
 }
-REFERENCE = HERE / "reference/collection-sha256.json"
+REFERENCES = {"audio8": HERE / "reference/collection-sha256.json",
+              "original": HERE / "reference/collection-sha256-original.json"}
+REFERENCE = REFERENCES["audio8"]
+PICKS = HERE / "reference/audio8-voice-picks.json"
 PAYLOADS = ("call.wav", "transcript.json", "segments.json")
 
 
@@ -107,24 +118,43 @@ def write_control(root, name, out):
         (out / f"{file}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
 
 
-def verify(folder, name, reference):
-    """Check exact audio and references, plus provenance. Elapsed time is machine-specific."""
-    expected = reference[name]
-    for file in PAYLOADS:
+def audio8_fields(name, data):
+    """The manifest fields an Audio8 call voiced from the picks must have."""
+    from generate_audio8 import provenance, read_picks, text_form
+
+    picks, pin = read_picks(PICKS), provenance()
+    copies, samples, pick = picks["scripts"].get(name, ({}, {}, None))
+    language = data.get("language", "zh")
+    return {"engine": "audio8", "model": {pin["model"]["repository"]: pin["model"]["revision"]},
+            "voice_config": {"audio8": pin}, "language": language,
+            "text_form": text_form(language, picks["simplified"], picks["space_latin"], picks["zhe"]),
+            "copied_from": copies or None, "samples": samples or None,
+            "voice_pick": {"file": picks["file"], "sha256": picks["sha256"], "pick": pick} if pick else None}
+
+
+def verify(folder, name, reference, voices="audio8", root=None):
+    """Check exact audio and references, plus provenance. Elapsed time is machine-specific.
+
+    With reference None, check only the provenance, and each control's parent against the call in root, for --record.
+    """
+    expected = reference[name] if reference is not None else None
+    for file in PAYLOADS if expected else ():
         if digest(folder / file) != expected[file]:
             raise ValueError(f"{name}/{file} differs from the reference collection")
-    fields = {"call_sha256": expected["call.wav"]}
+    fields = {"call_sha256": expected["call.wav"]} if expected else {}
     if name in SCRIPTS:
         script = SCRIPTS[name]
         data = load(script)
         speakers = data["speakers"]
-        fields.update(script=script.name, speakers=speakers, seed=7,
-                      **voice_configuration(speakers, data.get("language")))
+        fields.update(script=script.name, speakers=speakers, seed=7)
+        fields.update(audio8_fields(name, data) if voices == "audio8"
+                      else voice_configuration(speakers, data.get("language")))
     else:
         fields["condition"] = name
         parent, _ = CONTROLS[name]
         if parent:
-            fields["parent_call_sha256"] = reference[parent]["call.wav"]
+            fields["parent_call_sha256"] = (reference[parent]["call.wav"] if reference is not None
+                                            else digest(root / parent / "call.wav"))
     manifest = load(folder / "manifest.json")
     duration = manifest.get("duration_seconds")
     if (any(manifest.get(key) != value for key, value in fields.items()) or not isinstance(duration, (int, float))
@@ -132,36 +162,80 @@ def verify(folder, name, reference):
         raise ValueError(f"{name}/manifest.json does not describe the reference recording")
 
 
-def build(root, *, check_only=False):
-    reference = load(REFERENCE)
-    for name, script in SCRIPTS.items():
-        if digest(script) != reference[name]["script_sha256"]:
-            raise ValueError(f"{script.name} differs from the reference collection")
+def voice_call(name, staged, voices, root):
+    """Generate one scripted call into staged, in a process of its own."""
+    if voices == "original":
+        subprocess.run([sys.executable, HERE / "generate.py", SCRIPTS[name], staged, "7"], check=True)
+        return
+    # generate_audio8.py writes OUT/<name>/ and keeps the reference clips in OUT/references/, so voice into a
+    # persistent staging folder, which also caches the references, and move the finished call into place.
+    out = root / ".audio8-staging"
+    subprocess.run([sys.executable, HERE / "generate_audio8.py", out, name, "--picks", PICKS], check=True)
+    (out / name).rename(staged)
+
+
+def record(root, reference_path):
+    """Write the hash file for the collection in root."""
+    reference = {}
+    for name in (*SCRIPTS, *CONTROLS):
+        reference[name] = {file: digest(root / name / file) for file in PAYLOADS}
+        if name in SCRIPTS:
+            reference[name]["script_sha256"] = digest(SCRIPTS[name])
+    reference_path.write_text(json.dumps(reference, indent=1) + "\n")
+    print(f"recorded {reference_path.name}", flush=True)
+
+
+def detect_voices(root):
+    """Which collection root holds, from its handoff call's manifest: audio8 unless that call was made otherwise."""
+    manifest = root / "handoff" / "manifest.json"
+    if manifest.exists() and load(manifest).get("engine") != "audio8":
+        return "original"
+    return "audio8"
+
+
+def build(root, *, check_only=False, voices=None, record_hashes=False):
+    voices = voices or detect_voices(root)
+    reference_path = REFERENCES[voices]
+    if record_hashes:
+        if reference_path.exists():
+            raise ValueError(f"{reference_path.name} exists; --record only writes a missing hash file")
+        reference = None
+    else:
+        reference = load(reference_path)
+        for name, script in SCRIPTS.items():
+            if digest(script) != reference[name]["script_sha256"]:
+                raise ValueError(f"{script.name} differs from the reference collection")
     if not check_only:
         root.mkdir(parents=True, exist_ok=True)
     for name in (*SCRIPTS, *CONTROLS):
         target = root / name
         if check_only or target.exists() or target.is_symlink():
-            verify(target, name, reference)
+            verify(target, name, reference, voices, root)
             print(f"verified {name}", flush=True)
             continue
         with tempfile.TemporaryDirectory(dir=root) as tmp:
             staged = Path(tmp) / name
             if name in SCRIPTS:
-                subprocess.run([sys.executable, HERE / "generate.py", SCRIPTS[name], staged, "7"], check=True)
+                voice_call(name, staged, voices, root)
             else:
                 write_control(root, name, staged)
-            verify(staged, name, reference)
+            verify(staged, name, reference, voices, root)
             staged.rename(target)
         print(f"created {name}", flush=True)
+    if record_hashes:
+        record(root, reference_path)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, nargs="?", default=HERE / "out")
     parser.add_argument("--check", action="store_true", help="verify existing files without generating audio")
+    parser.add_argument("--voices", choices=sorted(REFERENCES),
+                        help="audio8 (the collection, decision 26) or original (the voices before it); by default, "
+                             "the voices of a collection already in ROOT, else audio8")
+    parser.add_argument("--record", action="store_true", help="write the missing hash file instead of checking it")
     args = parser.parse_args()
     try:
-        build(args.root, check_only=args.check)
+        build(args.root, check_only=args.check, voices=args.voices, record_hashes=args.record)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"{error}\n")

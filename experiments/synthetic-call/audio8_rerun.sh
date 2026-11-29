@@ -1,0 +1,59 @@
+#!/bin/bash
+# Rerun every experiment published on the synthetic collection on its Audio8 voices (decision 26), one model
+# process at a time, up to the hand grading. Plan and results: docs/experiments/2026-11-30-audio8-collection-reruns.md.
+#
+#   experiments/synthetic-call/audio8_rerun.sh FIXTURES OUT [STEP ...]
+#
+# FIXTURES is the Audio8 collection, verified against reference/collection-sha256.json; OUT is a new absolute path
+# outside Git. With no STEP, every step runs in this order: collection turbo-pause pairs lfm3 who-stability
+# small-recap-models omlx. Each writes OUT/<step>/ with that experiment's own entry point, and a step whose
+# OUT/<step>.done exists is skipped, so a failed run can be resumed. Run each experiment's setup first (the summary's
+# Reproduce table lists them).
+set -eu
+steps="collection turbo-pause pairs lfm3 who-stability small-recap-models omlx"
+[[ $# -ge 2 ]] || { echo "usage: $0 FIXTURES OUT [STEP ...] (steps: $steps)" >&2; exit 2; }
+fixtures=$1
+out=$2
+shift 2
+chosen=${*:-$steps}
+for step in $chosen; do
+    case " $steps " in *" $step "*) ;; *) echo "unknown step: $step (one of: $steps)" >&2; exit 2;; esac
+done
+case "$out" in /*) ;; *) echo "OUT must be an absolute path" >&2; exit 2;; esac
+root=$(cd "$(dirname "$0")/../.." && pwd)
+synth="$root/experiments/synthetic-call"
+fixtures=$(cd "$fixtures" && pwd)
+mkdir -p "$out"
+if git -C "$out" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "OUT is inside a Git checkout; choose a folder outside Git" >&2
+    exit 2
+fi
+uv run --locked --project "$synth" python "$synth/collection.py" "$fixtures" --check
+
+run_step() {
+    local step=$1 started
+    started=$(date +%s)
+    echo "== $step"
+    case "$step" in
+        collection) "$synth/collection_run.sh" "$fixtures" "$out/collection" ;;
+        turbo-pause)
+            [[ -e "$out/collection.done" ]] || { echo "turbo-pause needs the collection step's split output" >&2; exit 2; }
+            uv run --project "$synth" "$synth/turbo_pause_check.py" "$fixtures" "$out/turbo-pause" \
+                "$out/collection/onboarding/split/turbo.json" ;;
+        pairs) uv run --project "$synth" "$synth/collection_recap_pairs.py" "$fixtures" "$out/pairs" ;;
+        lfm3) "$root/experiments/lfm3-audio/run.sh" "$fixtures" "$out/lfm3" ;;
+        who-stability) "$root/experiments/who-stability/run.sh" "$fixtures" "$out/who-stability" ;;
+        small-recap-models) "$root/experiments/small-recap-models/run.sh" "$fixtures" "$out/small-recap-models" ;;
+        omlx) "$root/experiments/omlx/run.sh" "$fixtures" "$out/omlx" ;;
+    esac
+    echo "$(( $(date +%s) - started )) s" > "$out/$step.done"
+    echo "== $step done in $(cat "$out/$step.done")"
+}
+
+for step in $chosen; do
+    if [[ -e "$out/$step.done" ]]; then echo "== $step: already done, skipping"; continue; fi
+    run_step "$step"
+done
+echo "Hand steps left: grade the recaps (the summary's Grading section), then each experiment's report:"
+echo "  uv run --project $synth $synth/collection_recap_pairs.py $fixtures $out/pairs --serve"
+echo "  uv run --project $root/experiments/small-recap-models $root/experiments/small-recap-models/scores.py $out/small-recap-models"

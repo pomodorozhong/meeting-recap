@@ -34,14 +34,22 @@ def digest(path):
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+# The Audio8 collection (decision 26) and the original voices it replaced, which earlier results used.
+HASHES = ("reference/collection-sha256.json", "reference/collection-sha256-original.json")
+
+
 def verify(fixtures):
-    """Refuse a fixture folder whose audio or scripts differ from the committed hashes."""
-    expected = json.loads((SYNTHETIC / "reference/collection-sha256.json").read_text())
-    for name, script in SCRIPTS.items():
-        if digest(fixtures / name / "call.wav") != expected[name]["call.wav"]:
-            raise ValueError(f"{name}/call.wav differs from the collection hashes")
-        if digest(SYNTHETIC / script) != expected[name]["script_sha256"]:
-            raise ValueError(f"{script} differs from the collection hashes")
+    """Refuse a fixture folder whose audio or scripts differ from one collection's committed hashes."""
+    errors = []
+    for hashes in HASHES:
+        expected = json.loads((SYNTHETIC / hashes).read_text())
+        mismatched = [name for name in SCRIPTS if digest(fixtures / name / "call.wav") != expected[name]["call.wav"]]
+        mismatched += [script for name, script in SCRIPTS.items()
+                       if digest(SYNTHETIC / script) != expected[name]["script_sha256"]]
+        if not mismatched:
+            return hashes
+        errors.append(f"{Path(hashes).name}: {', '.join(mismatched)} differ")
+    raise ValueError("the fixtures match no collection's hashes (" + "; ".join(errors) + ")")
 
 
 def windows(audio):

@@ -2,7 +2,7 @@
 
 **Status:** complete
 
-**Outcome:** each part costs about one fact, in a different place, so neither explains the whole gap. Who lost the onboarding account-test owner with both recognizers, as expected. Turbo lost citations and one fact on the English audit with both diarizers, and gained one fact on onboarding. Fully correct facts out of 12: 9 for full Whisper + Sortformer, 9 for Turbo + Sortformer, 8 for full Whisper + Who and 8 for Turbo + Who; with supporting citations, 9, 7, 8 and 6. Each difference is one fact on one call, which the plan doesn't call an effect.
+**Outcome:** on facts a reader can safely rely on, all four settings are within two facts of each other (8 to 10 of 12), so neither part explains the earlier gap. The one difference that follows a part is the diarizer's: Who mixed up the onboarding account-test owner with both recognizers, as expected. Turbo's cost is citations: on the English audit, two of its safe facts cite no line, with both diarizers. Facts are graded on the four levels of decision 23.
 
 ## Reproduce
 
@@ -50,7 +50,7 @@ All four settings are run again on all three calls in one batch so that the code
 
 ### Changes to the plan
 
-None.
+- **2026-11-29, after the first grading: a fourth grade level.** When spot-checking the grades, the project owner set the rule now in [decision 23](../decisions.md): a fact that is right but that the recap marks as still to check (reopened, listed as undecided, or "unknown") is **harmless**, between full and partial, and full and harmless facts are counted together as **safe**. All 15 recaps were regraded under it. The plan's three-level counts, with harmless counted as partial, are given below the results table. The rule was set after the grades were seen, so it isn't a registered rule for this comparison.
 
 ## Results
 
@@ -79,34 +79,37 @@ On English audit, which has one speaker, the diarizer made no difference: each r
 
 Run seconds come from one run of each setting and include loading models, so they can't rank the settings precisely.
 
-**Graded facts.** Facts graded full, with the number of those a cited line supports in brackets. [Per-recap grades](2026-11-06-recap-pairs-judgments.json).
+**Graded facts.** Facts that are safe (graded full or harmless), with the number of those a cited line supports in brackets. [Per-recap grades](2026-11-06-recap-pairs-judgments.json).
 
 | Call (checks) | full Whisper + Sortformer | Turbo + Sortformer | full Whisper + Who | Turbo + Who |
 | --- | ---: | ---: | ---: | ---: |
-| Onboarding (4) | 2 (2) | 3 (3) | 1 (1) | 2 (2) |
-| English audit (5) | 5 (5) | 4 (2) | 5 (5) | 4 (2) |
-| English training (3) | 2 (2) | 2 (2) | 2 (2) | 2 (2) |
-| **All 12** | **9 (9)** | **9 (7)** | **8 (8)** | **8 (6)** |
+| Onboarding (4) | 2 (2) | 2 (2) | 1 (1) | 2 (2) |
+| English audit (5) | 5 (5) | 5 (3) | 5 (5) | 5 (3) |
+| English training (3) | 2 (2) | 2 (2) | 2 (2) | 3 (3) |
+| **Safe, all 12** | **9 (9)** | **9 (7)** | **8 (8)** | **10 (8)** |
+| Of the 12: full, harmless, partial, wrong or absent | 7, 2, 2, 1 | 6, 3, 2, 1 | 6, 2, 3, 1 | 6, 4, 1, 1 |
 | Recaps that reopen a settled question | 3 of 3 | 2 of 3 | 3 of 3 | 2 of 3 |
 | Recaps with unsupported or garbled detail | 2 of 3 | 3 of 3 | 2 of 3 | 3 of 3 |
 
-Three facts moved, each in the same direction in both pairs that share the other part, so each can be assigned to one part:
+On the plan's three levels (harmless counted as partial), full facts with supporting citations are 7, 5, 6 and 5 of 12.
 
-- **The diarizer, on onboarding's account-test owner.** Full with Sortformer, partial with Who, whichever recognizer. Who gave the person who took the test (C) and the person who left early (D) one label, so the recap names an owner who could be either. This is the expected result.
-- **The recognizer, on onboarding's production access.** Full with Turbo, partial with full Whisper, whichever diarizer. Full Whisper heard 正式權限 (production access) as 正是全線, so its recaps say only that "全線" rules aren't approved, not that production access is separate and unapproved. Turbo heard it correctly.
-- **The recognizer, on English audit's delivery.** Full with full Whisper, partial with Turbo, whichever diarizer. Turbo's recaps say the cables haven't arrived and then ask whether they have. Turbo's recaps also cite no line for the scale fault or the booking, which is where its 21 uncited items fall.
+What moved, and whether it follows one part (the same change in both pairs that share the other part):
 
-English training didn't separate any setting: every recap got the two assignments and none stated that the count of 18 was verified.
+- **The diarizer, on onboarding's account-test owner.** Full with Sortformer, partial with Who, whichever recognizer. Who gave the person who took the test (C) and the person who left early (D) one label, so the recap names an owner who could be either. This is the expected result. Under decision 23 the task is still listed, so this is partial, not a failure.
+- **The recognizer, on English audit's citations.** Every setting got all five audit facts safe, but Turbo's recaps cite no line for the scale fault or the booking, whichever diarizer. That is where Turbo's 21 uncited items fall.
+- **The recognizer, but harmless, on English audit's booking and delivery.** Full with full Whisper, harmless with Turbo, whichever diarizer: Turbo's recaps state the right booking and delivery, then list checking the booking as undecided and ask whether the cables have arrived.
+- **Not assigned to either part.** Only Turbo + Who stated that onboarding's production access is separate and not approved (the others say only that the "全線" rules aren't approved, from full Whisper hearing 正式權限 as 正是全線, or leave out that it's unapproved), and only Turbo + Who named the count of 18 on training. Neither change shows up in both pairs, so these are one-off wins, and they are why Turbo + Who has the most safe facts.
 
-**Answer to the question.** The onboarding owner error follows Who, as expected. The rest of the gap between Turbo + Who and the default isn't one part's: Turbo cost the audit its citations and one fact, and won one fact on onboarding. Turbo + Sortformer matched the default on fully correct facts (9 of 12) but had fewer with supporting citations (7 against 9), all on the audit's two-line transcript. Every difference is one fact on one call, below what the plan counts as an effect.
+Every recap left out that onboarding's test access was restored, and every audit recap listed the corrected adapter total as a proposal still to decide (harmless).
+
+**Answer to the question.** The onboarding owner error follows Who, as expected. The rest of the earlier gap between Turbo + Who and the default isn't one part's. Turbo costs citations on the audit's two-line transcript and adds harmless reopened points, and Turbo + Who's two extra safe facts don't follow either part. Every difference is one or two facts, below what the plan counts as an effect.
 
 **Grading notes.**
 
-- **Who graded.** Claude (an AI model) graded all 15 recaps of the shared batch on 2026-11-29, from the lettered sheets, and opened the letter key only after saving every grade and running `--report`. The project owner's spot-check of the grades that decide each difference above is pending.
-- **Not fully blind.** Line counts and Who's merged speaker labels can give a setting away, as the plan warned. Before grading, the grader had also read the recap facts experiment's grades, and 5 of these recaps turned out to be byte-identical to recaps graded there (full Whisper + Sortformer and Turbo + Who on onboarding and the audit, and Turbo + Who on training). Their fact grades and flags here match the earlier ones exactly, but they aren't an independent check.
-- **Supporting lines on partial facts.** Here a cited line counts as supporting whenever it contains the fact, even when the recap states the fact only in part. The earlier grader marked supporting lines false on partial facts. The counts are unaffected, because only full facts are counted with citations.
-- **A close call.** On training, Turbo + Who's recap mentions "a step-by-step process for scanning 18 pages" without saying the count was checked; it was graded partial, like the others. Graded full, it would give Turbo + Who 9 of 12.
+- **Who graded.** Claude (an AI model) graded all 15 recaps of the shared batch on 2026-11-29, from the lettered sheets, and opened the letter key only after saving every grade and running `--report`. The project owner then spot-checked four grades that decided a difference, set the grading rule in decision 23, and changed one of the four (training's count of 18 for Turbo + Who, from partial to full). Claude then regraded all 60 checks under that rule, with the key already open.
+- **Not fully blind.** Line counts and Who's merged speaker labels can give a setting away, as the plan warned, and the regrading was done after the key was opened. Before the first grading, the grader had also read the recap facts experiment's grades, and 5 of these recaps are byte-identical to recaps graded there (full Whisper + Sortformer and Turbo + Who on onboarding and the audit, and Turbo + Who on training). In the first grading their fact grades and flags matched the earlier ones exactly, but they aren't an independent check.
+- **Supporting lines.** A cited line counts as supporting whenever it contains the fact. Citations are counted for safe facts only.
 
 ## Decision
 
-None new. Decision 13 already offers Who only when speed matters more than speaker accuracy and warns that it can merge people under one label, and this run's only Who effect is that merge. Turbo + Sortformer matched the default on facts here, but on one call it lost the citations, so this run gives no reason to change decision 12's default.
+None new about the pipeline. Decision 13 already offers Who only when speed matters more than speaker accuracy and warns that it can merge people under one label, and this run's only Who effect is that merge. Turbo matched or beat the default on safe facts here, but it lost citations on one call, so this run gives no reason to change decision 12's default. The grading rule this run produced is decision 23.

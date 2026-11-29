@@ -14,7 +14,8 @@
 #   comma-check/       handoff turn 10 with and without a space after its comma, with comma-check.json
 #   vivian/            all fourteen calls, Simplified text with that space, seed 7, F5's speakers copied from vivian
 #   serena/            the six calls with an F5 speaker, the same way with serena
-# each of the last two with handoff/voice-check.json and voice-turns.json, and a comparison page in OUT/compare.
+# each of the last two with handoff/voice-check.json and voice-turns.json, and a comparison page in OUT/compare
+# with only the F5 speaker's turns, the only ones that differ between vivian and serena.
 # Seeds, calls and reports already done are skipped.
 set -eu
 [[ $# -eq 2 || $# -eq 3 ]] || { echo "usage: $0 OUT COLLECTION [COPIES]" >&2; exit 2; }
@@ -57,6 +58,6 @@ for name in vivian serena; do
     turns "$out/$name"
 done
 run "$here/compare_voices.py" "$out/compare" current="$collection" ${copies[@]+"${copies[@]}"} \
-    vivian="$out/vivian" serena="$out/serena"
+    vivian="$out/vivian" serena="$out/serena" --only-voice f5-news-female
 echo "Hand step left: listen on the comparison page:"
 echo "  python3 -m http.server 5207 --bind 127.0.0.1 --directory $out/compare"

@@ -51,6 +51,20 @@ Can Audio8-TTS-Realistic-0.6B make each of the collection's voices itself, from 
 - **The comma check:** `timeout` was heard in 0 of 15 clips as written and in 13 of 15 with a space after the comma ("Timeout" each time; the two misses were both seed 12's voice, heard as 胎帽 and 太茂). In 3 of the 13 the 的 after `timeout` was not heard, and in one Whisper heard extra words at the start. So the failure on turn 10, here and probably in [#95's copy of the F5 voice](2026-11-28-audio8-tts-synthetic.md), comes from how Audio8 reads a Latin word glued to a full-width comma, not from the voice. The [synthetic-call README](../../experiments/synthetic-call/README.md#text-audio8-reads-badly) keeps this with the other known text problems and how to find them.
 - **Listening (informal, not blind):** the project owner heard seeds 8 and 9 as male and seeds 1 and 16 as somewhat neutral, but judged that all sixteen seeds sound too similar: the seed alone doesn't give the collection distinct voices. So step 1's check failed, and steps 3 to 5 were not run on seed-made voices.
 
+### Steps 3 and 4: the collection with `vivian` or `serena` copied for the F5 speaker
+
+| Check | Current collection | #95's copies (F5 copied) | `vivian` copied | `serena` copied (six calls) |
+| --- | --- | --- | --- | --- |
+| Gate on `handoff` | Pass | Fail on seeds 7, 8, 9 | **Pass** (Mandarin 100%) | **Pass** (Mandarin 97.9%) |
+| English terms heard in Mandarin turns, all voices | 77 of 93 | 84 of 93 | **88 of 93** | 82 of 85 in its six calls |
+| Terms heard, the F5 speaker's lines | 34 of 37 | 32 of 37 | 36 of 37 | 35 of 37 |
+| Mandarin CER, the F5 speaker's lines | 4.2% | 3.0% | 2.9% | 3.6% |
+
+- **Both pass the plan's rule so far:** each passes the gate, and in the `vivian` version every voice hears at least as many English terms as in the current collection (`dylan` 27 against 20, `ryan` 20 against 20, the EmotiVoice voices and `aiden` all of theirs). The `serena` version voiced only the six calls with an F5 speaker; its other voices are the same as `vivian`'s.
+- **Turn 10 is still borderline.** The gate, which decodes turns 4, 6 and 10 together, heard "Timeout" in both versions. Decoded alone by `check_voice_turns.py`, the same turn 10 was heard as 胎帽 in both, while the current collection's F5 voice was heard as "Time Out". So the space after the comma fixed the gate but not every decode.
+- **The other misses** are the same in both versions and are said by the copied male voices: `rollback` in `handoff` turn 9 (heard as "ROBIC"), `Kotlin`, `pull` and `cache` in `script` and `design`. `serena` also missed `backlog` once ("Backtalk").
+- **Generation:** the fourteen `vivian` calls, 35.3 minutes of audio, took 28.1 minutes; peak MLX memory 7.2 to 9.2 GB per call (9.4 GB for `serena`). No turn hit the frame limit.
+
 ## Decision
 
 Pending. Rebuilding the collection with Audio8 is a separate dated decision in `docs/decisions.md`.

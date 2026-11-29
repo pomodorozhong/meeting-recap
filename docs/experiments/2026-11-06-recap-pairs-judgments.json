@@ -1,0 +1,372 @@
+{
+  "description": "Hand grades for the 15 recaps of the shared recap batch (2026-11-06-recap-recognizer-vs-diarizer.md and 2026-11-06-keep-segments-defaults.md), bound to the hash of each recap and transcript, on the four levels of decision 23 (full, harmless, partial, wrong_or_absent). Graded on 2026-11-29 by Claude (an AI model) from the lettered grading sheets and regraded under decision 23 after the project owner's spot-check; see either summary's grading notes.",
+  "checks": "experiments/synthetic-call/reference/recap-checks.json",
+  "recaps": {
+    "onboarding": {
+      "whisper-sortformer": {
+        "verdicts": [
+          "full",
+          "full",
+          "wrong_or_absent",
+          "partial"
+        ],
+        "supported": [
+          true,
+          true,
+          false,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "2f70a609e35dd0b93537ae2501653d9938a98f9363fbe05e9ca74bc110d95ce6",
+        "transcript_sha256": "17bad7b14a45969015eed76ad0362b54285bbd344adaafffdcbab96fefbbdeda",
+        "line_count": 16,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 83.24
+      },
+      "whisper-who": {
+        "verdicts": [
+          "partial",
+          "full",
+          "wrong_or_absent",
+          "partial"
+        ],
+        "supported": [
+          false,
+          true,
+          false,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "5da85ccdbc783f52d668433bf78fd79eb7d106ff839a7dac0f26978a8c4c2fa2",
+        "transcript_sha256": "1ebb8ce605b1c68565e18878b915613610c2f03cf620b16c061005bbe977ed7c",
+        "line_count": 19,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 64.51
+      },
+      "turbo-sortformer": {
+        "verdicts": [
+          "full",
+          "full",
+          "wrong_or_absent",
+          "partial"
+        ],
+        "supported": [
+          true,
+          true,
+          false,
+          true
+        ],
+        "reopens_settled_issue": false,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "8f26481e27d96d0d491c35dbf391a76becc8733f71934236a61af87510406407",
+        "transcript_sha256": "4bab3a194fd2f781dc5668686125b53aff3ed8677076aa97bb610e0982b13fc6",
+        "line_count": 17,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 45.14
+      },
+      "turbo-who": {
+        "verdicts": [
+          "partial",
+          "full",
+          "wrong_or_absent",
+          "full"
+        ],
+        "supported": [
+          false,
+          true,
+          false,
+          true
+        ],
+        "reopens_settled_issue": false,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "8772e5c58aa9f7da4462600338a918d7a576a9612a4c3be5852c1f1548e1620d",
+        "transcript_sha256": "ddf1f2b326fc2df095cd163b782e73f00ef8b5c0d686ad10518c7488ecbba187",
+        "line_count": 19,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 35.68
+      },
+      "whisper-sortformer-segments": {
+        "verdicts": [
+          "full",
+          "full",
+          "wrong_or_absent",
+          "partial"
+        ],
+        "supported": [
+          true,
+          true,
+          false,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "bd17987e822fdc5ecf8851bf55fc33818f45d138682507a5ce34ab25fbe66125",
+        "transcript_sha256": "c2f49f73f717bde778e9464b919e86bd5a79ee4b57a18161edb625726666e8f6",
+        "line_count": 34,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 44.57
+      }
+    },
+    "english-audit": {
+      "whisper-sortformer-segments": {
+        "verdicts": [
+          "harmless",
+          "full",
+          "full",
+          "harmless",
+          "harmless"
+        ],
+        "supported": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "315412c391e7aac1a19a333da66dba16a0347e0d55aabe93531dca1f7e26ef2f",
+        "transcript_sha256": "4f06958fba87bce16ed3e8d658987fcbe70ef6eae6546c687e8d0c8fa7fa6e24",
+        "line_count": 39,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 65.74
+      },
+      "whisper-who": {
+        "verdicts": [
+          "harmless",
+          "full",
+          "full",
+          "full",
+          "full"
+        ],
+        "supported": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": false,
+        "summary_md_sha256": "a1145825c4d39981de7bba215faeff8e6d7553416c7d63765ebed47d6c496a2a",
+        "transcript_sha256": "bf790a5aebbf23e02a36a63256c3505482061d5065a3c661f665954dcb48a792",
+        "line_count": 2,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 42.82
+      },
+      "whisper-sortformer": {
+        "verdicts": [
+          "harmless",
+          "full",
+          "full",
+          "full",
+          "full"
+        ],
+        "supported": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": false,
+        "summary_md_sha256": "a1145825c4d39981de7bba215faeff8e6d7553416c7d63765ebed47d6c496a2a",
+        "transcript_sha256": "bf790a5aebbf23e02a36a63256c3505482061d5065a3c661f665954dcb48a792",
+        "line_count": 2,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 43.11
+      },
+      "turbo-who": {
+        "verdicts": [
+          "harmless",
+          "full",
+          "full",
+          "harmless",
+          "harmless"
+        ],
+        "supported": [
+          true,
+          true,
+          false,
+          false,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "e50a0712e201f59a5e4cd51683b84a91350244982e61c6dc13c560c111d45cad",
+        "transcript_sha256": "c8eddfa3ca55661b5abb73fc27742587f5d4ff4d21d4a76c55107293cb69e61b",
+        "line_count": 2,
+        "citation_checks": {
+          "evidence_dropped": 37,
+          "items_without_evidence": 21
+        },
+        "summary_seconds": 59.67
+      },
+      "turbo-sortformer": {
+        "verdicts": [
+          "harmless",
+          "full",
+          "full",
+          "harmless",
+          "harmless"
+        ],
+        "supported": [
+          true,
+          true,
+          false,
+          false,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "e50a0712e201f59a5e4cd51683b84a91350244982e61c6dc13c560c111d45cad",
+        "transcript_sha256": "c8eddfa3ca55661b5abb73fc27742587f5d4ff4d21d4a76c55107293cb69e61b",
+        "line_count": 2,
+        "citation_checks": {
+          "evidence_dropped": 37,
+          "items_without_evidence": 21
+        },
+        "summary_seconds": 59.85
+      }
+    },
+    "english-training": {
+      "turbo-sortformer": {
+        "verdicts": [
+          "partial",
+          "full",
+          "full"
+        ],
+        "supported": [
+          true,
+          true,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "22c9c64d199dd5e008f1f8cae6e8845b90ce8e8dc7869c387cb12c33a9c4daca",
+        "transcript_sha256": "77c9656def1ea32a2081814af76941e22bbf5715d29509c56ebdeb1cc7045a2b",
+        "line_count": 22,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 93.15
+      },
+      "whisper-who": {
+        "verdicts": [
+          "partial",
+          "full",
+          "harmless"
+        ],
+        "supported": [
+          true,
+          true,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "21957910ca3ebe051928f49b6ae330379f1248e217a88f31b3f4e8731eef1af6",
+        "transcript_sha256": "b31938df56ec580c92f629097b419b8d3808d05797211cd7d813038a8cbb220c",
+        "line_count": 22,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 76.14
+      },
+      "whisper-sortformer-segments": {
+        "verdicts": [
+          "partial",
+          "full",
+          "harmless"
+        ],
+        "supported": [
+          true,
+          true,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "6f0afc26981da29cb681427e4203edb3303ae7cd78674343b18281744b58c75e",
+        "transcript_sha256": "e4a4734c82b526faf206e579e6846d198953df2309908922775c3f5a2f4978a5",
+        "line_count": 54,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 52.6
+      },
+      "whisper-sortformer": {
+        "verdicts": [
+          "partial",
+          "full",
+          "harmless"
+        ],
+        "supported": [
+          true,
+          true,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "db79342ec6ec53b0dfea5671769222051607153bd93804593edbddebde32ba9e",
+        "transcript_sha256": "9a4ebcafac132541b5685e30484841668c67b070f696113d79aeb8dbc4bc627a",
+        "line_count": 22,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 52.23
+      },
+      "turbo-who": {
+        "verdicts": [
+          "full",
+          "full",
+          "harmless"
+        ],
+        "supported": [
+          true,
+          true,
+          true
+        ],
+        "reopens_settled_issue": true,
+        "unsupported_or_garbled_detail": true,
+        "summary_md_sha256": "d2aae0834bf9d3397bf66eaf27a6db3a7d0cec97f13096abf7223c4182c072e6",
+        "transcript_sha256": "55e935bc51ac66f2ff5f56dc3181ebad2af1b171a9f494c6bfe43be32c8f43e5",
+        "line_count": 22,
+        "citation_checks": {
+          "evidence_dropped": 0,
+          "items_without_evidence": 0
+        },
+        "summary_seconds": 66.44
+      }
+    }
+  }
+}

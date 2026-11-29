@@ -1,6 +1,6 @@
 """Build a local web page that plays the same collection calls in several voice versions side by side.
 
-Usage: uv run compare_voices.py OUT LABEL=FOLDER [LABEL=FOLDER ...] [--only-voice VOICE]
+Usage: uv run compare_voices.py OUT LABEL=FOLDER [LABEL=FOLDER ...] [--only-voice VOICE] [--turns LABEL=REPORT ...]
 Each FOLDER holds generated calls in the collection's layout (OUT/<call>/call.wav, turns/,
 transcript.json), as written by generate.py, generate_lfm3.py or generate_audio8.py. Put the
 current collection first: it is the version the others are heard against. OUT gets index.html,
@@ -8,6 +8,9 @@ data.js and one link per version, and needs only a static file server, for examp
 `python3 -m http.server 5207 --bind 127.0.0.1 --directory OUT`. The audio is linked, not copied.
 With --only-voice, the page keeps only the calls where that voice speaks (as the first version that has the
 call names it, such as f5-news-female in the current collection) and only that voice's turns.
+Each version's turn report from check_voice_turns.py (FOLDER/voice-turns.json, or the REPORT given with
+--turns, for a folder that should only be read) marks the Mandarin turns Whisper decoded with errors, with
+the error count, what it heard, and any English term it missed.
 """
 import argparse
 import json
@@ -56,7 +59,29 @@ def voiced_from_script(call):
     return manifest if "speakers" in manifest else None
 
 
-def collect(versions, only_voice=None):
+def load_turn_reports(versions, given):
+    """Read each version's check_voice_turns.py report into {label: {(call, turn): result}}."""
+    reports = {}
+    for label, folder in versions.items():
+        path = given.get(label) or folder / "voice-turns.json"
+        if path.is_file():
+            turns = json.loads(path.read_text(encoding="utf-8"))["turns"]
+            reports[label] = {(turn["call"], turn["turn"]): turn for turn in turns}
+    return reports
+
+
+def scores(reports, name, number):
+    """A turn's Mandarin errors per version: count, what Whisper heard and the terms it missed."""
+    found = {}
+    for label, turns in reports.items():
+        turn = turns.get((name, number))
+        if turn and turn["language"] == "zh":
+            found[label] = {"errors": turn["errors"], "heard": turn["decoded"],
+                            "missed": [term for term, heard in turn["terms"] if not heard]}
+    return found
+
+
+def collect(versions, only_voice=None, reports=None):
     """List every voiced call any version has, with its turns and which versions hold each file.
 
     Calls that no version voiced from a script, such as the collection's silence, channel and
@@ -82,7 +107,7 @@ def collect(versions, only_voice=None):
             file = f"turns/{number:02d}-{segment['speaker']}.wav"
             turns.append({"n": number, "speaker": segment["speaker"], "text": segment["text"], "file": file,
                           "have": [label for label in have if (versions[label] / name / file).is_file()],
-                          "mark": marks.get(number, "")})
+                          "mark": marks.get(number, ""), "scores": scores(reports or {}, name, number)})
         durations = {}
         for label in have:
             path = versions[label] / name / "manifest.json"
@@ -95,9 +120,9 @@ def collect(versions, only_voice=None):
     return calls
 
 
-def build(out, versions, only_voice=None):
+def build(out, versions, only_voice=None, reports=None):
     """Write the page, its data and one link per version into OUT, replacing an earlier build."""
-    calls = collect(versions, only_voice)
+    calls = collect(versions, only_voice, reports)
     if not calls:
         raise ValueError("no call.wav found in any version")
     out.mkdir(parents=True, exist_ok=True)
@@ -122,10 +147,15 @@ def main():
                         help="each voice version; the first is the current collection")
     parser.add_argument("--only-voice", metavar="VOICE",
                         help="keep only the calls and turns of this voice, such as f5-news-female")
+    parser.add_argument("--turns", action="append", default=[], metavar="LABEL=REPORT",
+                        help="a version's check_voice_turns.py report, if not FOLDER/voice-turns.json")
     args = parser.parse_args()
     try:
         versions = parse_versions(args.versions)
-        calls = build(args.out, versions, args.only_voice)
+        given = {label: Path(path) for label, path in (pair.split("=", 1) for pair in args.turns)}
+        if set(given) - set(versions):
+            raise ValueError(f"--turns names unknown versions: {sorted(set(given) - set(versions))}")
+        calls = build(args.out, versions, args.only_voice, load_turn_reports(versions, given))
     except ValueError as error:
         parser.error(str(error))
     missing = [f"{call['name']} (no {', '.join(label for label in versions if label not in call['versions'])})"

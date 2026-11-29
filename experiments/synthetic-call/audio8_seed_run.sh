@@ -14,8 +14,12 @@
 #   comma-check/       handoff turn 10 with and without a space after its comma, with comma-check.json
 #   vivian/            all fourteen calls, Simplified text with that space, seed 7, F5's speakers copied from vivian
 #   serena/            the six calls with an F5 speaker, the same way with serena
-# each of the last two with handoff/voice-check.json and voice-turns.json, and a comparison page in OUT/compare
-# with only the F5 speaker's turns, the only ones that differ between vivian and serena.
+#   vivian-north-wind/ those six calls with only the F5 speaker's lines voiced again, copying vivian reading a
+#                      38-second sample (reference/audio8-samples.json); the other lines are reused from vivian/
+#   voice-turns-current.json  the current collection scored turn by turn
+# each of the three with handoff/voice-check.json and voice-turns.json, and a comparison page in OUT/compare
+# with only the F5 speaker's turns, the only ones that differ between the versions, each marked where Whisper
+# made Mandarin errors.
 # Seeds, calls and reports already done are skipped.
 set -eu
 [[ $# -eq 2 || $# -eq 3 ]] || { echo "usage: $0 OUT COLLECTION [COPIES]" >&2; exit 2; }
@@ -53,11 +57,18 @@ echo "== The collection, with vivian, then serena, in place of the F5 voice"
 run "$here/generate_audio8.py" "$out/vivian" --simplified --space-latin --copy f5-news-female=vivian
 run "$here/generate_audio8.py" "$out/serena" script handoff logistics scheduling design onboarding \
     --simplified --space-latin --copy f5-news-female=serena
-for name in vivian serena; do
+echo "== The F5 speaker's lines again, copying vivian speaking a 38-second sample"
+run "$here/generate_audio8.py" "$out/vivian-north-wind" script handoff logistics scheduling design onboarding \
+    --simplified --space-latin --copy f5-news-female=vivian --sample f5-news-female=north-wind \
+    --only-voice f5-news-female --reuse "$out/vivian"
+for name in vivian serena vivian-north-wind; do
     gate "$out/$name/handoff"
     turns "$out/$name"
 done
+if [[ -e "$out/voice-turns-current.json" ]]; then echo "$out/voice-turns-current.json: already written, skipping"
+else run "$here/check_voice_turns.py" "$collection" --output "$out/voice-turns-current.json"; fi
 run "$here/compare_voices.py" "$out/compare" current="$collection" ${copies[@]+"${copies[@]}"} \
-    vivian="$out/vivian" serena="$out/serena" --only-voice f5-news-female
+    vivian="$out/vivian" vivian-fable="$out/vivian-north-wind" serena="$out/serena" --only-voice f5-news-female \
+    --turns current="$out/voice-turns-current.json"
 echo "Hand step left: listen on the comparison page:"
 echo "  python3 -m http.server 5207 --bind 127.0.0.1 --directory $out/compare"

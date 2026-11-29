@@ -298,7 +298,7 @@ Not yet known: whether the reverse order, an English word followed straight by f
 grep -noP "[，。！？、；：（）「」『』][A-Za-z]\S{0,12}|\S{0,12}[A-Za-z][，。！？、；：（）「」『』]" "$S"/scripts/*.json "$S"/script.json
 ```
 
-[`check_voice_turns.py`](check_voice_turns.py) scores any folder of generated calls voice by voice: it decodes every scripted turn on its own with the gate's Whisper settings and reports, per voice, the English terms heard in Mandarin turns and the Mandarin and English error rates, in `voice-turns.json`. Its term match allows a space or hyphen inside a term ("Time Out" counts as `timeout`), which the gate does not, so its counts are not the gate's verdict. Run it on the collection and on a re-voiced copy to compare them.
+[`check_voice_turns.py`](check_voice_turns.py) scores any folder of generated calls voice by voice: it decodes every scripted turn on its own with the gate's Whisper settings and reports, per voice, the English terms heard in Mandarin turns and the Mandarin and English error rates, in `voice-turns.json`. Its term match allows a space or hyphen inside a term ("Time Out" counts as `timeout`), which the gate does not, so its counts are not the gate's verdict. Before comparing Mandarin it reads digits as Chinese numerals and treats 两 as 二 and 啰 as 喽, since the scripts and Whisper spell the same speech differently there (20分钟 for 二十分鐘); `--rescore REPORT` scores a saved report again without Whisper. Run it on the collection and on a re-voiced copy to compare them.
 
 ```bash
 uv run --locked --project "$S" python "$S/check_voice_turns.py" "$S/out/audio8"

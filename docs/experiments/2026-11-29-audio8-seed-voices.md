@@ -98,6 +98,19 @@ The female speaker's 54 lines in the six calls, with each voice's sample (about 
 - Some counted errors are not the voice's: in `logistics` turn 13 every version has one, and what Whisper heard matches the script apart from a character variant (著 and 着) the scorer's conversion doesn't align. Small counts are therefore weak evidence either way.
 - Each phone-call version took about 4 minutes for these lines, with peak MLX memory 9.19 GB (`vivian`) and 9.74 GB (`serena`). No turn hit the frame limit.
 
+### Rescored with the script's and Whisper's spellings matched
+
+The project owner pointed out three lines in `script` counted as errors when Whisper heard them right: 哈喽 for 哈囉 (turn 1), 20分钟 for 二十分鐘 (turn 46) and 2点 for 兩點 (turn 58). The scripts write every number in characters and Whisper writes digits, and OpenCC turns 囉 into 啰 where Whisper writes 喽. `check_voice_turns.py` now reads digits as Chinese numerals and treats 两 as 二 and 啰 as 喽 on both sides before comparing, and every version was scored again from its saved decodes (`--rescore`, no new Whisper run). The tables above this section use the earlier scoring; `score_transcripts.py`, which the collection's published transcription results use, is unchanged.
+
+| The female speaker's 54 lines | Current collection | `vivian` | `serena` | `vivian`, phone call | `serena`, phone call |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Lines with Mandarin errors | 21 | **10** | 13 | 12 | 12 |
+| Wrong Mandarin characters in all | 38 | **22** | 34 | 25 | **22** |
+| Mandarin CER | 3.5% | **2.0%** | 3.1% | 2.3% | **2.0%** |
+| Gate on `handoff` | Pass | Pass | Pass | Fail | Pass |
+
+With the spellings matched, `vivian` with its usual 4-second sample and `serena` with the phone-call sample tie on Mandarin errors, and both pass the gate.
+
 ## Decision
 
 Pending. Rebuilding the collection with Audio8 is a separate dated decision in `docs/decisions.md`.

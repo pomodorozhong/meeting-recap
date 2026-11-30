@@ -7,7 +7,8 @@
 # FIXTURES is the Audio8 collection, verified against reference/collection-sha256.json; OUT is a new absolute path
 # outside Git. With no STEP, every step runs in this order: collection turbo-pause pairs lfm3 who-stability
 # small-recap-models omlx. Each writes OUT/<step>/ with that experiment's own entry point, and a step whose
-# OUT/<step>.done exists is skipped, so a failed run can be resumed. Run each experiment's setup first (the summary's
+# OUT/<step>.done exists is skipped, so a failed run can be resumed. A step that fails doesn't stop the others: the
+# script runs every chosen step, then lists the failed ones and exits 1. Run each experiment's setup first (the summary's
 # Reproduce table lists them).
 set -eu
 steps="collection turbo-pause pairs lfm3 who-stability small-recap-models omlx"
@@ -52,10 +53,20 @@ run_step() {
     echo "== $step done in $(cat "$out/$step.done")"
 }
 
+failed=""
 for step in $chosen; do
     if [[ -e "$out/$step.done" ]]; then echo "== $step: already done, skipping"; continue; fi
-    run_step "$step"
+    # A subshell outside any condition keeps `set -e` working inside the step.
+    set +e
+    (run_step "$step")
+    status=$?
+    set -e
+    if [[ $status -ne 0 ]]; then echo "== $step failed (exit $status)"; failed="$failed $step"; fi
 done
+if [[ -n "$failed" ]]; then
+    echo "Failed steps:$failed. Read their output above; each reruns with: $0 FIXTURES OUT$failed" >&2
+    exit 1
+fi
 echo "Hand steps left: grade the recaps (the summary's Grading section), then each experiment's report:"
 echo "  uv run --project $synth $synth/collection_recap_pairs.py $fixtures $out/pairs --serve"
 echo "  uv run --project $root/experiments/small-recap-models $root/experiments/small-recap-models/scores.py $out/small-recap-models"

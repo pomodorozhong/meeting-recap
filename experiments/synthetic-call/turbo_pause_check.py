@@ -5,7 +5,10 @@ Usage: turbo_pause_check.py FIXTURES RESULTS SPLIT_TURBO [--audio PATH]
 FIXTURES is the verified synthetic collection, RESULTS a new absolute folder, and SPLIT_TURBO the
 `onboarding/split/turbo.json` written by the digital silence experiment (its `spans.json` must sit beside it).
 By default the pipeline reads FIXTURES/onboarding/call.wav; --audio names another copy of that recording.
-The pass rule is in docs/experiments/2026-11-05-turbo-pause-check.md. Writes RESULTS/check.json.
+The pass rule is in docs/experiments/2026-11-05-turbo-pause-check.md. Its edit count is the saved split's own count
+against the script (20 on the original voices), so the rule means the same on a rebuilt collection
+(docs/experiments/2026-11-30-audio8-collection-reruns.md). Writes RESULTS/check.json and exits 0 whether or not the
+rule passes; a failed rule is a result. It exits nonzero only on an error.
 """
 import argparse
 import json
@@ -18,7 +21,6 @@ from score_transcripts import edit_distance, normalizers, transcript_text
 
 HERE = Path(__file__).resolve().parent
 PIPE = HERE.parent / "pipelines" / "whisper-sortformer"
-EXPECTED_EDITS = 20
 TOLERANCE_SECONDS = 0.001
 
 
@@ -58,6 +60,7 @@ def main():
     saved = load(split_turbo)
     reference = normalizers()["zh"](transcript_text(load(fixtures / "onboarding" / "transcript.json")))
     edits = edit_distance(reference, normalizers()["zh"](transcript_text(asr)))
+    saved_edits = edit_distance(reference, normalizers()["zh"](transcript_text(saved)))
     got, want = words(asr), words(saved)
     transcript = (out / "transcript.md").read_text(encoding="utf-8") if (out / "transcript.md").exists() else ""
     pause_start = saved_spans[0][1] / 16000
@@ -69,6 +72,7 @@ def main():
         "words": len(got),
         "saved_words": len(want),
         "edits": edits,
+        "saved_edits": saved_edits,
         "words_after_pause": sum(1 for w in got if w[1] >= pause_start),
         "transcript_lines": len([line for line in transcript.splitlines() if line.strip()]),
         "elapsed_seconds": asr.get("elapsed_seconds"),
@@ -77,13 +81,12 @@ def main():
     check["pass"] = {
         "two_spans_match": asr.get("spans_samples") == saved_spans,
         "words_and_times_match": same_words(got, want),
-        "edits_are_20": edits == EXPECTED_EDITS,
+        "edits_match_saved": edits == saved_edits,
         "transcript_has_lines_on_both_sides": check["words_after_pause"] > 0 and check["transcript_lines"] > 0,
     }
     check["passed"] = all(check["pass"].values())
     (results / "check.json").write_text(json.dumps(check, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps(check, indent=2, ensure_ascii=False))
-    sys.exit(0 if check["passed"] else 1)
 
 
 if __name__ == "__main__":

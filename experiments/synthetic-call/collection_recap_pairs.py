@@ -5,7 +5,8 @@ Usage: collection_recap_pairs.py FIXTURES PAIRS [--report | --serve [--port N]]
 FIXTURES is the verified synthetic collection and PAIRS a new absolute folder outside Git. Without --report this
 runs every setting on every call through the pipeline (rerunning the command skips finished runs), then writes
 PAIRS/grading/<call>.md with the recaps under letters, PAIRS/key.json (which letter is which setting) and an empty
-PAIRS/grades.json. Grade in the browser with --serve (it saves to grades.json as you click) or edit grades.json by hand, then run with --report to check it is complete and write
+PAIRS/grades.json. A recap that fails is a result: its folder is kept, PAIRS/<call>/<setting>.failed.json records
+why, it is left off the sheets, and the report scores every check on its call as wrong or absent. Grade in the browser with --serve (it saves to grades.json as you click) or edit grades.json by hand, then run with --report to check it is complete and write
 PAIRS/report.json. The plan is in docs/experiments/2026-11-06-recap-recognizer-vs-diarizer.md.
 """
 import argparse
@@ -19,6 +20,7 @@ import subprocess
 import sys
 
 from collection import build, digest, load
+from collection_followup import failed_reason
 
 HERE = Path(__file__).resolve().parent
 PIPE = HERE.parent / "pipelines" / "whisper-sortformer"
@@ -52,14 +54,24 @@ def run(fixtures, pairs):
     for call, info in CHECKS.items():
         for name, options in SETTINGS.items():
             folder = pairs / call / name
-            if (folder / "summary.json").exists():
+            if (folder / "summary.json").exists() or failed(pairs, call, name):
                 continue
             resume = ["--resume"] if folder.exists() else []
             print(f"== {call} / {name}", flush=True)
-            subprocess.run([PIPE / ".venv/bin/python", PIPE / "recap.py", "run", fixtures / call / "call.wav", folder,
-                            "--language", info["language"], *options, *resume],
-                           check=True, env={**os.environ, "HF_HUB_OFFLINE": "1"})
+            done = subprocess.run([PIPE / ".venv/bin/python", PIPE / "recap.py", "run", fixtures / call / "call.wav",
+                                   folder, "--language", info["language"], *options, *resume],
+                                  env={**os.environ, "HF_HUB_OFFLINE": "1"})
+            if done.returncode:  # a failed recap is a result (2026-11-30 plan change), not a crash
+                replies = folder / ".summary.partial.json"
+                (pairs / call / f"{name}.failed.json").write_text(json.dumps(
+                    {"returncode": done.returncode, "reason": failed_reason(folder),
+                     "replies": replies.name if replies.exists() else None}, indent=2) + "\n")
+                print(f"== {call} / {name} failed; recorded in {name}.failed.json", flush=True)
     sheets(pairs)
+
+
+def failed(pairs, call, name):
+    return (pairs / call / f"{name}.failed.json").exists()
 
 
 def cited_lines(folder, recap):
@@ -77,6 +89,7 @@ def sheets(pairs):
     for call, info in CHECKS.items():
         # A fixed order by hash hides which setting is which without needing a random seed.
         order = sorted(batch["settings"], key=lambda s: hashlib.sha256(f"7/{call}/{s}".encode()).hexdigest())
+        order = [name for name in order if not failed(pairs, call, name)]  # nothing to grade blind
         key[call] = {chr(65 + i): name for i, name in enumerate(order)}
         grades[call] = {label: {"verdicts": [None] * len(info["checks"]), "supported": [None] * len(info["checks"]),
                                 "reopens_settled_issue": None, "unsupported_or_garbled_detail": None}
@@ -218,6 +231,15 @@ def report(pairs):
     key, grades = load(pairs / "key.json"), load(pairs / "grades.json")
     rows = {}
     for call, info in CHECKS.items():
+        n = len(info["checks"])
+        for name in SETTINGS:
+            marker = pairs / call / f"{name}.failed.json"
+            if marker.exists():  # scores zero on its call: every check wrong or absent, nothing else counted
+                rows.setdefault(call, {})[name] = {
+                    "failed": True, "reason": load(marker)["reason"], "verdicts": ["wrong_or_absent"] * n,
+                    "supported": [False] * n, "reopens_settled_issue": False, "unsupported_or_garbled_detail": False,
+                    "summary_md_sha256": None, "transcript_sha256": None, "line_count": None,
+                    "citation_checks": {"evidence_dropped": 0, "items_without_evidence": 0}, "summary_seconds": None}
         for label, name in key[call].items():
             g = grades[call][label]
             n = len(info["checks"])

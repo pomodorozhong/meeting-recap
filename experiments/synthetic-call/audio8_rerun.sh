@@ -32,8 +32,7 @@ fi
 uv run --locked --project "$synth" python "$synth/collection.py" "$fixtures" --check
 
 run_step() {
-    local step=$1 started
-    started=$(date +%s)
+    local step=$1
     echo "== $step"
     case "$step" in
         collection)  # a folder left by a failed run is continued from its first unfinished step
@@ -49,19 +48,25 @@ run_step() {
         small-recap-models) "$root/experiments/small-recap-models/run.sh" "$fixtures" "$out/small-recap-models" ;;
         omlx) "$root/experiments/omlx/run.sh" "$fixtures" "$out/omlx" ;;
     esac
-    echo "$(( $(date +%s) - started )) s" > "$out/$step.done"
-    echo "== $step done in $(cat "$out/$step.done")"
 }
 
 failed=""
 for step in $chosen; do
     if [[ -e "$out/$step.done" ]]; then echo "== $step: already done, skipping"; continue; fi
-    # A subshell outside any condition keeps `set -e` working inside the step.
+    started=$(date +%s)
+    # The subshell inherits `set +e`, so it turns `set -e` back on itself. Keep it a plain statement: bash ignores
+    # `set -e` in anything run as an `if` or `||` condition, subshells included, so a failed command would go unseen.
     set +e
-    (run_step "$step")
+    (set -e; run_step "$step")
     status=$?
     set -e
-    if [[ $status -ne 0 ]]; then echo "== $step failed (exit $status)"; failed="$failed $step"; fi
+    if [[ $status -eq 0 ]]; then
+        echo "$(( $(date +%s) - started )) s" > "$out/$step.done"
+        echo "== $step done in $(cat "$out/$step.done")"
+    else
+        echo "== $step failed (exit $status)"
+        failed="$failed $step"
+    fi
 done
 if [[ -n "$failed" ]]; then
     echo "Failed steps:$failed. Read their output above; each reruns with: $0 FIXTURES OUT$failed" >&2

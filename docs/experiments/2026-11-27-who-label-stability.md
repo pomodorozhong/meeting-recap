@@ -4,6 +4,8 @@
 
 **Outcome:** no setting is good enough. Pooled over the fourteen scripted calls, a locked turn would have changed in 5.8% to 12.0% of checks against the 2% bar, and every lock made the live display's error worse than Who's single run (10.0% to 15.7% against 7.9%). Labels held on the two-person calls, but Who's reruns split one-voice calls and reshuffled three- and four-person calls, so overlap mapping plus a lock delay isn't enough for #71's live labels in general; stable identities need something like #76's voice prints.
 
+**Rerun on Audio8 voices:** this ran on the collection's original voices. Decision 26 (2026-11-30) rebuilt the collection with Audio8, so build it with `collection.py --voices original` to reproduce these results; [the rerun on the Audio8 collection](2026-11-30-audio8-collection-reruns.md) compares the two.
+
 ## Reproduce
 
 | Step | Command |

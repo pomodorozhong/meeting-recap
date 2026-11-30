@@ -31,15 +31,21 @@ def main(lines_path, out):
         return reply
 
     parts = pipeline.chunks(lines)
-    notes = [pipeline.parse_notes(ask("extract", pipeline.extract_prompt(part, i + 1, len(parts))))
-             for i, part in enumerate(parts)]
-    if len(parts) > 1:
-        ask("merge", pipeline.merge_prompt(notes))
-    with open(out, "w", encoding="utf-8") as handle:
-        json.dump({"model": SUMMARY_REPO, "model_revision": SUMMARY_REVISION, "max_tokens": MAX_TOKENS,
-                   "decoding": "greedy", "thinking": False, "chunk_characters": pipeline.CHUNK_CHARACTERS,
-                   "chunks": len(parts), "mlx_peak_bytes": mlx_peak_bytes(), "replies": replies},
-                  handle, ensure_ascii=False, indent=1)
+    record = {"model": SUMMARY_REPO, "model_revision": SUMMARY_REVISION, "max_tokens": MAX_TOKENS,
+              "decoding": "greedy", "thinking": False, "chunk_characters": pipeline.CHUNK_CHARACTERS,
+              "chunks": len(parts)}
+    try:
+        notes = [pipeline.parse_notes(ask("extract", pipeline.extract_prompt(part, i + 1, len(parts))))
+                 for i, part in enumerate(parts)]
+        if len(parts) > 1:
+            ask("merge", pipeline.merge_prompt(notes))
+    except ValueError as error:  # keep the unreadable reply so the failure can be read
+        record["failed"] = str(error)
+        raise
+    finally:
+        with open(out, "w", encoding="utf-8") as handle:
+            json.dump({**record, "mlx_peak_bytes": mlx_peak_bytes(), "replies": replies},
+                      handle, ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":

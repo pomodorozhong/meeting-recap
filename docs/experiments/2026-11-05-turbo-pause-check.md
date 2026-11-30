@@ -4,6 +4,8 @@
 
 **Outcome:** With the pause option allowed for Turbo, the pipeline reproduced Turbo's earlier split result on the generated `onboarding` call: the same two speech spans, the same 273 words with the same times, and 20 edits against the script. All four checks in the pass rule held, so the pipeline now accepts the option with Turbo. This covers one Mandarin recording and no real call.
 
+**Rerun on Audio8 voices:** this ran on the collection's original voices. Decision 26 (2026-11-30) rebuilt the collection with Audio8, so build it with `collection.py --voices original` to reproduce these results; [the rerun on the Audio8 collection](2026-11-30-audio8-collection-reruns.md) compares the two.
+
 ## Reproduce
 
 | Step | Command |

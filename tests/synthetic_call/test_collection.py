@@ -78,7 +78,7 @@ class CollectionVerification(unittest.TestCase):
             reference.write_text(json.dumps({"silence": {
                 file: c.digest(root / "silence" / file) for file in c.PAYLOADS}}))
             with mock.patch.object(c, "SCRIPTS", {}), mock.patch.object(c, "CONTROLS", {"silence": (None, None)}), \
-                    mock.patch.object(c, "REFERENCE", reference), contextlib.redirect_stdout(io.StringIO()):
+                    mock.patch.dict(c.REFERENCES, {"audio8": reference}), contextlib.redirect_stdout(io.StringIO()):
                 c.build(root)
                 (root / "silence/transcript.json").write_text("{}")
                 for check_only in (True, False):
@@ -95,5 +95,52 @@ class CollectionVerification(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(c.subprocess, "run", side_effect=fail):
             root = Path(tmp)
             with self.assertRaisesRegex(OSError, "interrupted synthesis"):
-                c.build(root)
+                c.build(root, voices="original")
             self.assertEqual(list(root.iterdir()), [])
+
+    def test_record_writes_hashes_only_when_the_file_is_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            reference = root / "reference.json"
+            with mock.patch.object(c, "SCRIPTS", {}), mock.patch.object(c, "CONTROLS", {"silence": (None, None)}), \
+                    mock.patch.dict(c.REFERENCES, {"audio8": reference}), contextlib.redirect_stdout(io.StringIO()):
+                c.build(root / "out", record_hashes=True)
+                self.assertEqual(c.load(reference)["silence"]["call.wav"],
+                                 c.digest(root / "out/silence/call.wav"))
+                c.build(root / "out", check_only=True)
+                with self.assertRaisesRegex(ValueError, "exists"):
+                    c.build(root / "out", record_hashes=True)
+
+    def test_audio8_calls_are_voiced_one_per_process_from_the_picks(self):
+        calls = []
+
+        def voice(argv, **kwargs):
+            calls.append([str(arg) for arg in argv[1:]])
+            out, name = Path(argv[2]), argv[3]
+            (out / name).mkdir(parents=True)
+            raise OSError("stop after staging")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(c.subprocess, "run", side_effect=voice):
+            root = Path(tmp)
+            with mock.patch.object(c, "SCRIPTS", {"handoff": c.SCRIPTS["handoff"]}), \
+                    mock.patch.dict(c.REFERENCES, {"audio8": root / "missing.json"}), \
+                    self.assertRaisesRegex(OSError, "stop after staging"):
+                c.build(root / "out", record_hashes=True)
+            self.assertEqual(calls, [[str(c.HERE / "generate_audio8.py"), str(root / "out/.audio8-staging"),
+                                      "handoff", "--picks", str(c.PICKS)]])
+
+    def test_check_detects_which_voices_a_collection_was_made_with(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(c.detect_voices(root), "audio8")
+            (root / "handoff").mkdir()
+            (root / "handoff/manifest.json").write_text(json.dumps({"script": "handoff.json"}))
+            self.assertEqual(c.detect_voices(root), "original")
+            (root / "handoff/manifest.json").write_text(json.dumps({"engine": "audio8"}))
+            self.assertEqual(c.detect_voices(root), "audio8")
+
+    def test_audio8_manifest_fields_follow_the_picks(self):
+        data = c.load(c.SCRIPTS["handoff"])
+        fields = c.audio8_fields("handoff", data)
+        self.assertEqual((fields["engine"], fields["copied_from"], fields["samples"], fields["voice_pick"]["pick"]),
+                         ("audio8", {"f5-news-female": "serena"}, {"f5-news-female": "phone-call"}, "serena-phone"))
+        self.assertIsNone(c.audio8_fields("stocktake", c.load(c.SCRIPTS["stocktake"]))["voice_pick"])

@@ -233,6 +233,29 @@ class Runs(unittest.TestCase):
         self.assertFalse((self.out / "summary.md").exists())
         self.assertEqual(self.stages()["summary"]["status"], "failed")
 
+    def test_an_unreadable_reply_is_saved_before_the_summary_stage_fails(self):
+        import summary_stage
+
+        class Tokenizer:
+            def apply_chat_template(self, messages, **options):
+                return messages[0]["content"]
+
+            def encode(self, text):
+                return text.split()
+
+        fake = mock.Mock(load=lambda path: (None, Tokenizer()), generate=lambda *a, **k: "no notes here")
+        self.out.mkdir()
+        lines, partial = self.out / "lines.json", self.out / "partial.json"
+        lines.write_text(json.dumps(["[00:00:00] A: hello"]))
+        with mock.patch.dict(sys.modules, {"mlx_lm": fake}), \
+             mock.patch.object(summary_stage, "snapshot", lambda *a: "model"), \
+             mock.patch.object(summary_stage, "mlx_peak_bytes", lambda: 3):
+            with self.assertRaisesRegex(ValueError, "no JSON object"):
+                summary_stage.main(lines, partial)
+        saved = json.loads(partial.read_text())
+        self.assertEqual(saved["failed"], "summary model returned no JSON object")
+        self.assertEqual([r["reply"] for r in saved["replies"]], ["no notes here"])
+
     def test_who_writes_its_own_raw_output_and_resume_keeps_the_diarizer(self):
         self.failing = {"summary"}
         self.assertEqual(self.main("run", str(self.audio), str(self.out), "--diarizer", "who"), 1)

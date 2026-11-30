@@ -134,6 +134,7 @@ The transcript goes to the model as `[HH:MM:SS] Name: text` lines, split into ch
 ## Failures and reruns
 
 - **A failed stage:** the run exits nonzero with `error: stage <name> failed: …` and the last log lines. `stages.json` records the failure, and every completed output stays. Fix the cause and rerun with `--resume`. It reruns only stages that aren't recorded as completed with unchanged output digests, and it refuses a different recording.
+- **An unreadable recap:** when Qwen's reply holds no JSON object, the summary stage fails and keeps every reply it got in `.summary.partial.json` in the output folder, so the reply can be read. Decoding is greedy, so `--resume` gets the same reply.
 - **Sortformer:** `fluidaudiocli` exits 0 even when it fails, so the diarize stage treats a missing output file as a failure.
 - **Partial files:** outputs are written beside their destination and renamed into place, so a crash leaves no half-written file under its final name.
 - **Summary refusal:** `summarize` refuses to replace `summary.md` unless given `--replace`.

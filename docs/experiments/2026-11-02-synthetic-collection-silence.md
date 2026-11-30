@@ -4,6 +4,8 @@
 
 **Outcome:** On four generated recordings with a long pause made of exact digital zeros, decoding the speech on each side of the pause separately lowered total Mandarin error rates for full Whisper (9.98% to 6.43%) and Turbo (7.59% to 6.56%), barely changed their English rates, and made Breeze worse in both languages. A recording that is entirely digital zeros now skips recognition and the recap, because full Whisper and Turbo returned text on one. Splitting at the pause is an opt-in flag for full Whisper only. It's the only version that was run through the pipeline, and the record doesn't say why Turbo wasn't, since the results don't favor either. Neither rule applies to quiet rooms, and neither was tested on a real recording.
 
+**Rerun on Audio8 voices:** this ran on the collection's original voices. Decision 26 (2026-11-30) rebuilt the collection with Audio8, so build it with `collection.py --voices original` to reproduce these results; [the rerun on the Audio8 collection](2026-11-30-audio8-collection-reruns.md) compares the two.
+
 ## Reproduce
 
 | Step | Command |

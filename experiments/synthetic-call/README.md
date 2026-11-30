@@ -61,7 +61,7 @@ Further arguments set the script, the output folder and the seed (default 7). Th
 
 ## Seventeen-recording collection
 
-[collection.py](collection.py) builds fourteen fictional calls with the existing generator and seed 7, then derives three controls. The collection has seventeen main `call.wav` recordings, including fourteen scripted calls. Each folder contains `call.wav` (16 kHz mono PCM16), `transcript.json` (scripted text and turn times), `segments.json` (speaker intervals), and a manifest. The transcript is the intended script, not a listening judgment.
+[collection.py](collection.py) voices fourteen fictional calls with Audio8 and seed 7, then derives three controls. Since [decision 26](../../docs/decisions.md) (2026-11-30), each scripted call is voiced by `generate_audio8.py --picks reference/audio8-voice-picks.json` in a process of its own, so a call never depends on which call was voiced before it ([#102](https://github.com/pomodorozhong/meeting-recap/issues/102)). `--voices original` builds the collection with the voices of decisions 8 and 9 instead (Qwen, F5 and EmotiVoice through `generate.py`), against [its own hashes](reference/collection-sha256-original.json). Every result published on the collection before 2026-11-30 was made on that original collection; [the reruns on the Audio8 one](../../docs/experiments/2026-11-30-audio8-collection-reruns.md) are compared with them. The collection has seventeen main `call.wav` recordings, including fourteen scripted calls. Each folder contains `call.wav` (16 kHz mono PCM16), `transcript.json` (scripted text and turn times), `segments.json` (speaker intervals), and a manifest. The transcript is the intended script, not a listening judgment.
 
 | Folder | Input |
 | --- | --- |
@@ -92,11 +92,12 @@ S=experiments/synthetic-call
 OUT=$(mktemp -d)
 uv run --locked --project "$S" python "$S/collection.py" "$OUT"
 uv run --locked --project "$S" python "$S/collection.py" "$OUT" --check
+uv run --locked --project "$S" python "$S/collection.py" "$OUT-original" --voices original
 ```
 
 The first command builds missing recordings in staging directories and reuses matching completed ones. Both commands verify the WAV, transcript and speaker intervals against [the collection hashes](reference/collection-sha256.json). They also verify the fourteen source scripts and each manifest's provenance; elapsed synthesis time can vary. An existing file that differs is left intact and reported by name. Use a fresh output directory to rebuild it. `--check` reads existing files without loading TTS or generating audio.
 
-The hashes describe seed 7 on the reference M2 Pro with the committed model revisions, female-reference hash, explicit F5 turn durations and uv lock. Other hardware or MLX versions can produce different bytes. To generate a local variant with its own references, run `generate.py` directly as described above.
+The hashes describe seed 7 on the reference M2 Pro with the committed model revisions and uv lock: for the Audio8 collection, the picks file and each copied voice's reference audio, which `--picks` checks; for the original one, the female-reference hash and explicit F5 turn durations. `--record` writes the hash file for voices that have none yet, instead of checking against it; it refuses to replace one. Other hardware or MLX versions can produce different bytes. To generate a local variant with its own references, run `generate.py` directly as described above.
 
 ## English coverage and transcript regression checks
 
@@ -133,6 +134,8 @@ The report has separate English and Mandarin groups. Comparison exits with an er
 
 ## Compare the pipeline on this collection
 
+[`audio8_rerun.sh`](audio8_rerun.sh) `FIXTURES OUT` reruns this comparison and every other experiment published on the collection on its Audio8 voices, one after another, up to the hand grading ([summary](../../docs/experiments/2026-11-30-audio8-collection-reruns.md)).
+
 One run compares the pipeline's options on all 17 recordings. [`collection_setup.sh`](collection_setup.sh) prepares what it needs, and [`collection_run.sh`](collection_run.sh) runs it up to the hand grading:
 
 | Step | What it runs | Question it serves |
@@ -145,7 +148,7 @@ One run compares the pipeline's options on all 17 recordings. [`collection_setup
 | `replays` | The pause option and per-segment lines through the pipeline's commands | Digital silence and citations |
 | `scores` | [`collection_scores.py`](collection_scores.py), which needs every step's outputs | All of them |
 
-Each step reads earlier steps' outputs, so run them in the order shown. A step started on a `RESULTS` folder that lacks an input stops before running any model, and the message names the missing file and the step that writes it. `decode` is the exception: it creates `RESULTS`, so it needs a path that doesn't exist yet.
+Each finished step writes `RESULTS/<step>.done`, and `collection_run.sh FIXTURES RESULTS --resume` continues a folder from its first step without one. A step that stopped partway keeps its finished units (a model's transcript of a call or span, a diarizer's output, a recap cell, a call's turn evaluation) and redoes the unfinished ones from the start. Each step reads earlier steps' outputs, so run them in the order shown. A step started on a `RESULTS` folder that lacks an input stops before running any model, and the message names the missing file and the step that writes it. `decode` is the exception: it creates `RESULTS`, so it needs a path that doesn't exist yet.
 
 | Step | Needs from earlier steps |
 | --- | --- |
@@ -182,6 +185,7 @@ The recognizers' error counts, the digital-silence split comparison, the Who dia
 Rules that apply to every step:
 
 - Fixtures must pass `collection.py --check`. Outputs stay outside Git, and failed cells are kept.
+- A recap cell whose model reply holds no readable JSON is a result: `recaps` keeps its folder, records the pipeline's error in `<case>/<arm>.failed.json` and goes on, and `scores` reports the cell as failed with no checks. It scores zero on its call. Any other failure, such as speech recognition crashing, a missing model or an empty transcript, stops the step, so a setup problem is never scored as a recap. `collection_recap_pairs.py` follows the same rule. A rerun keeps a finished or recorded cell; move both aside to run it again. The `silence` control must still finish.
 - One inference process at a time, on one M2 Pro with 16 GB. No caching a model across timed invocations.
 - No tuning on the scored scripts. Generated text, timestamps and identities are known intended references, not listener judgments.
 
@@ -275,7 +279,7 @@ LFM3 has no named voices: its TTS prompt is `Perform TTS in <language> using a <
 
 ## Audio8 voices for comparison
 
-[`generate_audio8.py`](generate_audio8.py) speaks the fourteen collection scripts again with [Audio8-TTS-Realistic-0.6B](https://huggingface.co/mlx-community/Audio8-TTS-Realistic-0.6b-bf16), the same way `generate_lfm3.py` does: only the voices change, and the scripts, turn order, gaps, levelling and mixing are the same as in `generate.py`. It is a comparison aid, not a new voice for the collection.
+[`generate_audio8.py`](generate_audio8.py) speaks the fourteen collection scripts again with [Audio8-TTS-Realistic-0.6B](https://huggingface.co/mlx-community/Audio8-TTS-Realistic-0.6b-bf16), the same way `generate_lfm3.py` does: only the voices change, and the scripts, turn order, gaps, levelling and mixing are the same as in `generate.py`. It began as a comparison aid; since decision 26 it voices the collection, through `--picks` (see [the collection](#seventeen-recording-collection)).
 
 ```bash
 S=experiments/synthetic-call
@@ -287,7 +291,7 @@ Audio8 has one default voice and clones any other voice from a reference clip an
 
 ### Text Audio8 reads badly
 
-Audio8 garbles some Mandarin text that the collection's other voices read well. Two causes are known, and each has an option that changes only the text Audio8 is given, never the script or its timed references:
+Audio8 garbles some Mandarin text that the collection's other voices read well. Three causes are known, and each has an option that changes only the text Audio8 is given, never the script or its timed references:
 
 - **Traditional characters.** Spoken from the scripts' Traditional text, Audio8's Mandarin was garbled. `--simplified` converts it with OpenCC t2s first. Found in [the Audio8 test](../../docs/experiments/2026-11-28-audio8-tts-synthetic.md#changes-to-the-plan).
 - **An English word glued to full-width punctuation.** In `handoff` turn 10, 等一下，timeout 的原因…, Audio8 never said `timeout` clearly: Whisper heard it in 0 of 15 clips (three voices, five sampling seeds), and this failed the English-word gate for every voice tried. With a space after the comma, 等一下， timeout…, it was heard in 13 of 15. `--space-latin` puts a space between any of `，。！？、；：（）「」『』` and an English letter right after it (`LATIN_AFTER_PUNCTUATION` in `generate_audio8.py`). [`audio8_comma_check.py`](audio8_comma_check.py) reruns the comparison; results are in [the seed-voice summary](../../docs/experiments/2026-11-29-audio8-seed-voices.md#changes-to-the-plan).
@@ -309,7 +313,7 @@ uv run --locked --project "$S" python "$S/check_voice_turns.py" "$S/out/audio8"
 
 **Not adopted on 2026-11-28, but promising.** The project owner judged it the most natural voice tried, but its copy of the F5 voice failed the English-word gate on the handoff call with three seeds; see [the summary](../../docs/experiments/2026-11-28-audio8-tts-synthetic.md).
 
-**Voices chosen on 2026-11-30 ([decision 24](../../docs/decisions.md)).** Seed-made voices sounded alike, so the F5 speaker is copied per script from Qwen's `vivian` or `serena`, as pinned in [`reference/audio8-voice-picks.json`](reference/audio8-voice-picks.json), with `--simplified --space-latin --zhe`. [`audio8_seed_run.sh`](audio8_seed_run.sh) `OUT COLLECTION` reruns that search; [its summary](../../docs/experiments/2026-11-29-audio8-seed-voices.md) has the results. Its tools: [`audition_audio8_seeds.py`](audition_audio8_seeds.py) speaks Audio8's own voice on several seeds; `generate_audio8.py --copy f5-news-female=vivian` copies a voice from another voice's sample, `--sample VOICE=NAME` speaks that sample from a text in [`reference/audio8-samples.json`](reference/audio8-samples.json), and `--only-voice VOICE --reuse FOLDER` voices one voice's lines and copies the rest; `compare_voices.py --only-voice VOICE` keeps one voice's lines on the page and marks each version's Mandarin errors from its turn report, and `--per-script` totals those errors per call and lists the lowest and the ties.
+**Voices chosen on 2026-11-30 ([decision 24](../../docs/decisions.md)).** Seed-made voices sounded alike, so the F5 speaker is copied per script from Qwen's `vivian` or `serena`, as pinned in [`reference/audio8-voice-picks.json`](reference/audio8-voice-picks.json), with `--simplified --space-latin --zhe`. [`audio8_seed_run.sh`](audio8_seed_run.sh) `OUT COLLECTION` reruns that search; `generate_audio8.py OUT --picks reference/audio8-voice-picks.json` voices each script with its pick, checking each copied voice's reference audio against the hash the file pins; [its summary](../../docs/experiments/2026-11-29-audio8-seed-voices.md) has the results. Its tools: [`audition_audio8_seeds.py`](audition_audio8_seeds.py) speaks Audio8's own voice on several seeds; `generate_audio8.py --copy f5-news-female=vivian` copies a voice from another voice's sample, `--sample VOICE=NAME` speaks that sample from a text in [`reference/audio8-samples.json`](reference/audio8-samples.json), and `--only-voice VOICE --reuse FOLDER` voices one voice's lines and copies the rest; `compare_voices.py --only-voice VOICE` keeps one voice's lines on the page and marks each version's Mandarin errors from its turn report, and `--per-script` totals those errors per call and lists the lowest and the ties.
 
 ## Listen to voices side by side
 

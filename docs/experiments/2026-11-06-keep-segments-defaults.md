@@ -4,6 +4,8 @@
 
 **Outcome:** the flag doesn't help the pipeline's defaults. With full Whisper + Sortformer it gave no call a fact more that a reader can safely rely on (9 of 12 with and without it, all with supporting citations), and on the English audit two facts went from stated to marked as still to check. As the plan says for this case, the flag's documentation now says the defaults have nothing for it to improve. Facts are graded on the four levels of decision 23.
 
+**Rerun on Audio8 voices:** this ran on the collection's original voices. Decision 26 (2026-11-30) rebuilt the collection with Audio8, so build it with `collection.py --voices original` to reproduce these results; [the rerun on the Audio8 collection](2026-11-30-audio8-collection-reruns.md) compares the two.
+
 ## Reproduce
 
 This test uses the same run and the same grading round as [the recognizer and diarizer comparison](2026-11-06-recap-recognizer-vs-diarizer.md), so its Reproduce steps are that summary's. The setting this test adds is `whisper-sortformer-segments`.

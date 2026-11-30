@@ -70,5 +70,39 @@ class Audio8Voices(unittest.TestCase):
                 generate_audio8.already_generated(folder, script, 7, False)
 
 
+    def test_picks_give_each_f5_script_its_copy_and_sample(self):
+        picks = generate_audio8.read_picks(generate_audio8.PICKS_PATH)
+        self.assertEqual((picks["seed"], picks["simplified"], picks["space_latin"], picks["zhe"]), (7, True, True, True))
+        self.assertEqual(picks["scripts"]["design"], ({"f5-news-female": "vivian"}, {}, "vivian"))
+        self.assertEqual(picks["scripts"]["logistics"], ({"f5-news-female": "serena"}, {}, "serena"))
+        self.assertEqual(picks["scripts"]["script"],
+                         ({"f5-news-female": "serena"}, {"f5-news-female": "phone-call"}, "serena-phone"))
+        self.assertEqual(sorted(picks["scripts"]),
+                         ["design", "handoff", "logistics", "onboarding", "scheduling", "script"])
+
+    def test_picks_must_cover_every_script_with_the_voice(self):
+        data = json.loads(generate_audio8.PICKS_PATH.read_text(encoding="utf-8"))
+        del data["picks"]["handoff"]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "picks.json"
+            path.write_text(json.dumps(data))
+            with self.assertRaisesRegex(SystemExit, "handoff has f5-news-female but no pick"):
+                generate_audio8.read_picks(path)
+
+    def test_a_pick_stops_when_its_reference_audio_differs(self):
+        import numpy as np
+        import soundfile as sf
+
+        picks = generate_audio8.read_picks(generate_audio8.PICKS_PATH)
+        with tempfile.TemporaryDirectory() as folder:
+            clip = Path(folder) / "serena-zh.wav"
+            sf.write(clip, np.zeros(100, dtype=np.float32), 24000, subtype="FLOAT")
+            references = {("serena", "zh"): (clip, "text")}
+            with self.assertRaisesRegex(SystemExit, "does not hold the serena sample"):
+                generate_audio8.check_pick_reference(picks, "serena", references, "zh")
+            picks["pool"]["serena"]["sample_audio_sha256"] = generate_audio8.audio_sha256(clip)
+            generate_audio8.check_pick_reference(picks, "serena", references, "zh")
+
+
 if __name__ == "__main__":
     unittest.main()

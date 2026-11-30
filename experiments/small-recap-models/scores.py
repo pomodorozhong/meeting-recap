@@ -4,13 +4,16 @@
 
 Reads OUT/<case>/<run>/run.json, OUT/<run>.time (from /usr/bin/time -l) and, if present, OUT/judgments.json:
 
-    {"<case>": {"<run>": {"verdicts": ["full" | "partial" | "wrong_or_absent", ...],
+    {"<case>": {"<run>": {"verdicts": ["full" | "harmless" | "partial" | "wrong_or_absent", ...],
                             "supported": [true | false, ...],
                             "reopens_settled_issue": bool, "unsupported_or_garbled_detail": bool,
                             "summary_sha256": "<sha256 of summary.md that was graded>", "notes": "..."}}}
 
 A run whose reply wasn't readable JSON scores zero without a judgment, and so does a thinking run whose reply reached
-the cap without closing its thinking, even if run.json, written before run.py checked this, says it was done. "supported" says, per check, whether the lines the recap cites for that fact support it. A verdict counts only
+the cap without closing its thinking, even if run.json, written before run.py checked this, says it was done. "supported" says, per check, whether the lines the recap cites for that fact support it. Verdicts use decision 23's four
+levels: full and harmless are safe, and "safe_and_supported" counts safe facts with a supporting citation, the number
+decision 20's rule compares (decided in the Audio8 reruns' spot-check). "full_and_supported" is the count on the scale
+the rule was first written on, kept to compare with the first run. A verdict counts only
 while summary_sha256 matches the summary.md on disk, so changed text never inherits an earlier grade. The output
 holds no recap or transcript text, so it can be committed; the judgments' "notes" stay out of it.
 """
@@ -25,6 +28,8 @@ from run import CASES, MODELS, VARIANTS, capped_in_thinking, run_id
 RUNS = [run_id(name, False) for name in MODELS] + [run_id(name, True, v) for v in VARIANTS for name in MODELS]
 
 CHECKS = {"onboarding": 4, "english-audit": 5}
+
+VERDICTS = ("full", "harmless", "partial", "wrong_or_absent")  # best first; see decision 23 in docs/decisions.md
 
 
 def time_stats(path):
@@ -42,7 +47,8 @@ def time_stats(path):
 def grade(judgment, summary, checks, failed=False):
     if failed:  # an unreadable reply scores zero on its call, as the plan says
         return {"graded": True, "failed": True, "verdicts": ["wrong_or_absent"] * checks, "supported": [False] * checks,
-                "full": 0, "partial": 0, "full_and_supported": 0, "reopens_settled_issue": False,
+                "full": 0, "harmless": 0, "partial": 0, "wrong_or_absent": checks, "full_and_supported": 0,
+                "safe_and_supported": 0, "reopens_settled_issue": False,
                 "unsupported_or_garbled_detail": False, "summary_sha256": None}
     if judgment is None:
         return {"graded": False}
@@ -51,9 +57,12 @@ def grade(judgment, summary, checks, failed=False):
     verdicts, supported = judgment["verdicts"], judgment["supported"]
     if len(verdicts) != checks or len(supported) != checks:
         raise ValueError(f"expected {checks} verdicts and support flags")
+    if not set(verdicts) <= set(VERDICTS):
+        raise ValueError(f"verdicts must be among {VERDICTS}")
     return {"graded": True, "verdicts": verdicts, "supported": supported,
-            "full": verdicts.count("full"), "partial": verdicts.count("partial"),
+            **{level: verdicts.count(level) for level in VERDICTS},
             "full_and_supported": sum(v == "full" and s for v, s in zip(verdicts, supported)),
+            "safe_and_supported": sum(v in ("full", "harmless") and s for v, s in zip(verdicts, supported)),
             "reopens_settled_issue": judgment["reopens_settled_issue"],
             "unsupported_or_garbled_detail": judgment["unsupported_or_garbled_detail"],
             "summary_sha256": judgment["summary_sha256"]}

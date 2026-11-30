@@ -12,7 +12,7 @@
 | Run everything | to be written: one entry point that runs steps 1 to 3 below up to the hand grading (decision 11) |
 | Check saved results without models | to be written: a scorer that rebuilds the setup table from the saved measurements and grades |
 
-- **It needs:** the 16 saved real-call transcripts and their recordings in the private review dataset (`$MEETING_REVIEW_DATA`), the Audio8 collection built by `collection.py` and verified against `collection-sha256.json`, and the original-voice transcript lines saved by the 2026-11-28 small recap models run (benchmark `small-recap-models-20261128` in the private dataset).
+- **It needs:** the 16 saved real-call transcripts and their recordings in the private review dataset (`$MEETING_REVIEW_DATA`), the Audio8 collection built by `collection.py` and verified against `collection-sha256.json`. The collection with the original voices isn't used.
 - **It writes:** to be filled in with the entry point. Real-call outputs stay in the private dataset; the public results hold counts, times, memory and digests only.
 - **Takes about:** to be measured. Step 2 runs every setup on the one-hour calls, so it is the longest part.
 - **By hand:** grading the recaps in step 3 on decision 23's levels, then the project owner's spot-check of grades that decide a cell; later, grading against the real-call answer keys once they exist.
@@ -39,8 +39,8 @@ This is a search, not a controlled comparison: each model gets whatever settings
 
 - **Input:**
   - Time, memory and completion: the saved real calls of about one hour from the 16 in the private dataset (count and durations to be filled in from the dataset, without names). Online calls in Mandarin with English terms, one mixed track.
-  - Quality: the script's exact turns (the scripted text with no recognition or speaker errors) and the pipeline's own transcripts of the synthetic `onboarding` and `english-audit` calls on both voice sets (Audio8 and original), graded against the fixed checks in the small recap models summary; later the real-call answer keys (#28, item 8 of the ranked work).
-- **Assumptions:** the M2 Pro with 16 GB; nothing else running during timed runs; models cached before any timed run.
+  - Quality: the script's exact turns (the scripted text with no recognition or speaker errors) and each setup's own transcripts of the synthetic `onboarding` and `english-audit` calls on the Audio8 collection, graded against the fixed checks in the small recap models summary; later the real-call answer keys (#28, item 8 of the ranked work).
+- **Assumptions:** the M2 Pro with 16 GB; nothing else running during timed runs; models cached before any timed run. Setups with Turbo never use `--split-digital-pauses` (decision 27). Every run names its diarizer, since Who becomes the pipeline's default only when #118 lands.
 
 A **setup** is one choice from each column, with settings chosen per model.
 
@@ -50,6 +50,9 @@ A **setup** is one choice from each column, with settings chosen per model.
 | Diarization | Who (the default after decision 27); Sortformer |
 | Recap model | Qwen3.5 9B, Gemma4 E2B, MiniCPM5 2B, LFM3-1.7B, Spark X2.6-4B, pinned as in the small recap models run |
 | Recap settings | thinking off; a thinking budget at a few sizes; the budget with the answer forced to start with `{` (#114); each model card's sampled thinking where it has one |
+
+- **MiniCPM5 2B stays in** although decision 20 ruled it out: that run gave every model the same few settings, and none had the forced answer start. The project owner chose on 2026-12-01 to give it the same search as the others.
+- **This plan covers #114's test.** Step 3 grades every budget setup with the forced `{`, on all five models, so #114 needs no separate run and closes when step 3 reports.
 
 ### Step 1: make long recaps finish
 
@@ -66,7 +69,7 @@ Run each setup on the one-hour real calls and record, per stage: wall time, peak
 
 ### Step 3: measure quality on the setups that remain
 
-- Grade each remaining setup's recaps of the synthetic calls on decision 23's four levels (full, harmless, partial, wrong or absent), blind from lettered sheets that hide which setup wrote each recap. The score is the number of the 9 fixed fact checks graded full or harmless with a supporting cited line (decision 20's safe-and-cited count; higher is better). The project owner spot-checks every grade that decides a cell.
+- Grade each remaining setup's recaps of the synthetic calls on decision 23's four levels (full, harmless, partial, wrong or absent), blind from lettered sheets that hide which setup wrote each recap. The score is the number of the 9 fixed fact checks graded full or harmless with a supporting cited line (decision 20's safe-and-cited count; higher is better), summed over every graded input, with each input's count shown beside the total. The project owner spot-checks every grade that decides a cell.
 - Completion and quality are reported separately: how many calls a setup finished, and its grades over the recaps it finished.
 - Once the real-call answer keys exist, grade the cell winners and runners-up on them too; until then, a cell's winner is provisional.
 

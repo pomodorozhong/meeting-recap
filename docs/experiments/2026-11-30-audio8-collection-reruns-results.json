@@ -5008,7 +5008,7 @@
    "english-audit": {
     "turbo-sortformer": {
      "failed": true,
-     "reason": "summary: StageError: exited with code 1; last lines of logs/summary.log:\n      notes = [pipeline.parse_notes(ask(\"extract\", pipeline.extract_prompt(part, i + 1, len(parts))))\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    File \"/Users/pomodorozhong/repo/meeting-recap/.worktrees/audio8-voice-picks/experiments/pipelines/whisper-sortformer/pipeline.py\", line 224, in parse_notes\n      raise ValueError(\"summary model returned no JSON object\")\n  ValueError: summary model returned no JSON object",
+     "reason": "summary: StageError: exited with code 1; last lines of logs/summary.log:\n      notes = [pipeline.parse_notes(ask(\"extract\", pipeline.extract_prompt(part, i + 1, len(parts))))\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    File \"experiments/pipelines/whisper-sortformer/pipeline.py\", line 224, in parse_notes\n      raise ValueError(\"summary model returned no JSON object\")\n  ValueError: summary model returned no JSON object",
      "verdicts": [
       "wrong_or_absent",
       "wrong_or_absent",
@@ -5036,7 +5036,7 @@
     },
     "turbo-who": {
      "failed": true,
-     "reason": "summary: StageError: exited with code 1; last lines of logs/summary.log:\n      notes = [pipeline.parse_notes(ask(\"extract\", pipeline.extract_prompt(part, i + 1, len(parts))))\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    File \"/Users/pomodorozhong/repo/meeting-recap/.worktrees/audio8-voice-picks/experiments/pipelines/whisper-sortformer/pipeline.py\", line 224, in parse_notes\n      raise ValueError(\"summary model returned no JSON object\")\n  ValueError: summary model returned no JSON object",
+     "reason": "summary: StageError: exited with code 1; last lines of logs/summary.log:\n      notes = [pipeline.parse_notes(ask(\"extract\", pipeline.extract_prompt(part, i + 1, len(parts))))\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    File \"experiments/pipelines/whisper-sortformer/pipeline.py\", line 224, in parse_notes\n      raise ValueError(\"summary model returned no JSON object\")\n  ValueError: summary model returned no JSON object",
      "verdicts": [
       "wrong_or_absent",
       "wrong_or_absent",

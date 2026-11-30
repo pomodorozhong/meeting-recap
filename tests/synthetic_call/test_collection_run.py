@@ -1,5 +1,6 @@
 """Exercise the comparison's entry point without running any model."""
 from pathlib import Path
+import json
 import subprocess
 import sys
 import tempfile
@@ -29,11 +30,46 @@ class EntryPoint(unittest.TestCase):
             for args, message in (((tmp,), "usage"), ((tmp, "relative"), "absolute"),
                                   ((tmp + "/none", tmp + "/new"), "no fixtures"), ((tmp, tmp), "already exists"),
                                   ((tmp, tmp + "/new", "--step", "other"), "unknown step"),
-                                  ((tmp, tmp + "/new", "--other"), "usage")):
+                                  ((tmp, tmp + "/new", "--other"), "usage"),
+                                  ((tmp, tmp + "/new", "--resume"), "no RESULTS folder to resume"),
+                                  ((tmp, tmp, "--resume", "x"), "usage")):
                 done = run(*args)
                 self.assertEqual(done.returncode, 2, args)
                 self.assertIn(message, done.stderr)
                 self.assertEqual(done.stdout, "")
+
+
+class RecapCells(unittest.TestCase):
+    """A recap cell that fails is recorded and the step goes on; a finished or recorded cell is kept."""
+
+    def setUp(self):
+        import collection_followup
+        self.followup = collection_followup
+        self.directory = tempfile.TemporaryDirectory()
+        self.case = Path(self.directory.name) / "english-audit"
+        self.case.mkdir()
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def cell(self, arm, code):
+        script = ("import json, pathlib, sys; f = pathlib.Path(sys.argv[1]); f.mkdir(); "
+                  "(f / '.summary.partial.json').write_text('{}'); " + code)
+        self.followup.recap(self.case, arm, [sys.executable, "-c", script, self.case / arm])
+
+    def test_a_failed_cell_is_recorded_and_kept(self):
+        stages = {"summary": {"status": "failed", "error": "ValueError: summary model returned no JSON object"}}
+        self.cell("fast", f"(f / 'stages.json').write_text({json.dumps(json.dumps(stages))}); sys.exit(1)")
+        marker = json.loads((self.case / "fast.failed.json").read_text())
+        self.assertEqual(marker, {"returncode": 1, "replies": ".summary.partial.json",
+                                  "reason": "summary: ValueError: summary model returned no JSON object"})
+        self.cell("fast", "raise SystemExit('reran')")  # the recorded failure is not run again
+        self.assertTrue((self.case / "fast.time").exists())
+
+    def test_a_finished_cell_is_not_rerun(self):
+        self.cell("exact", "(f / 'summary.json').write_text('{}')")
+        self.cell("exact", "raise SystemExit('reran')")
+        self.assertFalse((self.case / "exact.failed.json").exists())
 
 
 class Weights(unittest.TestCase):

@@ -148,7 +148,7 @@ One run compares the pipeline's options on all 17 recordings. [`collection_setup
 | `replays` | The pause option and per-segment lines through the pipeline's commands | Digital silence and citations |
 | `scores` | [`collection_scores.py`](collection_scores.py), which needs every step's outputs | All of them |
 
-Each step reads earlier steps' outputs, so run them in the order shown. A step started on a `RESULTS` folder that lacks an input stops before running any model, and the message names the missing file and the step that writes it. `decode` is the exception: it creates `RESULTS`, so it needs a path that doesn't exist yet.
+Each finished step writes `RESULTS/<step>.done`, and `collection_run.sh FIXTURES RESULTS --resume` continues a folder from its first step without one. Each step reads earlier steps' outputs, so run them in the order shown. A step started on a `RESULTS` folder that lacks an input stops before running any model, and the message names the missing file and the step that writes it. `decode` is the exception: it creates `RESULTS`, so it needs a path that doesn't exist yet.
 
 | Step | Needs from earlier steps |
 | --- | --- |
@@ -185,6 +185,7 @@ The recognizers' error counts, the digital-silence split comparison, the Who dia
 Rules that apply to every step:
 
 - Fixtures must pass `collection.py --check`. Outputs stay outside Git, and failed cells are kept.
+- A recap cell that fails, such as one whose model reply holds no readable JSON, is a result: `recaps` keeps its folder, records the pipeline's error in `<case>/<arm>.failed.json` and goes on, and `scores` reports the cell as failed with no checks. It scores zero on its call. A rerun keeps a finished or recorded cell; move both aside to run it again. The `silence` control must still finish.
 - One inference process at a time, on one M2 Pro with 16 GB. No caching a model across timed invocations.
 - No tuning on the scored scripts. Generated text, timestamps and identities are known intended references, not listener judgments.
 

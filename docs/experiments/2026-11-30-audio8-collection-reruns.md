@@ -55,7 +55,7 @@ Do the results published on the synthetic collection hold when its voices are Au
 
 ### Changes to the plan
 
-None yet.
+- **2026-11-30, an unreadable recap is a failed cell (P-19).** The first attempt stopped in `collection_run.sh`'s `recaps` step: on `english-audit`, the Turbo + Who recap's extract reply from Qwen held no JSON object, so the summary stage failed and the step stopped before `silence`. Decoding is greedy, so a rerun fails the same way. Chosen by the project owner over rerunning that cell with another setting (not comparable with the first run) or stopping to read the reply first: a recap whose reply can't be read is recorded as a failed cell that scores zero on its call, as [the small recap models summary](2026-11-28-small-recap-models.md) already does, and the run goes on. `collection_followup.py` now keeps the failed folder, writes `<arm>.failed.json` with the pipeline's error, and continues; `collection_scores.py` reports the cell as failed with no checks; `summary_stage.py` now saves every reply to `.summary.partial.json` before it fails, so the failure can be read. `collection_run.sh --resume` continues a folder from its first unfinished step, and `audio8_rerun.sh` uses it when `OUT/collection` exists. The first attempt's `english-audit/fast` folder, log and time file are kept aside in that folder as `fast.first-attempt/`, and the cell was rerun once with the new code to save its reply.
 
 ## Results
 

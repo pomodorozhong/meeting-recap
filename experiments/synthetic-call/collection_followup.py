@@ -108,19 +108,53 @@ def diarize(case, verified):
         subprocess.run([*convert, raw, case / f"{name}.json"], check=True)
 
 
+def failed_reason(folder):
+    """The error the pipeline recorded for its failed stage, or None."""
+    try:
+        stages = load(folder / "stages.json")
+    except FileNotFoundError:
+        return None
+    return next((f"{name}: {v['error']}" for name, v in stages.items() if v.get("status") == "failed"), None)
+
+
+def recap(case, arm, command, prepare=None):
+    """Run one recap cell. A cell whose summary exists, or whose failure is recorded, is kept as it is.
+
+    A cell that fails is a result, not a crash (2026-11-30 plan change): its folder stays as the pipeline left it,
+    including `.summary.partial.json` with the model's raw replies, and `<arm>.failed.json` records why. The scorer
+    counts it as a failed recap that scores zero on its call.
+    """
+    folder, marker = case / arm, case / (arm + ".failed.json")
+    if (folder / "summary.json").exists() or marker.exists():
+        print(case.name, arm, "kept", flush=True)
+        return
+    if prepare:
+        prepare()
+    try:
+        timed(case, arm, command)
+    except subprocess.CalledProcessError as error:
+        replies = folder / ".summary.partial.json"
+        save(marker, {"returncode": error.returncode, "reason": failed_reason(folder),
+                      "replies": replies.name if replies.exists() else None})
+        print(case.name, arm, "failed; recorded in", marker.name, flush=True)
+
+
 def recaps(source, case, lang):
     command = [PIPE / ".venv/bin/python", PIPE / "recap.py"]
-    timed(case, "pipeline", [*command, "run", source / "call.wav", case / "pipeline", "--language", lang])
+    recap(case, "pipeline", [*command, "run", source / "call.wav", case / "pipeline", "--language", lang])
     if case.name == "silence":
         return
     exact = case / "exact"
-    exact.mkdir()
-    turns = [{"speaker_id": t["speaker"], "start_seconds": t["start"], "end_seconds": t["end"], "text": t["text"]}
-             for t in load(source / "transcript.json")["segments"]]
-    save(exact / "turns.json", turns)
-    save(exact / "speakers.json", {"labels": {t["speaker_id"]: "Speaker " + t["speaker_id"] for t in turns}})
-    timed(case, "exact", [*command, "summarize", exact])
-    timed(case, "fast", [*command, "run", source / "call.wav", case / "fast",
+
+    def turns():
+        exact.mkdir()
+        turns = [{"speaker_id": t["speaker"], "start_seconds": t["start"], "end_seconds": t["end"], "text": t["text"]}
+                 for t in load(source / "transcript.json")["segments"]]
+        save(exact / "turns.json", turns)
+        save(exact / "speakers.json", {"labels": {t["speaker_id"]: "Speaker " + t["speaker_id"] for t in turns}})
+
+    recap(case, "exact", [*command, "summarize", exact], turns)
+    recap(case, "fast", [*command, "run", source / "call.wav", case / "fast",
                          "--language", lang, "--asr", "turbo-q4", "--diarizer", "who"])
 
 

@@ -236,7 +236,11 @@ def score(fixtures, results):
         if name in ("onboarding", "english-audit"):
             row["recap"] = {}
             for arm in ("pipeline", "exact", "fast"):
-                summary = case / arm / "summary.json"
+                summary, marker = case / arm / "summary.json", case / (arm + ".failed.json")
+                if marker.exists():  # an unreadable reply: a failed cell that scores zero on its call
+                    row["recap"][arm] = {**pipeline_timing(case, arm), "failed": True,
+                                          "reason": load(marker)["reason"], "summary_sha256": None, "checks": None}
+                    continue
                 row["recap"][arm] = {**pipeline_timing(case, arm), "summary_sha256": digest(summary),
                                       "checks": load(summary)["checks"]}
             row["recap"]["pipeline"]["stages"] = {

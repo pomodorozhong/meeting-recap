@@ -1,15 +1,16 @@
 #!/bin/bash
 # Run the whole 17-recording comparison up to the hand grading, one model at a time.
-# Usage: collection_run.sh FIXTURES RESULTS [--plan | --step NAME]
+# Usage: collection_run.sh FIXTURES RESULTS [--plan | --step NAME | --resume]
+# Each finished step writes RESULTS/<step>.done; --resume runs, in order, the steps that lack one.
 set -eu
-usage="usage: collection_run.sh FIXTURES RESULTS [--plan | --step NAME]"
+usage="usage: collection_run.sh FIXTURES RESULTS [--plan | --step NAME | --resume]"
 [[ $# -ge 2 ]] || { echo "$usage" >&2; exit 2; }
 fixtures=$1
 results=$2
 mode=${3:-}
 step=${4:-}
 case "$mode" in
-    "" | --plan) [[ $# -le 3 ]] || { echo "$usage" >&2; exit 2; };;
+    "" | --plan | --resume) [[ $# -le 3 ]] || { echo "$usage" >&2; exit 2; };;
     --step) [[ $# -eq 4 ]] || { echo "$usage" >&2; exit 2; };;
     *) echo "$usage" >&2; exit 2;;
 esac
@@ -35,8 +36,10 @@ if [[ "$mode" = --step ]]; then
     else
         [[ -d "$results" ]] || { echo "no RESULTS folder: $results; run the decode step first" >&2; exit 2; }
     fi
+elif [[ "$mode" = --resume ]]; then
+    [[ -d "$results" ]] || { echo "no RESULTS folder to resume: $results" >&2; exit 2; }
 elif [[ -e "$results" ]]; then
-    echo "RESULTS already exists; choose a new folder, or rerun one failed step with --step" >&2
+    echo "RESULTS already exists; choose a new folder, or continue it with --resume or one step with --step" >&2
     exit 2
 fi
 for needed in "$python" "$pipe_python" "$root/experiments/mlx/.venv/bin/python" "$pipe/.build/release/fluidaudiocli" \
@@ -53,6 +56,10 @@ need() {  # need STEP FROM CASE FILE...: stop before running STEP if an earlier 
             exit 2
         }
     done
+}
+
+need_recap() {  # need_recap CASE ARM: a recap cell's summary, or the record of its failure
+    [[ -e "$results/$1/$2.failed.json" ]] || need scores recaps "$1" "$2/summary.json"
 }
 
 check_inputs() {
@@ -81,9 +88,9 @@ check_inputs() {
             done
             need scores diarize onboarding weights.json
             for case in onboarding english-audit; do
-                for arm in pipeline exact fast; do need scores recaps $case $arm/summary.json; done
+                for arm in pipeline exact fast; do need_recap $case $arm; done
             done
-            need scores recaps silence pipeline/summary.json
+            need scores recaps silence pipeline/summary.json  # the control must finish
             need scores replays onboarding pause-pipeline/asr.json pause-pipeline/turns.json segment-lines/turns.json
             need scores replays english-audit segment-pipeline/turns.json segment-lines/turns.json
             need scores replays english-training original-lines/turns.json segment-lines/turns.json;;
@@ -121,6 +128,7 @@ run_step() {
         replays) replays;;
         scores) "$python" "$synth/collection_scores.py" "$fixtures" "$results" > "$results/scores.json";;
     esac
+    touch "$results/$1.done"
 }
 
 if [[ "$mode" = --step ]]; then
@@ -128,6 +136,7 @@ if [[ "$mode" = --step ]]; then
     exit 0
 fi
 for name in $steps; do
+    if [[ "$mode" = --resume && -e "$results/$name.done" ]]; then echo "== $name: already done, skipping"; continue; fi
     run_step "$name"
 done
 cat <<DONE

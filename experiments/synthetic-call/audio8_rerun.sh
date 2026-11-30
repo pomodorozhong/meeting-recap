@@ -35,7 +35,9 @@ run_step() {
     started=$(date +%s)
     echo "== $step"
     case "$step" in
-        collection) "$synth/collection_run.sh" "$fixtures" "$out/collection" ;;
+        collection)  # a folder left by a failed run is continued from its first unfinished step
+            if [[ -d "$out/collection" ]]; then "$synth/collection_run.sh" "$fixtures" "$out/collection" --resume
+            else "$synth/collection_run.sh" "$fixtures" "$out/collection"; fi ;;
         turbo-pause)
             [[ -e "$out/collection.done" ]] || { echo "turbo-pause needs the collection step's split output" >&2; exit 2; }
             uv run --project "$synth" "$synth/turbo_pause_check.py" "$fixtures" "$out/turbo-pause" \

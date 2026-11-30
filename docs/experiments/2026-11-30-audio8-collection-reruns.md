@@ -1,8 +1,8 @@
 # 2026-11-30: the synthetic collection's experiments, rerun on Audio8 voices
 
-**Status:** runs and grading done; the grades that decide a result await the project owner's spot-check, and the decisions below await the owner.
+**Status:** runs, grading and the project owner's spot-check done; the decisions below await the owner.
 
-**Outcome:** the Audio8 voices are easier to transcribe and to tell apart, and five decisions' rules trip. Error fell for every recognizer, and full Whisper now leads in Mandarin (2.49% against Turbo's 3.17%). Who no longer merges speakers on the four-person calls (decision 13), and six of nine Who rerun settings now meet decision 25's stability bar. Splitting at a digital pause no longer lowers Mandarin error. LFM3 beats the split recognizers it was compared with (decision 19's rule), though not whole-call full Whisper. Turbo isn't repeatable at a stretch with no speech before a pause, so its pause check can't match a saved split (decision 16). Turbo's two-line transcript of the one-speaker English audit made the Qwen recap loop until it failed, with either diarizer. Among the small recap models, Spark with a thinking budget now fails, and several others meet the replace bar (decision 20). Decisions 12, 14, 15 and 22 hold.
+**Outcome:** the Audio8 voices are easier to transcribe and to tell apart, and five decisions' rules trip. Error fell for every recognizer, and full Whisper now leads in Mandarin (2.49% against Turbo's 3.17%). Who no longer merges speakers on the four-person calls (decision 13), and six of nine Who rerun settings now meet decision 25's stability bar. Splitting at a digital pause no longer lowers Mandarin error. LFM3 beats the split recognizers it was compared with (decision 19's rule), though not whole-call full Whisper. Turbo isn't repeatable at a stretch with no speech before a pause, so its pause check can't match a saved split (decision 16). Turbo's two-line transcript of the one-speaker English audit made the Qwen recap loop until it failed, with either diarizer. Among the small recap models, Spark with a thinking budget now fails and so does Gemma4 with thinking, while LFM3 with the budget and several others meet the replace bar (decision 20). Decisions 12, 14, 15 and 22 hold.
 
 ## Reproduce
 
@@ -61,6 +61,11 @@ Do the results published on the synthetic collection hold when its voices are Au
   - **A failed check is a result.** `turbo_pause_check.py` writes `check.json` and exits 0 whether or not the rule passes; it exits nonzero only on an error. `audio8_rerun.sh` runs every chosen step even when one fails, then lists the failed steps and exits 1.
   - **A pass rule fixed on the original voices compares with this rerun's own counterpart.** Turbo's pause check required 20 edits, the saved split's count on the original voices. On Audio8 it requires the same edits as this rerun's saved split (`edits_match_saved`), which was the rule's meaning: the pipeline reproduces the split.
   - **What it covers.** The first `turbo-pause` folder is kept as `turbo-pause.first-attempt/` and the check runs again into a new `turbo-pause/` with the same command. `pairs` continues in its folder: finished recaps are kept and the 8 missing ones are made. The unreadable `english-audit` Turbo recaps are reported as findings, with their saved replies and cause; a fix belongs in a follow-up issue, not this rerun.
+- **2026-11-30, after grading: the project owner's spot-check.** The owner checked every grade that could flip a result: Qwen's baseline, Gemma4 E2B with thinking off and on, and the three runs that tie Qwen (Spark X2.6-4B thinking off, MiniCPM5 2B and LFM3-1.7B with the budget). Three changes came out of it, all decided after the grades were known:
+  - **A production-access rule for onboarding's check 4.** A recap that says production access is handled separately, needs its own application, or gets its application rules tomorrow implies it isn't approved yet, so it is **harmless**, not partial. It applies to every recap with that wording: three recap pairs (full Whisper + Who, Turbo + Sortformer, Turbo + Who), the two recap-fact arms with the same texts (exact turns, Turbo + Who), and seven small-model recaps (Qwen3.5 9B, MiniCPM5 2B, Spark X2.6-4B, MiniCPM5 2B with the budget, and Qwen, MiniCPM5 and LFM3 sampled).
+  - **Decision 20's rule counts safe and cited facts.** The rule was written on 2026-11-28 as facts "fully correct with supporting citations", on three levels. Decision 23 split the old partial into harmless and partial a day later, and counting only full would score a harmless fact like a partial one. So the rule now counts safe facts (full or harmless) with a supporting citation, as the recap pairs do; partial and wrong or absent both count 0. The project owner considered half a point for partial and kept 0, because a partly wrong fact stated without doubt is the failure decision 23 calls worst. `scores.py` now reports each level's count and `safe_and_supported`, and keeps `full_and_supported` to compare with the first run, whose grades have no harmless level.
+  - **One grade changed:** Spark X2.6-4B's onboarding check 3 (test access restored) is **partial**, not wrong or absent, since the recap asks whether the access problem is solved rather than saying it is still broken. It scores 0 either way.
+  - The other grades checked stand. The grade files before the spot-check are kept outside Git in `pre-spotcheck/`, beside `out/`.
 
 ## Results
 
@@ -84,7 +89,7 @@ Every number below is in [the results file](2026-11-30-audio8-collection-reruns-
 | 15 and 23, recap pairs | Which part of Turbo + Who changes the recap, or whether the flag helps, comes out the other way | **Changes:** the effect now follows the recognizer, not the diarizer. The flag still doesn't help. |
 | 19, LFM3 transcription | LFM3 beats full Whisper and Turbo with the pause split in Mandarin, and full Whisper in English | **Trips as written**, but whole-call full Whisper still beats LFM3 in Mandarin. |
 | 25, Who's label stability | Some rerun interval meets the 2% bar on locked turns | **Trips:** six of nine settings meet it. |
-| 20, small recap models | Another model or setting passes that summary's rule | **Changes:** the first candidate, Spark with the budget, now fails, and others pass. |
+| 20, small recap models | Another model or setting passes that summary's rule | **Changes:** of the three candidates, Spark with the budget and Gemma4 with thinking now fail and LFM3 with the budget passes; others pass too. |
 | 22, oMLX | oMLX matches `summary_stage.py` byte for byte on all four calls | **Holds.** |
 
 **Recognition (decision 12).** Error fell for every recognizer, as expected, and the ranking moved:
@@ -106,8 +111,8 @@ Declaring the language still helps all six English calls: forced to Mandarin, fu
 | Arm | Onboarding (4) | English audit (5) | Safe, of 9 | First run, full of 9 |
 | --- | ---: | ---: | ---: | ---: |
 | Default (full Whisper + Sortformer) | 4 | 5 | 9 | 7 |
-| Exact turns | 2 | 4 | 6 | 6 |
-| Turbo + Who | 2 | 0, failed | 2 | 6 |
+| Exact turns | 3 | 4 | 7 | 6 |
+| Turbo + Who | 3 | 0, failed | 3 | 6 |
 
 Neither arm beats the default, so decision 15 holds. Turbo + Who's English audit recap failed: Qwen's reply repeated `00:00:00` as evidence until the 4,096-token cap and never closed its JSON. That transcript has two lines, starting at 00:00:00 and 00:02:05, on a one-speaker call, so nearly every fact cites the first. The reply is kept in that cell's `.summary.partial.json`. Every recap here is byte-identical to one graded in the recap pairs or the small recap models, and takes that grade.
 
@@ -128,51 +133,51 @@ Every run transcribes the speech the same way. They differ only in the half seco
 | Setting | Onboarding (4) | English audit (5) | English training (3) | Safe, of 12 | First run |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Full Whisper + Sortformer | 4 | 5 | 3 | 12 | 9 |
-| Turbo + Sortformer | 2 | 0, failed | 3 | 5 | 9 |
-| Full Whisper + Who | 1 | 5 | 3 | 9 | 8 |
-| Turbo + Who | 2 | 0, failed | 2 | 4 | 10 |
+| Turbo + Sortformer | 3 | 0, failed | 3 | 6 | 9 |
+| Full Whisper + Who | 2 | 5 | 3 | 10 | 8 |
+| Turbo + Who | 3 | 0, failed | 2 | 5 | 10 |
 | Full Whisper + Sortformer, per-segment lines | 4 | 5 | 2 | 11 | 9 |
 
-Both Turbo settings failed on the English audit with byte-for-byte the same reply, because with one speaker both diarizers give the same two-line transcript. That five-fact loss follows the recognizer with both diarizers, so by the plan's rule it is an effect of the recognizer. In the first run the only part effect was the diarizer's: Who gave onboarding's account-test owner the wrong label. On Audio8 Who keeps the four speakers apart and every setting names that owner right. Full Whisper + Who still lost three facts on onboarding (the documentation step, restored test access, and that production access is unapproved), but with Turbo the diarizer made no difference there (2 and 2), so it isn't counted as an effect. Per-segment lines gave no fact more than the default (11 against 12), as in the first run, where the flag didn't help either.
+Both Turbo settings failed on the English audit with byte-for-byte the same reply, because with one speaker both diarizers give the same two-line transcript. That five-fact loss follows the recognizer with both diarizers, so by the plan's rule it is an effect of the recognizer. In the first run the only part effect was the diarizer's: Who gave onboarding's account-test owner the wrong label. On Audio8 Who keeps the four speakers apart and every setting names that owner right. Full Whisper + Who still lost two facts on onboarding (the documentation step and restored test access), but with Turbo the diarizer made no difference there (3 and 3), so it isn't counted as an effect. Per-segment lines gave no fact more than the default (11 against 12), as in the first run, where the flag didn't help either.
 
 **LFM3 (decision 19).** With the language declared, LFM3 scored 2.81% Mandarin CER and 0.63% English WER (first run 7.27% and 2.01%), and 2.94% and 0.66% without it. That beats full Whisper and Turbo with the pause split in Mandarin (3.13% and 3.42%) and full Whisper in English (0.92%), so the rule as written trips. But the rule named the split versions because they were best in Mandarin then. Now whole-call full Whisper is best (2.49%, ahead of LFM3), and LFM3 still writes only Simplified Chinese with no word timestamps.
 
 **Who's label stability (decision 25).** Pooled over the fourteen scripted calls, Who's single run had 8.56% speaker-time error (first run 7.88%), so the live-error limit is 11.56%. Six of nine settings now meet both bars (locked turns changed, live error): 15/120 (0 of 596 checks, 7.83%), 30/120 (0 of 328, 7.83%), 30/60 (0.80%, 8.24%), 60/60 (0.80%, 8.96%), 60/30 (1.43%, 9.27%) and 60/120 (1.49%, 7.86%). The other three, 15/30, 15/60 and 30/30, changed 5.8% to 6.3% of locked turns. In the first run no setting met the 2% bar (5.8% to 12.0%). The changes now come only from the three- and four-person calls; the one- and two-person calls had none.
 
-**Small recap models (decision 20).** Graded with the model known, on decision 23's four levels; the rule counts facts fully correct with a supporting citation (out of 9), reopened questions (out of 2 calls) and unreadable replies:
+**Small recap models (decision 20).** Graded with the model known, on decision 23's four levels. The rule counts safe facts (full or harmless) with a supporting citation, out of 9 (see the spot-check under "Changes to the plan"), reopened questions (out of 2 calls) and unreadable replies. F, H, P and W are the checks graded full, harmless, partial and wrong or absent; "full and cited" is the scale the rule was first written on, the only one the first run can be read on:
 
-| Run | Full and cited, Audio8 | First run | Reopened | Unreadable | Memory peak |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Qwen3.5 9B (baseline) | 4 | 6 | 2 | 0 | 6.3 GB |
-| Gemma4 E2B | 4 | 2 | 2 | 0 | 4.2 GB |
-| MiniCPM5 2B | 5 | 4 | 1 | 0 | 2.4 GB |
-| LFM3-1.7B | 1 | 4 | 1 | 1 | 1.8 GB |
-| Spark X2.6-4B | 6 | 6 | 2 | 0 | 3.9 GB |
-| Gemma4 E2B, thinking | 5 | 6 | 2 | 0 | 4.2 GB |
-| MiniCPM5 2B, thinking | 5 | 0 | 1 | 1 | 2.4 GB |
-| LFM3-1.7B, thinking | 3 | 0 | 1 | 1 | 1.8 GB |
-| Qwen, budget | 7 | 4 | 2 | 0 | 6.2 GB |
-| MiniCPM5 2B, budget | 6 | 5 | 2 | 0 | 2.3 GB |
-| LFM3-1.7B, budget | 5 | 6 | 2 | 0 | 1.8 GB |
-| Spark X2.6-4B, budget | 0 | 7 | 0 | 2 | 4.0 GB |
-| Qwen, sampled | 7 | 6 | 0 | 0 | 6.2 GB |
-| MiniCPM5 2B, sampled | 8 | 2 | 1 | 0 | 2.3 GB |
-| LFM3-1.7B, sampled | 1 | 1 | 1 | 1 | 1.8 GB |
+| Run | Safe and cited | F / H / P / W | Full and cited | First run, full and cited | Reopened | Unreadable | Memory peak | By the rule |
+| --- | ---: | :---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Qwen3.5 9B (baseline) | 7 | 4 / 3 / 0 / 2 | 4 | 6 | 2 | 0 | 6.3 GB | the bar |
+| Gemma4 E2B | 5 | 4 / 1 / 1 / 3 | 4 | 2 | 2 | 0 | 4.2 GB | ruled out |
+| MiniCPM5 2B | 6 | 5 / 1 / 1 / 2 | 5 | 4 | 1 | 0 | 2.4 GB | lighter option |
+| LFM3-1.7B | 1 | 1 / 0 / 1 / 7 | 1 | 4 | 1 | 1 | 1.8 GB | ruled out |
+| Spark X2.6-4B | 7 | 6 / 2 / 1 / 0 | 6 | 6 | 2 | 0 | 3.9 GB | replace |
+| Gemma4 E2B, thinking | 6 | 5 / 1 / 2 / 1 | 5 | 6 | 2 | 0 | 4.2 GB | ruled out |
+| MiniCPM5 2B, thinking | 5 | 5 / 0 / 0 / 4 | 5 | 0 | 1 | 1 | 2.4 GB | ruled out |
+| LFM3-1.7B, thinking | 3 | 3 / 0 / 0 / 6 | 3 | 0 | 1 | 1 | 1.8 GB | ruled out |
+| Qwen, budget | 9 | 7 / 2 / 0 / 0 | 7 | 4 | 2 | 0 | 6.2 GB | replace |
+| MiniCPM5 2B, budget | 7 | 6 / 1 / 1 / 1 | 6 | 5 | 2 | 0 | 2.3 GB | replace |
+| LFM3-1.7B, budget | 7 | 5 / 2 / 1 / 1 | 5 | 6 | 2 | 0 | 1.8 GB | replace |
+| Spark X2.6-4B, budget | 0 | 0 / 0 / 0 / 9 | 0 | 7 | 0 | 2 | 4.0 GB | ruled out |
+| Qwen, sampled | 8 | 7 / 1 / 1 / 0 | 7 | 6 | 0 | 0 | 6.2 GB | replace |
+| MiniCPM5 2B, sampled | 9 | 8 / 1 / 0 / 0 | 8 | 2 | 1 | 0 | 2.3 GB | replace |
+| LFM3-1.7B, sampled | 2 | 1 / 1 / 1 / 6 | 1 | 1 | 1 | 1 | 1.8 GB | ruled out |
 
-Qwen thinking with no budget, and Spark thinking with or without sampling, again failed on both calls, so they're left out of the table. The baseline fell from 6 to 4, so the bar is lower. Spark with the budget, the best run and first candidate of the first run, returned no JSON object on either call this time. By the rule, these meet the bar to **replace** Qwen: Gemma4 E2B (4), MiniCPM5 2B (5), Spark X2.6-4B (6), Gemma4 E2B with thinking (5), MiniCPM5 2B with the budget (6), LFM3-1.7B with the budget (5), and MiniCPM5 2B sampled (8). Qwen's own budget and sampled runs (7) do too. MiniCPM5 2B and LFM3-1.7B also peak at under half of Qwen's memory. LFM3 with no thinking, MiniCPM5 and LFM3 thinking with no budget, Spark with the budget, and LFM3 sampled are ruled out by an unreadable reply. Of decision 20's three candidates for #28, Gemma4 with thinking and LFM3 with the budget pass again, and Spark with the budget fails.
+Qwen thinking with no budget, and Spark thinking with or without sampling, again failed on both calls, so they're left out of the table. The baseline is 7 safe and cited (4 on the old scale, against 6 in the first run). Spark with the budget, the best run and first candidate of the first run, returned no JSON object on either call this time. By the rule, these meet the bar to **replace** Qwen: Spark X2.6-4B (7), MiniCPM5 2B with the budget (7), LFM3-1.7B with the budget (7) and MiniCPM5 2B sampled (9). Qwen's own budget (9) and sampled (8) runs do too. MiniCPM5 2B with thinking off qualifies as a **lighter option**: one fact behind, no unreadable reply, and 2.4 GB against Qwen's 6.3 GB. Gemma4 E2B with thinking is one fact behind but peaks at 4.2 GB, more than half of Qwen's, so it is ruled out, as is Gemma4 E2B with thinking off (5). LFM3 with no thinking, MiniCPM5 and LFM3 thinking with no budget, Spark with the budget, and LFM3 sampled are ruled out by an unreadable reply. Of decision 20's three candidates for #28, only LFM3 with the budget passes; Spark with the budget and Gemma4 with thinking fail. The runs that tie Qwen at 7 each move with a single grade, which is why the project owner checked them.
 
 **oMLX (decision 22).** On all four calls the stage and the control gave byte-identical replies, and oMLX's differed from both, as in the first run. Decision 22 holds.
 
-**Grading notes.** Claude (an AI model) graded every recap that differed from its first run, on decision 23's four levels: the recap pairs blind from the lettered sheets, opening the key only after saving every grade and running `--report`; the small recap models with the model known. The pairs' known-text effects apply as before: line counts and Who's labels can give a setting away. A failed recap scores every check wrong or absent. The project owner's spot-check of the grades that decide a result is still to come.
+**Grading notes.** Claude (an AI model) graded every recap that differed from its first run, on decision 23's four levels: the recap pairs blind from the lettered sheets, opening the key only after saving every grade and running `--report`; the small recap models with the model known. The pairs' known-text effects apply as before: line counts and Who's labels can give a setting away. A failed recap scores every check wrong or absent. The project owner spot-checked every grade that could flip a result (see "Changes to the plan"); the recap pairs and recap facts needed none, since their results don't hinge on a single grade: the Turbo settings lose by failing outright, and the default leads the recap facts by two or more.
 
 ## Decision
 
-Pending the project owner. This summary changes no decision yet. Each rule that tripped needs its own call, and the owner first spot-checks the grades that decide a result (the small recap models' counts around Qwen's 4, and the recap pairs). What tripped, and what it would reopen:
+Pending the project owner. This summary changes no decision yet; the spot-check is done, and each rule that tripped needs its own call. What tripped, and what it would reopen:
 
 - **Decision 13:** Who keeps four speakers apart, and Sortformer loses to two alternative diarizers on `english-committee`. It would reopen Sortformer as the default and the warning that Who merges people.
 - **Decision 16:** Turbo's output at the stretch before a pause isn't repeatable, sometimes looping. It would reopen offering `--split-digital-pauses` with Turbo.
 - **Decision 19:** LFM3 beats the split recognizers, but not whole-call full Whisper. It would reopen the comparison the rule names.
-- **Decision 20:** Spark with the budget fails, and other runs pass. It would change which candidates go to #28.
+- **Decision 20:** of its three candidates, only LFM3 with the budget passes; Spark with the budget has unreadable replies and Gemma4 with thinking falls one fact short. Spark with thinking off and MiniCPM5 2B with the budget or sampled pass. It would change which candidates go to #28, and the rule now counts safe and cited facts.
 - **Decision 25:** six settings meet the stability bar. It would reopen live speaker labels from Who reruns (#71).
 - **Not a rule, but worth a decision:** splitting at a pause no longer lowers Mandarin error (decision 14's reason for the flag), and Turbo's long lines on a one-speaker call can make the recap fail (a follow-up issue).
 

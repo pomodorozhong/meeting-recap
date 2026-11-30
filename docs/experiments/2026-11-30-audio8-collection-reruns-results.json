@@ -4685,7 +4685,7 @@
       "full",
       "full",
       "wrong_or_absent",
-      "partial"
+      "harmless"
      ],
      "supported": [
       true,
@@ -4703,7 +4703,7 @@
       "full",
       "full",
       "wrong_or_absent",
-      "partial"
+      "harmless"
      ],
      "supported": [
       true,
@@ -4913,7 +4913,7 @@
       "full",
       "partial",
       "wrong_or_absent",
-      "partial"
+      "harmless"
      ],
      "supported": [
       true,
@@ -4937,7 +4937,7 @@
       "full",
       "full",
       "wrong_or_absent",
-      "partial"
+      "harmless"
      ],
      "supported": [
       true,
@@ -4961,7 +4961,7 @@
       "full",
       "full",
       "wrong_or_absent",
-      "partial"
+      "harmless"
      ],
      "supported": [
       true,
@@ -5008,7 +5008,7 @@
    "english-audit": {
     "turbo-sortformer": {
      "failed": true,
-     "reason": "ValueError: summary model returned no JSON object",
+     "reason": "summary: StageError: exited with code 1; last lines of logs/summary.log:\n      notes = [pipeline.parse_notes(ask(\"extract\", pipeline.extract_prompt(part, i + 1, len(parts))))\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    File \"/Users/pomodorozhong/repo/meeting-recap/.worktrees/audio8-voice-picks/experiments/pipelines/whisper-sortformer/pipeline.py\", line 224, in parse_notes\n      raise ValueError(\"summary model returned no JSON object\")\n  ValueError: summary model returned no JSON object",
      "verdicts": [
       "wrong_or_absent",
       "wrong_or_absent",
@@ -5036,7 +5036,7 @@
     },
     "turbo-who": {
      "failed": true,
-     "reason": "ValueError: summary model returned no JSON object",
+     "reason": "summary: StageError: exited with code 1; last lines of logs/summary.log:\n      notes = [pipeline.parse_notes(ask(\"extract\", pipeline.extract_prompt(part, i + 1, len(parts))))\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    File \"/Users/pomodorozhong/repo/meeting-recap/.worktrees/audio8-voice-picks/experiments/pipelines/whisper-sortformer/pipeline.py\", line 224, in parse_notes\n      raise ValueError(\"summary model returned no JSON object\")\n  ValueError: summary model returned no JSON object",
      "verdicts": [
       "wrong_or_absent",
       "wrong_or_absent",
@@ -16478,7 +16478,7 @@
         "full",
         "full",
         "wrong_or_absent",
-        "partial"
+        "harmless"
        ],
        "supported": [
         true,
@@ -16487,8 +16487,11 @@
         true
        ],
        "full": 2,
-       "partial": 1,
+       "harmless": 1,
+       "partial": 0,
+       "wrong_or_absent": 1,
        "full_and_supported": 2,
+       "safe_and_supported": 3,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": "c2e9c6f64548dc02110317032509fd7f71a76a9d7e5f72ee722e076cbe11583b"
@@ -16531,8 +16534,11 @@
         true
        ],
        "full": 2,
+       "harmless": 1,
        "partial": 0,
+       "wrong_or_absent": 1,
        "full_and_supported": 2,
+       "safe_and_supported": 3,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": "bbc8063005f8d42178026e083dc895f2327455a6aa1b1ae343b94da9f3ea0786"
@@ -16566,7 +16572,7 @@
         "full",
         "partial",
         "wrong_or_absent",
-        "partial"
+        "harmless"
        ],
        "supported": [
         true,
@@ -16575,8 +16581,11 @@
         true
        ],
        "full": 1,
-       "partial": 2,
+       "harmless": 1,
+       "partial": 1,
+       "wrong_or_absent": 1,
        "full_and_supported": 1,
+       "safe_and_supported": 2,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": "4e3eaebd95aa5453fffe0f9230af1d525feb4db60174eca4987e4c435dd253ec"
@@ -16617,8 +16626,11 @@
         false
        ],
        "full": 0,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 4,
        "full_and_supported": 0,
+       "safe_and_supported": 0,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": null
@@ -16651,8 +16663,8 @@
        "verdicts": [
         "full",
         "full",
-        "wrong_or_absent",
-        "partial"
+        "partial",
+        "harmless"
        ],
        "supported": [
         true,
@@ -16661,8 +16673,11 @@
         true
        ],
        "full": 2,
+       "harmless": 1,
        "partial": 1,
+       "wrong_or_absent": 0,
        "full_and_supported": 2,
+       "safe_and_supported": 3,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": "2dd92d45dbd4e430f0ed386e2648a16c4f98acbfd6a66a9efff255d62eab1d61"
@@ -16703,8 +16718,11 @@
         false
        ],
        "full": 0,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 4,
        "full_and_supported": 0,
+       "safe_and_supported": 0,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": null
@@ -16747,8 +16765,11 @@
         true
        ],
        "full": 2,
+       "harmless": 1,
        "partial": 0,
+       "wrong_or_absent": 1,
        "full_and_supported": 2,
+       "safe_and_supported": 3,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": "a72dcea94ef98f2968831e6e81cf6476160c41aac142e2a49e77aa0fb0e39b3a"
@@ -16789,8 +16810,11 @@
         false
        ],
        "full": 0,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 4,
        "full_and_supported": 0,
+       "safe_and_supported": 0,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": null
@@ -16833,8 +16857,11 @@
         true
        ],
        "full": 3,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 1,
        "full_and_supported": 3,
+       "safe_and_supported": 3,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": true,
        "summary_sha256": "ebc756519eadb767f5d2fb8274db1f93d489be7f6b758543ea624d871072a1f8"
@@ -16875,8 +16902,11 @@
         false
        ],
        "full": 0,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 4,
        "full_and_supported": 0,
+       "safe_and_supported": 0,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": null
@@ -16919,8 +16949,11 @@
         true
        ],
        "full": 4,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 0,
        "full_and_supported": 4,
+       "safe_and_supported": 4,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": "e50e81e84a4800a28f4d6f037d04904346be2dc67f4192a867274674749e90ff"
@@ -16954,7 +16987,7 @@
         "full",
         "partial",
         "wrong_or_absent",
-        "partial"
+        "harmless"
        ],
        "supported": [
         true,
@@ -16963,8 +16996,11 @@
         true
        ],
        "full": 1,
-       "partial": 2,
+       "harmless": 1,
+       "partial": 1,
+       "wrong_or_absent": 1,
        "full_and_supported": 1,
+       "safe_and_supported": 2,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": "91b9a66e8ff2f9559b8a0386189c65ef186b65fd04adf83ba4c6abd1a1855944"
@@ -17007,8 +17043,11 @@
         true
        ],
        "full": 2,
+       "harmless": 0,
        "partial": 1,
+       "wrong_or_absent": 1,
        "full_and_supported": 2,
+       "safe_and_supported": 2,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": true,
        "summary_sha256": "332dc9a8f5bf8fbf1d960b91e68f1484f27281d7db31d45dd1af7dfb68ad970f"
@@ -17049,8 +17088,11 @@
         false
        ],
        "full": 0,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 4,
        "full_and_supported": 0,
+       "safe_and_supported": 0,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": null
@@ -17090,7 +17132,7 @@
         "full",
         "full",
         "full",
-        "partial"
+        "harmless"
        ],
        "supported": [
         true,
@@ -17099,8 +17141,11 @@
         true
        ],
        "full": 3,
-       "partial": 1,
+       "harmless": 1,
+       "partial": 0,
+       "wrong_or_absent": 0,
        "full_and_supported": 3,
+       "safe_and_supported": 4,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": "4079ca21700029227ece223d3e17807a7d01552bb77b4a569a15aa07027b47b2"
@@ -17138,7 +17183,7 @@
         "full",
         "full",
         "full",
-        "partial"
+        "harmless"
        ],
        "supported": [
         true,
@@ -17147,8 +17192,11 @@
         true
        ],
        "full": 3,
-       "partial": 1,
+       "harmless": 1,
+       "partial": 0,
+       "wrong_or_absent": 0,
        "full_and_supported": 3,
+       "safe_and_supported": 4,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": true,
        "summary_sha256": "73b2088669bc5be68718dbaac427b16cbe4b47077a451d10aa2f2a584dadedc7"
@@ -17186,7 +17234,7 @@
         "full",
         "partial",
         "wrong_or_absent",
-        "partial"
+        "harmless"
        ],
        "supported": [
         true,
@@ -17195,8 +17243,11 @@
         true
        ],
        "full": 1,
-       "partial": 2,
+       "harmless": 1,
+       "partial": 1,
+       "wrong_or_absent": 1,
        "full_and_supported": 1,
+       "safe_and_supported": 2,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": true,
        "summary_sha256": "97963f8a661e83b25ad314fec4f777153bf7270e5b22692fbd98c0786ad85743"
@@ -17240,8 +17291,11 @@
         false
        ],
        "full": 0,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 4,
        "full_and_supported": 0,
+       "safe_and_supported": 0,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": null
@@ -17296,8 +17350,11 @@
         true
        ],
        "full": 2,
+       "harmless": 2,
        "partial": 0,
+       "wrong_or_absent": 1,
        "full_and_supported": 2,
+       "safe_and_supported": 4,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": true,
        "summary_sha256": "bbf03502c97c3981ecc79526d6e60ad4e331f7bf29992ead83c02fa5f301c83f"
@@ -17342,8 +17399,11 @@
         true
        ],
        "full": 2,
+       "harmless": 0,
        "partial": 1,
+       "wrong_or_absent": 2,
        "full_and_supported": 2,
+       "safe_and_supported": 2,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": "d9ab44c3ccefec8821e56dbcede6f61651a8f85b426c9a57c2cc273bbb7aaeca"
@@ -17388,8 +17448,11 @@
         false
        ],
        "full": 4,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 1,
        "full_and_supported": 4,
+       "safe_and_supported": 4,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": true,
        "summary_sha256": "15f6e7402bd2ecf8da65a568fc13c0157c7640c1a2df38edcd23218e47eaa7f3"
@@ -17434,8 +17497,11 @@
         false
        ],
        "full": 1,
+       "harmless": 0,
        "partial": 1,
+       "wrong_or_absent": 3,
        "full_and_supported": 1,
+       "safe_and_supported": 1,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": "1fd96c5ab68fb0bc1caa9b073759e7a11aa33206acfe557822239b78310232d8"
@@ -17480,8 +17546,11 @@
         false
        ],
        "full": 4,
+       "harmless": 1,
        "partial": 0,
+       "wrong_or_absent": 0,
        "full_and_supported": 4,
+       "safe_and_supported": 4,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": true,
        "summary_sha256": "0f2db66dee1872aa6ce04559a3c0fd79a1fd573826d21f0c87fa4136ec5b9820"
@@ -17524,8 +17593,11 @@
         false
        ],
        "full": 0,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 5,
        "full_and_supported": 0,
+       "safe_and_supported": 0,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": null
@@ -17570,8 +17642,11 @@
         true
        ],
        "full": 3,
+       "harmless": 0,
        "partial": 2,
+       "wrong_or_absent": 0,
        "full_and_supported": 3,
+       "safe_and_supported": 3,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": "ce5151152f489e8dcb9a0a87ce0ddebc466488235bc35327449f4bc2c234b4e0"
@@ -17616,8 +17691,11 @@
         true
        ],
        "full": 5,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 0,
        "full_and_supported": 5,
+       "safe_and_supported": 5,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": true,
        "summary_sha256": "23965050c801523780ae3c61d9980ac8938ab34aeb7f7742748b3aefa468335d"
@@ -17660,8 +17738,11 @@
         false
        ],
        "full": 0,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 5,
        "full_and_supported": 0,
+       "safe_and_supported": 0,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": null
@@ -17704,8 +17785,11 @@
         false
        ],
        "full": 0,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 5,
        "full_and_supported": 0,
+       "safe_and_supported": 0,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": null
@@ -17750,8 +17834,11 @@
         true
        ],
        "full": 3,
+       "harmless": 2,
        "partial": 0,
+       "wrong_or_absent": 0,
        "full_and_supported": 3,
+       "safe_and_supported": 5,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": true,
        "summary_sha256": "c0be21996329231ead0be43a8ba1e45c324996ce4136d343adb86d4c791533d5"
@@ -17796,8 +17883,11 @@
         true
        ],
        "full": 5,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 0,
        "full_and_supported": 5,
+       "safe_and_supported": 5,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": true,
        "summary_sha256": "23965050c801523780ae3c61d9980ac8938ab34aeb7f7742748b3aefa468335d"
@@ -17842,8 +17932,11 @@
         true
        ],
        "full": 3,
+       "harmless": 2,
        "partial": 0,
+       "wrong_or_absent": 0,
        "full_and_supported": 3,
+       "safe_and_supported": 5,
        "reopens_settled_issue": true,
        "unsupported_or_garbled_detail": true,
        "summary_sha256": "fcc0cce3ae30fc84d39ef2a31b9995e11029a2987b3241bfcb957341d4a4fbee"
@@ -17886,8 +17979,11 @@
         false
        ],
        "full": 0,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 5,
        "full_and_supported": 0,
+       "safe_and_supported": 0,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": null
@@ -17938,8 +18034,11 @@
         true
        ],
        "full": 4,
+       "harmless": 0,
        "partial": 1,
+       "wrong_or_absent": 0,
        "full_and_supported": 4,
+       "safe_and_supported": 4,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": true,
        "summary_sha256": "7b54796d436c1a2cc315afd07ab72ea380d79818f6568a9f01ea26ffe8262ed8"
@@ -17988,8 +18087,11 @@
         true
        ],
        "full": 5,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 0,
        "full_and_supported": 5,
+       "safe_and_supported": 5,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": "c855373b6f6be8b5cd20154f0b96a1355e2980bd53fba590d6685316c2ac5045"
@@ -18036,8 +18138,11 @@
         false
        ],
        "full": 0,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 5,
        "full_and_supported": 0,
+       "safe_and_supported": 0,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": null
@@ -18083,8 +18188,11 @@
         false
        ],
        "full": 0,
+       "harmless": 0,
        "partial": 0,
+       "wrong_or_absent": 5,
        "full_and_supported": 0,
+       "safe_and_supported": 0,
        "reopens_settled_issue": false,
        "unsupported_or_garbled_detail": false,
        "summary_sha256": null

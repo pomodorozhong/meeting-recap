@@ -308,7 +308,7 @@ class EntryPoint(unittest.TestCase):
         self.run_main("--model", "minicpm5-2b")
         summary = self.root / "out/onboarding/minicpm5-2b/summary.md"
         digest = hashlib.sha256(summary.read_bytes()).hexdigest()
-        judgment = {"verdicts": ["full", "partial", "full", "wrong_or_absent"], "supported": [True, True, False, False],
+        judgment = {"verdicts": ["full", "partial", "harmless", "wrong_or_absent"], "supported": [True, True, True, False],
                     "reopens_settled_issue": False, "unsupported_or_garbled_detail": True,
                     "summary_sha256": digest, "notes": "private"}
         (self.root / "out/judgments.json").write_text(json.dumps({"onboarding": {"minicpm5-2b": judgment}}))
@@ -316,7 +316,8 @@ class EntryPoint(unittest.TestCase):
             scores.main(self.root / "out")
         result = json.loads(out.getvalue())
         grade = result["cases"]["onboarding"]["runs"]["minicpm5-2b"]["grade"]
-        self.assertEqual((grade["full"], grade["partial"], grade["full_and_supported"]), (2, 1, 1))
+        self.assertEqual((grade["full"], grade["harmless"], grade["partial"], grade["wrong_or_absent"]), (1, 1, 1, 1))
+        self.assertEqual((grade["full_and_supported"], grade["safe_and_supported"]), (1, 2))
         self.assertNotIn("private", out.getvalue())
         summary.write_text("changed")
         with contextlib.redirect_stdout(io.StringIO()) as out:

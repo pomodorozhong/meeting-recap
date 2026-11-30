@@ -1,8 +1,8 @@
 # 2026-11-30: the synthetic collection's experiments, rerun on Audio8 voices
 
-**Status:** runs in progress. The collection is built and pinned; the reruns started on 2026-11-30.
+**Status:** runs and grading done; the grades that decide a result await the project owner's spot-check, and the decisions below await the owner.
 
-**Outcome:** pending.
+**Outcome:** the Audio8 voices are easier to transcribe and to tell apart, and five decisions' rules trip. Error fell for every recognizer, and full Whisper now leads in Mandarin (2.49% against Turbo's 3.17%). Who no longer merges speakers on the four-person calls (decision 13), and six of nine Who rerun settings now meet decision 25's stability bar. Splitting at a digital pause no longer lowers Mandarin error. LFM3 beats the split recognizers it was compared with (decision 19's rule), though not whole-call full Whisper. Turbo isn't repeatable at a stretch with no speech before a pause, so its pause check can't match a saved split (decision 16). Turbo's two-line transcript of the one-speaker English audit made the Qwen recap loop until it failed, with either diarizer. Among the small recap models, Spark with a thinking budget now fails, and several others meet the replace bar (decision 20). Decisions 12, 14, 15 and 22 hold.
 
 ## Reproduce
 
@@ -72,12 +72,115 @@ Do the results published on the synthetic collection hold when its voices are Au
 
 ### The reruns
 
-Pending.
+Every number below is in [the results file](2026-11-30-audio8-collection-reruns-results.json), next to each experiment's own output. "First run" means the experiment's run on the original voices. Error rates are pooled over the fourteen scripted calls: character error rate (CER) for the eight Mandarin calls and word error rate (WER) for the six English ones.
+
+| Decision | Rule from the plan | Result on Audio8 |
+| --- | --- | --- |
+| 12, recognizers and language | Declaring the language no longer helps English calls, or full Whisper falls behind Turbo on most calls in both languages | **Holds.** |
+| 13, diarizers | Who stops merging speakers on the four-person calls, or Sortformer stops beating the alternative diarizers | **Trips, on both parts.** |
+| 14, digital silence | A recognizer stops returning text on digital silence, or the split stops matching the saved split | **Holds**, but the split no longer lowers error. |
+| 15, recap facts | Exact turns or Turbo + Who recaps beat the default on facts, or per-segment lines stop helping | **Holds.** |
+| 16, Turbo's pause split | The pipeline's Turbo split no longer matches the saved one | **Trips**, at a stretch with no speech where Turbo isn't repeatable. |
+| 15 and 23, recap pairs | Which part of Turbo + Who changes the recap, or whether the flag helps, comes out the other way | **Changes:** the effect now follows the recognizer, not the diarizer. The flag still doesn't help. |
+| 19, LFM3 transcription | LFM3 beats full Whisper and Turbo with the pause split in Mandarin, and full Whisper in English | **Trips as written**, but whole-call full Whisper still beats LFM3 in Mandarin. |
+| 25, Who's label stability | Some rerun interval meets the 2% bar on locked turns | **Trips:** six of nine settings meet it. |
+| 20, small recap models | Another model or setting passes that summary's rule | **Changes:** the first candidate, Spark with the budget, now fails, and others pass. |
+| 22, oMLX | oMLX matches `summary_stage.py` byte for byte on all four calls | **Holds.** |
+
+**Recognition (decision 12).** Error fell for every recognizer, as expected, and the ranking moved:
+
+| Recognizer, whole call | Mandarin CER, first run | Mandarin CER, Audio8 | English WER, first run | English WER, Audio8 |
+| --- | ---: | ---: | ---: | ---: |
+| Full Whisper | 9.98% | 2.49% | 2.18% | 0.92% |
+| Turbo | 7.59% | 3.17% | 1.98% | 0.66% |
+| Breeze | 12.08% | 13.47% | 7.43% | 1.59% |
+
+Declaring the language still helps all six English calls: forced to Mandarin, full Whisper made 190 to 494 errors per English call, against 0 to 13 with English declared. Full Whisper made fewer errors than Turbo on six of the eight Mandarin calls and tied on two. In English, Turbo made fewer on three calls, full Whisper on two, and they tied on one. So full Whisper doesn't fall behind in both languages, and decision 12 holds. Unlike the first run, full Whisper now has the lower Mandarin rate.
+
+**Speakers (decision 13).** Who's error was lower than Sortformer's on all fourteen scripted calls, as before on one to three voices, and Who no longer merges speakers: it gave 4 labels on each of the three clean four-person calls (`onboarding`, `logistics`, `english-tabletop`), where it gave 3 in the first run. That trips the rule's first part. Sortformer still beat the alternative diarizers on `onboarding` (0.174 against 0.245 at best) and `english-tabletop` (0.128 against 0.165), but not on `english-committee`: 0.411, against 0.272 for LS-EEND (callhome), 0.319 for Community-1 with the count given and 0.334 for LS-EEND (AMI). In the first run Sortformer was best there (0.113). That trips the second part.
+
+**Digital silence (decision 14).** Full Whisper and Turbo still return text on the 12 s of digital silence (20 and 35 characters, the same as before), and the pipeline's full Whisper pause split matches the saved split exactly (same spans, same 292 words and times, 29 edits). The rule holds. But splitting at the pause no longer helps: pooled Mandarin CER rose with the split for full Whisper (2.49% to 3.13%) and Turbo (3.17% to 3.42%), where in the first run it fell (9.98% to 6.43%, 7.59% to 6.56%). In English it still helps full Whisper a little (0.92% to 0.69%) and doesn't change Turbo.
+
+**Recap facts (decision 15).** Graded on decision 23's four levels; facts that are safe to rely on (full or harmless) out of nine:
+
+| Arm | Onboarding (4) | English audit (5) | Safe, of 9 | First run, full of 9 |
+| --- | ---: | ---: | ---: | ---: |
+| Default (full Whisper + Sortformer) | 4 | 5 | 9 | 7 |
+| Exact turns | 2 | 4 | 6 | 6 |
+| Turbo + Who | 2 | 0, failed | 2 | 6 |
+
+Neither arm beats the default, so decision 15 holds. Turbo + Who's English audit recap failed: Qwen's reply repeated `00:00:00` as evidence until the 4,096-token cap and never closed its JSON. That transcript has two lines, starting at 00:00:00 and 00:02:05, on a one-speaker call, so nearly every fact cites the first. The reply is kept in that cell's `.summary.partial.json`. Every recap here is byte-identical to one graded in the recap pairs or the small recap models, and takes that grade.
+
+**Turbo's pause check (decision 16).** The check passed two of its four parts: the same two speech spans, and lines on both sides of the pause. It failed the other two: the pipeline's words differ from the collection's saved Turbo split, and it made 10 edits against the saved split's 19. Its first attempt, before the plan change, made 16 edits with 3 of 276 words different. Running each path again on the same audio shows why:
+
+| Turbo run on `onboarding` | Words | Edits |
+| --- | ---: | ---: |
+| The collection's split (saved) | 276 | 19 |
+| The split's command, run twice (identical) | 274 | 9 |
+| The pipeline's pause check, first attempt | 276 | 16 |
+| The pipeline's pause check, rerun | 275 | 10 |
+| The pipeline's command, two more runs | 274 and 496 | 9 and 120 |
+
+Every run transcribes the speech the same way. They differ only in the half second before the 12 s pause (about 56.0 to 56.7 s), where the script has no speech: Turbo writes a different fragment there almost every time (工作开始 réponse, пять如何安全, 稍微, ë), and once a `7-0-0-0…` loop that added 222 words and 120 edits. So neither path reproduces itself there, and the pipeline can't match a saved split exactly. On the original voices the same comparison matched word for word.
+
+**Recap pairs (decisions 15 and 23).** Graded blind from the lettered sheets, the letter key opened only after every grade was saved. Safe facts of 12, with the first run's count:
+
+| Setting | Onboarding (4) | English audit (5) | English training (3) | Safe, of 12 | First run |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full Whisper + Sortformer | 4 | 5 | 3 | 12 | 9 |
+| Turbo + Sortformer | 2 | 0, failed | 3 | 5 | 9 |
+| Full Whisper + Who | 1 | 5 | 3 | 9 | 8 |
+| Turbo + Who | 2 | 0, failed | 2 | 4 | 10 |
+| Full Whisper + Sortformer, per-segment lines | 4 | 5 | 2 | 11 | 9 |
+
+Both Turbo settings failed on the English audit with byte-for-byte the same reply, because with one speaker both diarizers give the same two-line transcript. That five-fact loss follows the recognizer with both diarizers, so by the plan's rule it is an effect of the recognizer. In the first run the only part effect was the diarizer's: Who gave onboarding's account-test owner the wrong label. On Audio8 Who keeps the four speakers apart and every setting names that owner right. Full Whisper + Who still lost three facts on onboarding (the documentation step, restored test access, and that production access is unapproved), but with Turbo the diarizer made no difference there (2 and 2), so it isn't counted as an effect. Per-segment lines gave no fact more than the default (11 against 12), as in the first run, where the flag didn't help either.
+
+**LFM3 (decision 19).** With the language declared, LFM3 scored 2.81% Mandarin CER and 0.63% English WER (first run 7.27% and 2.01%), and 2.94% and 0.66% without it. That beats full Whisper and Turbo with the pause split in Mandarin (3.13% and 3.42%) and full Whisper in English (0.92%), so the rule as written trips. But the rule named the split versions because they were best in Mandarin then. Now whole-call full Whisper is best (2.49%, ahead of LFM3), and LFM3 still writes only Simplified Chinese with no word timestamps.
+
+**Who's label stability (decision 25).** Pooled over the fourteen scripted calls, Who's single run had 8.56% speaker-time error (first run 7.88%), so the live-error limit is 11.56%. Six of nine settings now meet both bars (locked turns changed, live error): 15/120 (0 of 596 checks, 7.83%), 30/120 (0 of 328, 7.83%), 30/60 (0.80%, 8.24%), 60/60 (0.80%, 8.96%), 60/30 (1.43%, 9.27%) and 60/120 (1.49%, 7.86%). The other three, 15/30, 15/60 and 30/30, changed 5.8% to 6.3% of locked turns. In the first run no setting met the 2% bar (5.8% to 12.0%). The changes now come only from the three- and four-person calls; the one- and two-person calls had none.
+
+**Small recap models (decision 20).** Graded with the model known, on decision 23's four levels; the rule counts facts fully correct with a supporting citation (out of 9), reopened questions (out of 2 calls) and unreadable replies:
+
+| Run | Full and cited, Audio8 | First run | Reopened | Unreadable | Memory peak |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3.5 9B (baseline) | 4 | 6 | 2 | 0 | 6.3 GB |
+| Gemma4 E2B | 4 | 2 | 2 | 0 | 4.2 GB |
+| MiniCPM5 2B | 5 | 4 | 1 | 0 | 2.4 GB |
+| LFM3-1.7B | 1 | 4 | 1 | 1 | 1.8 GB |
+| Spark X2.6-4B | 6 | 6 | 2 | 0 | 3.9 GB |
+| Gemma4 E2B, thinking | 5 | 6 | 2 | 0 | 4.2 GB |
+| MiniCPM5 2B, thinking | 5 | 0 | 1 | 1 | 2.4 GB |
+| LFM3-1.7B, thinking | 3 | 0 | 1 | 1 | 1.8 GB |
+| Qwen, budget | 7 | 4 | 2 | 0 | 6.2 GB |
+| MiniCPM5 2B, budget | 6 | 5 | 2 | 0 | 2.3 GB |
+| LFM3-1.7B, budget | 5 | 6 | 2 | 0 | 1.8 GB |
+| Spark X2.6-4B, budget | 0 | 7 | 0 | 2 | 4.0 GB |
+| Qwen, sampled | 7 | 6 | 0 | 0 | 6.2 GB |
+| MiniCPM5 2B, sampled | 8 | 2 | 1 | 0 | 2.3 GB |
+| LFM3-1.7B, sampled | 1 | 1 | 1 | 1 | 1.8 GB |
+
+Qwen thinking with no budget, and Spark thinking with or without sampling, again failed on both calls, so they're left out of the table. The baseline fell from 6 to 4, so the bar is lower. Spark with the budget, the best run and first candidate of the first run, returned no JSON object on either call this time. By the rule, these meet the bar to **replace** Qwen: Gemma4 E2B (4), MiniCPM5 2B (5), Spark X2.6-4B (6), Gemma4 E2B with thinking (5), MiniCPM5 2B with the budget (6), LFM3-1.7B with the budget (5), and MiniCPM5 2B sampled (8). Qwen's own budget and sampled runs (7) do too. MiniCPM5 2B and LFM3-1.7B also peak at under half of Qwen's memory. LFM3 with no thinking, MiniCPM5 and LFM3 thinking with no budget, Spark with the budget, and LFM3 sampled are ruled out by an unreadable reply. Of decision 20's three candidates for #28, Gemma4 with thinking and LFM3 with the budget pass again, and Spark with the budget fails.
+
+**oMLX (decision 22).** On all four calls the stage and the control gave byte-identical replies, and oMLX's differed from both, as in the first run. Decision 22 holds.
+
+**Grading notes.** Claude (an AI model) graded every recap that differed from its first run, on decision 23's four levels: the recap pairs blind from the lettered sheets, opening the key only after saving every grade and running `--report`; the small recap models with the model known. The pairs' known-text effects apply as before: line counts and Who's labels can give a setting away. A failed recap scores every check wrong or absent. The project owner's spot-check of the grades that decide a result is still to come.
 
 ## Decision
 
-Pending.
+Pending the project owner. This summary changes no decision yet. Each rule that tripped needs its own call, and the owner first spot-checks the grades that decide a result (the small recap models' counts around Qwen's 4, and the recap pairs). What tripped, and what it would reopen:
+
+- **Decision 13:** Who keeps four speakers apart, and Sortformer loses to two alternative diarizers on `english-committee`. It would reopen Sortformer as the default and the warning that Who merges people.
+- **Decision 16:** Turbo's output at the stretch before a pause isn't repeatable, sometimes looping. It would reopen offering `--split-digital-pauses` with Turbo.
+- **Decision 19:** LFM3 beats the split recognizers, but not whole-call full Whisper. It would reopen the comparison the rule names.
+- **Decision 20:** Spark with the budget fails, and other runs pass. It would change which candidates go to #28.
+- **Decision 25:** six settings meet the stability bar. It would reopen live speaker labels from Who reruns (#71).
+- **Not a rule, but worth a decision:** splitting at a pause no longer lowers Mandarin error (decision 14's reason for the flag), and Turbo's long lines on a one-speaker call can make the recap fail (a follow-up issue).
+
+All of this is synthetic: generated voices, one machine, and one run of each greedy setting.
 
 ## Where this ran
 
-Pending.
+- **Machine:** one M2 Pro with 16 GB, on 2026-11-30, one model process at a time.
+- **Code:** `decode` ran at `f17a8a9`; the collection's later steps at `c78788f`; the small recap models, LFM3, Who stability and oMLX at `c78788f`; the last 8 recap pairs and Turbo's pause check at `3a11cce`.
+- **Time:** the collection's steps after `decode` took 1,663 s; the recap pairs' last 8 recaps 1,135 s (the first 7 ran in an earlier attempt); the small recap models 4,631 s; oMLX 835 s; LFM3 328 s; Who stability 33 s; Turbo's pause check 18 s.
+- **Not repeated:** the first attempts' outputs are kept beside the reruns (`turbo-pause.first-attempt/`, `english-audit/fast.first-attempt/`), outside Git.

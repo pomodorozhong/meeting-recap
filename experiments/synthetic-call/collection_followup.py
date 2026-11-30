@@ -117,12 +117,35 @@ def failed_reason(folder):
     return next((f"{name}: {v['error']}" for name, v in stages.items() if v.get("status") == "failed"), None)
 
 
+def unreadable_recap(folder):
+    """Why the recap model's reply couldn't be read, or None if the run failed for any other reason.
+
+    Only the summary stage's failure counts, and only with a sign that a reply was unreadable: `summary_stage.py`
+    records `failed` in `.summary.partial.json` when an extract or merge reply doesn't parse, and `recap.py` records
+    the parse error itself when the final reply doesn't. A missing model, a crash or an empty transcript is not one.
+    """
+    try:
+        stage = load(folder / "stages.json").get("summary", {})
+    except FileNotFoundError:
+        return None
+    if stage.get("status") != "failed":
+        return None
+    partial = folder / ".summary.partial.json"
+    if partial.exists() and load(partial).get("failed"):
+        return f"summary: {load(partial)['failed']}"
+    error = stage.get("error", "")
+    if "summary model returned" in error or error.startswith("JSONDecodeError"):
+        return f"summary: {error}"
+    return None
+
+
 def recap(case, arm, command, prepare=None):
     """Run one recap cell. A cell whose summary exists, or whose failure is recorded, is kept as it is.
 
-    A cell that fails is a result, not a crash (2026-11-30 plan change): its folder stays as the pipeline left it,
-    including `.summary.partial.json` with the model's raw replies, and `<arm>.failed.json` records why. The scorer
-    counts it as a failed recap that scores zero on its call.
+    A cell whose recap model gave an unreadable reply is a result, not a crash (2026-11-30 plan change): its folder
+    stays as the pipeline left it, including `.summary.partial.json` with the model's raw replies, and
+    `<arm>.failed.json` records why. The scorer counts it as a failed recap that scores zero on its call. Any other
+    failure, such as speech recognition crashing or a missing model, stops the run so it isn't scored as a recap.
     """
     folder, marker = case / arm, case / (arm + ".failed.json")
     if (folder / "summary.json").exists() or marker.exists():
@@ -133,8 +156,12 @@ def recap(case, arm, command, prepare=None):
     try:
         timed(case, arm, command)
     except subprocess.CalledProcessError as error:
+        reason = unreadable_recap(folder)
+        if reason is None:
+            print(case.name, arm, "failed, not on an unreadable reply:", failed_reason(folder), flush=True)
+            raise
         replies = folder / ".summary.partial.json"
-        save(marker, {"returncode": error.returncode, "reason": failed_reason(folder),
+        save(marker, {"returncode": error.returncode, "reason": reason,
                       "replies": replies.name if replies.exists() else None})
         print(case.name, arm, "failed; recorded in", marker.name, flush=True)
 

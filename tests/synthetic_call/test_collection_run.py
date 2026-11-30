@@ -66,6 +66,26 @@ class RecapCells(unittest.TestCase):
         self.cell("fast", "raise SystemExit('reran')")  # the recorded failure is not run again
         self.assertTrue((self.case / "fast.time").exists())
 
+    def test_a_failed_extract_reply_is_recorded(self):
+        stages = {"summary": {"status": "failed", "error": "StageError: summary_stage.py exited 1"}}
+        partial = {"failed": "summary model returned no JSON object"}
+        self.cell("fast", f"(f / 'stages.json').write_text({json.dumps(json.dumps(stages))}); "
+                          f"(f / '.summary.partial.json').write_text({json.dumps(json.dumps(partial))}); sys.exit(1)")
+        marker = json.loads((self.case / "fast.failed.json").read_text())
+        self.assertEqual(marker["reason"], "summary: summary model returned no JSON object")
+
+    def test_a_failure_before_the_recap_model_stops_the_run(self):
+        stages = {"asr": {"status": "failed", "error": "OSError: turbo weights not in the cache"}}
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.cell("fast", f"(f / 'stages.json').write_text({json.dumps(json.dumps(stages))}); sys.exit(1)")
+        self.assertFalse((self.case / "fast.failed.json").exists())
+
+    def test_a_summary_crash_that_is_not_a_reply_stops_the_run(self):
+        stages = {"summary": {"status": "failed", "error": "StageError: the transcript is empty"}}
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.cell("fast", f"(f / 'stages.json').write_text({json.dumps(json.dumps(stages))}); sys.exit(1)")
+        self.assertFalse((self.case / "fast.failed.json").exists())
+
     def test_a_finished_cell_is_not_rerun(self):
         self.cell("exact", "(f / 'summary.json').write_text('{}')")
         self.cell("exact", "raise SystemExit('reran')")

@@ -185,7 +185,7 @@ The recognizers' error counts, the digital-silence split comparison, the Who dia
 Rules that apply to every step:
 
 - Fixtures must pass `collection.py --check`. Outputs stay outside Git, and failed cells are kept.
-- A recap cell that fails, such as one whose model reply holds no readable JSON, is a result: `recaps` keeps its folder, records the pipeline's error in `<case>/<arm>.failed.json` and goes on, and `scores` reports the cell as failed with no checks. It scores zero on its call. A rerun keeps a finished or recorded cell; move both aside to run it again. The `silence` control must still finish.
+- A recap cell whose model reply holds no readable JSON is a result: `recaps` keeps its folder, records the pipeline's error in `<case>/<arm>.failed.json` and goes on, and `scores` reports the cell as failed with no checks. It scores zero on its call. Any other failure, such as speech recognition crashing, a missing model or an empty transcript, stops the step, so a setup problem is never scored as a recap. `collection_recap_pairs.py` follows the same rule. A rerun keeps a finished or recorded cell; move both aside to run it again. The `silence` control must still finish.
 - One inference process at a time, on one M2 Pro with 16 GB. No caching a model across timed invocations.
 - No tuning on the scored scripts. Generated text, timestamps and identities are known intended references, not listener judgments.
 

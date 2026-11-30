@@ -60,5 +60,35 @@ class FailedRecap(unittest.TestCase):
         self.assertEqual(row["supported"], [False] * checks)
 
 
+
+class RecordFailure(unittest.TestCase):
+    """Only an unreadable reply from the recap model is recorded; any other failure stops the run."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        self.folder = self.root / "english-audit" / "turbo-who"
+        self.folder.mkdir(parents=True)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_an_unreadable_reply_is_recorded(self):
+        (self.folder / "stages.json").write_text(json.dumps({"summary": {"status": "failed", "error": "x"}}))
+        (self.folder / ".summary.partial.json").write_text(json.dumps({"failed": "summary model returned no JSON object"}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            pairs.record_failure(self.root, "english-audit", "turbo-who", 1)
+        marker = json.loads((self.root / "english-audit/turbo-who.failed.json").read_text())
+        self.assertEqual(marker, {"returncode": 1, "reason": "summary: summary model returned no JSON object",
+                                  "replies": ".summary.partial.json"})
+
+    def test_a_speech_recognition_failure_stops_the_run(self):
+        (self.folder / "stages.json").write_text(json.dumps({"asr": {"status": "failed", "error": "OSError: no weights"}}))
+        with self.assertRaises(SystemExit) as stop:
+            pairs.record_failure(self.root, "english-audit", "turbo-who", 1)
+        self.assertIn("asr: OSError: no weights", str(stop.exception.code))
+        self.assertFalse((self.root / "english-audit/turbo-who.failed.json").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

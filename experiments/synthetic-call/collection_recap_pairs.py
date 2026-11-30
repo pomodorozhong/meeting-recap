@@ -5,8 +5,8 @@ Usage: collection_recap_pairs.py FIXTURES PAIRS [--report | --serve [--port N]]
 FIXTURES is the verified synthetic collection and PAIRS a new absolute folder outside Git. Without --report this
 runs every setting on every call through the pipeline (rerunning the command skips finished runs), then writes
 PAIRS/grading/<call>.md with the recaps under letters, PAIRS/key.json (which letter is which setting) and an empty
-PAIRS/grades.json. A recap that fails is a result: its folder is kept, PAIRS/<call>/<setting>.failed.json records
-why, it is left off the sheets, and the report scores every check on its call as wrong or absent. Grade in the browser with --serve (it saves to grades.json as you click) or edit grades.json by hand, then run with --report to check it is complete and write
+PAIRS/grades.json. A recap whose model reply can't be read is a result: its folder is kept, PAIRS/<call>/<setting>.failed.json records
+why, it is left off the sheets, and the report scores every check on its call as wrong or absent. Any other failure stops the run. Grade in the browser with --serve (it saves to grades.json as you click) or edit grades.json by hand, then run with --report to check it is complete and write
 PAIRS/report.json. The plan is in docs/experiments/2026-11-06-recap-recognizer-vs-diarizer.md.
 """
 import argparse
@@ -20,7 +20,7 @@ import subprocess
 import sys
 
 from collection import build, digest, load
-from collection_followup import failed_reason
+from collection_followup import failed_reason, unreadable_recap
 
 HERE = Path(__file__).resolve().parent
 PIPE = HERE.parent / "pipelines" / "whisper-sortformer"
@@ -61,13 +61,23 @@ def run(fixtures, pairs):
             done = subprocess.run([PIPE / ".venv/bin/python", PIPE / "recap.py", "run", fixtures / call / "call.wav",
                                    folder, "--language", info["language"], *options, *resume],
                                   env={**os.environ, "HF_HUB_OFFLINE": "1"})
-            if done.returncode:  # a failed recap is a result (2026-11-30 plan change), not a crash
-                replies = folder / ".summary.partial.json"
-                (pairs / call / f"{name}.failed.json").write_text(json.dumps(
-                    {"returncode": done.returncode, "reason": failed_reason(folder),
-                     "replies": replies.name if replies.exists() else None}, indent=2) + "\n")
-                print(f"== {call} / {name} failed; recorded in {name}.failed.json", flush=True)
+            if done.returncode:
+                record_failure(pairs, call, name, done.returncode)
     sheets(pairs)
+
+
+def record_failure(pairs, call, name, returncode):
+    """Record a recap the model's unreadable reply failed as a result (2026-11-30 plan change); stop on any other."""
+    folder = pairs / call / name
+    reason = unreadable_recap(folder)
+    if reason is None:
+        sys.exit(f"{call} / {name} failed, not on an unreadable reply ({failed_reason(folder)}); "
+                 "fix the cause and rerun to continue")
+    replies = folder / ".summary.partial.json"
+    (pairs / call / f"{name}.failed.json").write_text(json.dumps(
+        {"returncode": returncode, "reason": reason,
+         "replies": replies.name if replies.exists() else None}, indent=2) + "\n")
+    print(f"== {call} / {name} failed; recorded in {name}.failed.json", flush=True)
 
 
 def failed(pairs, call, name):

@@ -1,6 +1,6 @@
 # 2026-11-30: the synthetic collection's experiments, rerun on Audio8 voices
 
-**Status:** runs, grading and the project owner's spot-check done; the decisions below await the owner.
+**Status:** done: runs, grading, the project owner's spot-check and decisions (decision 27).
 
 **Outcome:** the Audio8 voices are easier to transcribe and to tell apart, and five decisions' rules trip. Error fell for every recognizer, and full Whisper now leads in Mandarin (2.49% against Turbo's 3.17%). Who no longer merges speakers on the four-person calls (decision 13), and six of nine Who rerun settings now meet decision 25's stability bar. Splitting at a digital pause no longer lowers Mandarin error. LFM3 beats the split recognizers it was compared with (decision 19's rule), though not whole-call full Whisper. Turbo isn't repeatable at a stretch with no speech before a pause, so its pause check can't match a saved split (decision 16). Turbo's two-line transcript of the one-speaker English audit made the Qwen recap loop until it failed, with either diarizer. Among the small recap models, Spark with a thinking budget now fails and so does Gemma4 with thinking, while LFM3 with the budget and several others meet the replace bar (decision 20). Decisions 12, 14, 15 and 22 hold.
 
@@ -172,14 +172,14 @@ Qwen thinking with no budget, and Spark thinking with or without sampling, again
 
 ## Decision
 
-Pending the project owner. This summary changes no decision yet; the spot-check is done, and each rule that tripped needs its own call. What tripped, and what it would reopen:
+Decided by the project owner on 2026-12-01, after the spot-check, and recorded as [decision 27](../decisions.md). Decisions 12, 14, 15 and 22 hold; each rule that tripped was decided on its own:
 
-- **Decision 13:** Who keeps four speakers apart, and Sortformer loses to two alternative diarizers on `english-committee`. It would reopen Sortformer as the default and the warning that Who merges people.
-- **Decision 16:** Turbo's output at the stretch before a pause isn't repeatable, sometimes looping. It would reopen offering `--split-digital-pauses` with Turbo.
-- **Decision 19:** LFM3 beats the split recognizers, but not whole-call full Whisper. It would reopen the comparison the rule names.
-- **Decision 20:** of its three candidates, only LFM3 with the budget passes; Spark with the budget has unreadable replies and Gemma4 with thinking falls one fact short. Spark with thinking off and MiniCPM5 2B with the budget or sampled pass. It would change which candidates go to #28, and the rule now counts safe and cited facts.
-- **Decision 25:** six settings meet the stability bar. It would reopen live speaker labels from Who reruns (#71).
-- **Not a rule, but worth a decision:** splitting at a pause no longer lowers Mandarin error (decision 14's reason for the flag), and Turbo's long lines on a one-speaker call can make the recap fail (a follow-up issue).
+- **Decision 13, speakers: make Who the default and keep Sortformer as an option.** Who was faster and had lower error on every scripted call, and kept the four speakers apart. Its merging on the original voices shows it still can merge people, so a likely Who error should be detected and the call rerun with another diarizer; how to detect it is a follow-up. The pipeline's default changes in code later, together with the other changes below.
+- **Decision 16, Turbo's pause split: withdraw it.** The pipeline refuses `--split-digital-pauses` with Turbo again, because Turbo invents a different fragment at the stretch before a pause, once a 222-word loop. The flag stays opt-in with full Whisper (decision 14), noting that on Audio8 it raised Mandarin error instead of lowering it; its purpose, long muted stretches in real recordings, is still untested.
+- **Decision 19, LFM3: keep the current recognizers.** LFM3 beat the split recognizers the rule named, but not whole-call full Whisper in Mandarin, and it tied Turbo in English. It still writes only Simplified Chinese and gives no word timestamps. A later comparison is against the best recognizer, whichever it is.
+- **Decision 20, small recap models: the rule counts safe and cited facts, and the candidates for #28 wait.** Spark with the budget, the first candidate, failed because it kept reasoning after the forced close of its thinking and never wrote JSON. The project owner wants that fixed first: [#114](https://github.com/pomodorozhong/meeting-recap/issues/114) forces the start of the answer and reruns all four budget arms, after this summary's PR. Until then decision 20's three candidates stand, and Qwen3.5 9B stays the recap model.
+- **Decision 25, live speaker labels: reopen Who reruns as a candidate.** Rerunning Who every 30 s and locking labels after 120 s changed no locked label in 328 checks, with 7.83% live error. #71 may build on it, showing a neutral speaker as the fallback, but a real recording made with the app (the project owner's two-person call) must pass the same bars before it ships. Voice prints (#76) stay an option, no longer a requirement.
+- **Follow-up issue:** Qwen's recap loops on `00:00:00` until the token cap on Turbo's two-line transcript of a one-speaker call.
 
 All of this is synthetic: generated voices, one machine, and one run of each greedy setting.
 

@@ -1,13 +1,16 @@
 #!/bin/bash
 # Run the whole 17-recording comparison up to the hand grading, one model at a time.
 # Usage: collection_run.sh FIXTURES RESULTS [--plan | --step NAME | --resume]
-# Each finished step writes RESULTS/<step>.done; --resume runs, in order, the steps that lack one.
+# Each finished step writes RESULTS/<step>.done; --resume runs, in order, the steps that lack one. A step that
+# stopped partway keeps its finished units (a model on a call, a recap cell) and redoes the rest.
 set -eu
 usage="usage: collection_run.sh FIXTURES RESULTS [--plan | --step NAME | --resume]"
 [[ $# -ge 2 ]] || { echo "$usage" >&2; exit 2; }
 fixtures=$1
 results=$2
 mode=${3:-}
+resume=""
+[[ "$mode" != --resume ]] || resume=--resume
 step=${4:-}
 case "$mode" in
     "" | --plan | --resume) [[ $# -le 3 ]] || { echo "$usage" >&2; exit 2; };;
@@ -100,15 +103,24 @@ check_inputs() {
 lines() {  # lines CASE ASR DIARIZATION AUDIO OUT [compare_lines options]
     local case=$1 asr=$2 diarization=$3 audio=$4 out=$5
     shift 5
+    # No model runs here, so a folder left by a stopped attempt is simply made again.
+    [[ ! -e "$results/$case/$out" ]] || rm -r -- "$results/$case/$out"
     "$pipe_python" "$pipe/compare_lines.py" "$results/$case/$asr" "$results/$case/$diarization" "$results/$case/$audio" \
         "$results/$case/$out" "$@"
 }
 
+replay() {  # replay AUDIO OUT [options]: continue a folder a stopped attempt left, keeping its finished stages
+    local audio=$1 out=$2
+    shift 2
+    if [[ -e "$out" ]]; then set -- "$@" --resume; fi
+    "$pipe_python" "$pipe/recap.py" run "$audio" "$out" "$@"
+}
+
 replays() {
     export HF_HUB_OFFLINE=1
-    "$pipe_python" "$pipe/recap.py" run "$fixtures/onboarding/call.wav" "$results/onboarding/pause-pipeline" \
+    replay "$fixtures/onboarding/call.wav" "$results/onboarding/pause-pipeline" \
         --diarizer who --split-digital-pauses --no-summary
-    "$pipe_python" "$pipe/recap.py" run "$fixtures/english-audit/call.wav" "$results/english-audit/segment-pipeline" \
+    replay "$fixtures/english-audit/call.wav" "$results/english-audit/segment-pipeline" \
         --asr turbo-q4 --diarizer who --language en --keep-asr-segments --no-summary
     for case in english-audit onboarding; do
         lines "$case" fast/asr.json fast/diarization.json fast/audio.wav segment-lines \
@@ -123,7 +135,7 @@ run_step() {
     check_inputs "$1"
     echo "== $1"
     case "$1" in
-        decode) "$synth/collection_decode.sh" "$fixtures" "$results";;
+        decode) "$synth/collection_decode.sh" "$fixtures" "$results" $resume;;
         recaps | diarize | split | turns) "$python" "$synth/collection_followup.py" "$fixtures" "$results" "$1";;
         replays) replays;;
         scores) "$python" "$synth/collection_scores.py" "$fixtures" "$results" > "$results/scores.json";;

@@ -148,7 +148,7 @@ One run compares the pipeline's options on all 17 recordings. [`collection_setup
 | `replays` | The pause option and per-segment lines through the pipeline's commands | Digital silence and citations |
 | `scores` | [`collection_scores.py`](collection_scores.py), which needs every step's outputs | All of them |
 
-Each finished step writes `RESULTS/<step>.done`, and `collection_run.sh FIXTURES RESULTS --resume` continues a folder from its first step without one. Each step reads earlier steps' outputs, so run them in the order shown. A step started on a `RESULTS` folder that lacks an input stops before running any model, and the message names the missing file and the step that writes it. `decode` is the exception: it creates `RESULTS`, so it needs a path that doesn't exist yet.
+Each finished step writes `RESULTS/<step>.done`, and `collection_run.sh FIXTURES RESULTS --resume` continues a folder from its first step without one. A step that stopped partway keeps its finished units (a model's transcript of a call or span, a diarizer's output, a recap cell, a call's turn evaluation) and redoes the unfinished ones from the start. Each step reads earlier steps' outputs, so run them in the order shown. A step started on a `RESULTS` folder that lacks an input stops before running any model, and the message names the missing file and the step that writes it. `decode` is the exception: it creates `RESULTS`, so it needs a path that doesn't exist yet.
 
 | Step | Needs from earlier steps |
 | --- | --- |

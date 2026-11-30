@@ -52,6 +52,19 @@ class StepBookkeeping(unittest.TestCase):
         self.assertTrue((self.out / "collection.done").exists())
         self.assertIn("already done, skipping", self.run_script("collection").stdout)
 
+    def test_a_step_that_needs_a_new_folder_moves_a_failed_attempt_aside(self):
+        (self.out / "turbo-pause").mkdir(parents=True)
+        (self.out / "turbo-pause" / "check.json").write_text("{}")
+        (self.out / "collection.done").touch()
+        done = self.run_script("turbo-pause")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("moved the failed attempt aside", done.stdout)
+        aside = [p for p in self.out.iterdir() if p.name.startswith("turbo-pause.failed-")]
+        self.assertEqual(len(aside), 1)
+        self.assertTrue((aside[0] / "check.json").exists())
+        self.assertFalse((self.out / "turbo-pause").exists())  # the fake uv writes nothing
+        self.assertTrue((self.out / "turbo-pause.done").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

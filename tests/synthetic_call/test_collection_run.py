@@ -91,6 +91,62 @@ class RecapCells(unittest.TestCase):
         self.cell("exact", "raise SystemExit('reran')")
         self.assertFalse((self.case / "exact.failed.json").exists())
 
+    def test_a_cell_that_stopped_on_another_failure_is_redone_from_the_start(self):
+        stages = {"asr": {"status": "failed", "error": "OSError: turbo weights not in the cache"}}
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.cell("fast", f"(f / 'stages.json').write_text({json.dumps(json.dumps(stages))}); "
+                              "print('first'); sys.exit(1)")
+        # The fake cell refuses an existing folder, as recap.py run does, so this passes only if the attempt is gone.
+        self.cell("fast", "(f / 'summary.json').write_text('{}'); print('second')")
+        self.assertFalse((self.case / "fast" / "stages.json").exists())
+        self.assertEqual((self.case / "fast.log").read_text(), "second\n")
+
+
+class Units(unittest.TestCase):
+    """A phase rerun on a folder it stopped in keeps finished units and redoes the rest."""
+
+    def setUp(self):
+        import collection_followup
+        self.followup = collection_followup
+        self.directory = tempfile.TemporaryDirectory()
+        self.case = Path(self.directory.name) / "onboarding"
+        self.case.mkdir()
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_a_unit_whose_output_exists_is_kept_and_an_unfinished_one_is_redone(self):
+        done = self.case / "who.json"
+        script = "import sys; print(sys.argv[1])"
+        self.followup.timed(self.case, "who", [sys.executable, "-c", script, "first"], done)
+        self.followup.timed(self.case, "who", [sys.executable, "-c", script, "second"], done)
+        self.assertEqual((self.case / "who.log").read_text(), "second\n")  # no output yet, so redone
+        done.write_text("{}")
+        self.followup.timed(self.case, "who", [sys.executable, "-c", script, "third"], done)
+        self.assertEqual((self.case / "who.log").read_text(), "second\n")
+
+    def test_a_rerun_refuses_a_file_that_differs_from_what_it_computed(self):
+        self.followup.keep(self.case / "spans.json", [(0, 16000)])
+        self.followup.keep(self.case / "spans.json", [(0, 16000)])
+        with self.assertRaises(ValueError):
+            self.followup.keep(self.case / "spans.json", [(0, 8000)])
+
+    def test_a_turn_evaluation_is_published_only_when_it_succeeds(self):
+        fake = Path(self.directory.name) / "collection_turn_order.py"
+        fake.write_text("import pathlib, sys; review = pathlib.Path(sys.argv[3]); review.mkdir(); print('{}'); "
+                        "sys.exit(0 if (review.parent / 'ok').exists() else 1)")
+        original, self.followup.HERE = self.followup.HERE, fake.parent
+        try:
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.followup.turn_order(self.case, self.case)
+            self.assertFalse((self.case / "turn-order.json").exists())
+            (self.case / "ok").touch()
+            self.followup.turn_order(self.case, self.case)  # the failed attempt's review folder is replaced
+            self.assertEqual((self.case / "turn-order.json").read_text(), "{}\n")
+            self.followup.turn_order(self.case, self.case)  # and a finished one is kept
+        finally:
+            self.followup.HERE = original
+
 
 class Weights(unittest.TestCase):
     def test_digest_matches_the_pipeline_format_and_check_refuses_a_change(self):

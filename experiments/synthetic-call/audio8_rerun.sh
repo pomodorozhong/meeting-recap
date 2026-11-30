@@ -7,7 +7,10 @@
 # FIXTURES is the Audio8 collection, verified against reference/collection-sha256.json; OUT is a new absolute path
 # outside Git. With no STEP, every step runs in this order: collection turbo-pause pairs lfm3 who-stability
 # small-recap-models omlx. Each writes OUT/<step>/ with that experiment's own entry point, and a step whose
-# OUT/<step>.done exists is skipped, so a failed run can be resumed. A step that fails doesn't stop the others: the
+# OUT/<step>.done exists is skipped, so a failed run can be resumed by running the script again. A failed step's
+# folder is continued where its entry point can do that (collection, pairs, lfm3, small-recap-models keep their
+# finished work); the others (turbo-pause, who-stability, omlx) need a new folder, so the failed attempt's is moved
+# aside to OUT/<step>.failed-<time>/ and the step starts again. A step that fails doesn't stop the others: the
 # script runs every chosen step, then lists the failed ones and exits 1. Run each experiment's setup first (the summary's
 # Reproduce table lists them).
 set -eu
@@ -34,6 +37,15 @@ uv run --locked --project "$synth" python "$synth/collection.py" "$fixtures" --c
 run_step() {
     local step=$1
     echo "== $step"
+    case "$step" in
+        turbo-pause | who-stability | omlx)  # these start from an empty folder; keep a failed attempt's for reading
+            if [[ -e "$out/$step" ]]; then
+                local aside
+                aside="$out/$step.failed-$(date +%Y%m%d-%H%M%S)"
+                mv -- "$out/$step" "$aside"
+                echo "moved the failed attempt aside to $aside"
+            fi ;;
+    esac
     case "$step" in
         collection)  # a folder left by a failed run is continued from its first unfinished step
             if [[ -d "$out/collection" ]]; then "$synth/collection_run.sh" "$fixtures" "$out/collection" --resume

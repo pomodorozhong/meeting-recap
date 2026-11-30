@@ -74,6 +74,21 @@ class RecapCells(unittest.TestCase):
         marker = json.loads((self.case / "fast.failed.json").read_text())
         self.assertEqual(marker["reason"], "summary: summary model returned no JSON object")
 
+    def test_a_recorded_reason_names_no_absolute_path(self):
+        root = self.followup.ROOT
+        error = ("StageError: exited with code 1; last lines of logs/summary.log:\n"
+                 f'  File "{root}/experiments/pipelines/whisper-sortformer/pipeline.py", line 224, in parse_notes\n'
+                 '  File "/Users/someone/elsewhere/site-packages/mlx_lm/generate.py", line 9, in run\n'
+                 "  ValueError: summary model returned no JSON object")
+        stages = {"summary": {"status": "failed", "error": error}}
+        self.cell("fast", f"(f / 'stages.json').write_text({json.dumps(json.dumps(stages))}); sys.exit(1)")
+        reason = json.loads((self.case / "fast.failed.json").read_text())["reason"]
+        self.assertIn('File "experiments/pipelines/whisper-sortformer/pipeline.py", line 224', reason)
+        self.assertIn('File "<outside repo>", line 9', reason)
+        self.assertIn("logs/summary.log", reason)  # a relative path is left as it is
+        self.assertNotIn(str(Path.home()), reason)
+        self.assertNotIn("/Users/", reason)
+
     def test_a_failure_before_the_recap_model_stops_the_run(self):
         stages = {"asr": {"status": "failed", "error": "OSError: turbo weights not in the cache"}}
         with self.assertRaises(subprocess.CalledProcessError):

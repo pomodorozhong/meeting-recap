@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,7 @@ import soundfile as sf
 
 from collection import CONTROLS, HERE, RATE, SCRIPTS, build, digest, load
 
+ROOT = HERE.parent.parent
 PIPE = HERE.parent / "pipelines/whisper-sortformer"
 MLX = HERE.parent / "mlx"
 DIAR = HERE.parent / "diarization"
@@ -135,13 +137,36 @@ def diarize(case, verified):
         converted(f"lseend-{variant}", [fluid, "lseend", wav, "--variant", variant])
 
 
+ABSOLUTE = re.compile(r"(?<![\w.~-])/[^\s\"'<>:,;()\[\]]+")
+
+
+def without_local_paths(text):
+    """TEXT with each absolute path made relative to the checkout, or `<outside repo>` when it is outside (#120).
+
+    A failure reason quotes the pipeline's log, whose tracebacks name files by absolute path, and so the user's
+    home folder; reasons are copied into results files that get committed.
+    """
+    roots = {str(ROOT), os.path.realpath(ROOT)}
+
+    def relative(match):
+        path = match.group()
+        for root in roots:
+            if path == root:
+                return "."
+            if path.startswith(root + "/"):
+                return path[len(root) + 1:]
+        return "<outside repo>"
+    return ABSOLUTE.sub(relative, text)
+
+
 def failed_reason(folder):
     """The error the pipeline recorded for its failed stage, or None."""
     try:
         stages = load(folder / "stages.json")
     except FileNotFoundError:
         return None
-    return next((f"{name}: {v['error']}" for name, v in stages.items() if v.get("status") == "failed"), None)
+    return next((without_local_paths(f"{name}: {v['error']}") for name, v in stages.items()
+                 if v.get("status") == "failed"), None)
 
 
 def unreadable_recap(folder):
@@ -150,6 +175,7 @@ def unreadable_recap(folder):
     Only the summary stage's failure counts, and only with a sign that a reply was unreadable: `summary_stage.py`
     records `failed` in `.summary.partial.json` when an extract or merge reply doesn't parse, and `recap.py` records
     the parse error itself when the final reply doesn't. A missing model, a crash or an empty transcript is not one.
+    The reason names no absolute path (`without_local_paths`).
     """
     try:
         stage = load(folder / "stages.json").get("summary", {})
@@ -159,10 +185,10 @@ def unreadable_recap(folder):
         return None
     partial = folder / ".summary.partial.json"
     if partial.exists() and load(partial).get("failed"):
-        return f"summary: {load(partial)['failed']}"
+        return without_local_paths(f"summary: {load(partial)['failed']}")
     error = stage.get("error", "")
     if "summary model returned" in error or error.startswith("JSONDecodeError"):
-        return f"summary: {error}"
+        return without_local_paths(f"summary: {error}")
     return None
 
 

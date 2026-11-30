@@ -8,13 +8,15 @@
 
 | Step | Command |
 | --- | --- |
-| Set up once (needs the network) | to be written with the entry point; the small recap models' `setup.sh` and the pipeline's setup already fetch most models |
-| Run everything | to be written: one entry point that runs steps 1 to 3 below up to the hand grading (decision 11) |
-| Check saved results without models | to be written: a scorer that rebuilds the setup table from the saved measurements and grades |
+| Set up once (needs the network) | `experiments/recap-setups/setup.sh` syncs the environment and downloads the pinned Qwen3.5 9B |
+| Run step 1 | `experiments/recap-setups/run.sh "$REAL" "$AUDIO8" "$OUT"` runs the baseline and each single fix; `run.sh "$REAL" "$AUDIO8" "$OUT" code-merge+loop-stop` runs named fixes or combinations instead |
+| Check saved results without models | `uv run --locked --project experiments/recap-setups python experiments/recap-setups/scores.py "$OUT"` rebuilds step 1's table from the saved `run.json` and `.time` files |
 
-- **It needs:** the 16 saved real-call transcripts and their recordings in the private review dataset (`$MEETING_REVIEW_DATA`), the Audio8 collection built by `collection.py` and verified against `collection-sha256.json`. The collection with the original voices isn't used.
-- **It writes:** to be filled in with the entry point. Real-call outputs stay in the private dataset; the public results hold counts, times, memory and digests only.
-- **Takes about:** to be measured. Step 2 runs every setup on the one-hour calls, so it is the longest part.
+Steps 2 and 3 are added to `experiments/recap-setups/` once step 1's fix is recorded under Changes to the plan; until then the entry point runs step 1 only.
+
+- **It needs:** the 16 saved real-call transcripts and their recordings in the private review dataset (`$MEETING_REVIEW_DATA`), the Audio8 collection built by `collection.py` and verified against `collection-sha256.json`. The collection with the original voices isn't used. Step 1 needs `REAL`, the folder of the 16 calls' saved pipeline outputs from the earlier mechanical pass (one folder per call with `turns.json`, `speakers.json`, `lines.json`, `asr.json` and `diarization.json`), and `AUDIO8`, the Audio8 reruns' output folder, from which it reads the three `english-audit` cells where Turbo's recap looped. Both stay outside the repository.
+- **It writes:** step 1 writes `OUT/<input>/<fix>/{lines.json,notes.json,summary.md,run.json}`, where `run.json` holds every reply, its token count and timing, peak MLX memory, the evidence check and the source files' SHA-256; `OUT/<fix>.time` from `/usr/bin/time -l`; and `OUT/scores.json`, the table below as counts, times, memory and digests. `OUT` must be outside the repository. Real-call outputs stay in the private dataset; the public results hold counts, times, memory and digests only.
+- **Takes about:** to be measured. Step 1 recaps 19 inputs per fix, and 13 of the 16 calls failed after a full set of replies in the earlier pass, so expect hours per fix. Step 2 runs every setup on the one-hour calls, so it is the longest part.
 - **By hand:** grading the recaps in step 3 on decision 23's levels, then the project owner's spot-check of grades that decide a cell; later, grading against the real-call answer keys once they exist.
 - **Expect to differ:** timings, and any sampled reply. Greedy replies should repeat on the same machine and package versions.
 
@@ -56,12 +58,22 @@ A **setup** is one choice from each column, with settings chosen per model.
 
 ### Step 1: make long recaps finish
 
-Nothing can be timed on a one-hour call until the recap finishes on one. With Qwen3.5 9B and thinking off, try on the 16 saved real transcripts, and on the Audio8 recap-pair cells where #115's loop happened:
+Nothing can be timed on a one-hour call until the recap finishes on one. With Qwen3.5 9B (the pipeline's pin), thinking off and greedy decoding, try on the 16 saved real transcripts, and on the three Audio8 cells where #115's loop happened (`english-audit` with Turbo: the recap-pair cells with Sortformer and with Who, and the collection cell with Who). Each input's transcript lines are rebuilt from its saved `turns.json` and `speakers.json` as the pipeline builds them, and with no line change they must equal the lines its earlier recap read (the 16-call pass's `lines.json`, the reruns' `.summary-input.json`), or the run refuses to start. The real calls' lines already have one line per Whisper segment.
 
-- #28's candidates: a higher output cap; merging chunk notes in code instead of asking the model to repeat them; fewer items per chunk.
-- #115's candidates: `--keep-asr-segments`; splitting long transcript lines at sentence ends; stopping a reply that repeats the same evidence timestamp.
+Candidates, each run alone and named in `run.py`'s `FIXES`; combinations are written `a+b`:
 
-Keep the simplest fix, or combination, with which every call completes, every cited timestamp matches a transcript line, peak memory stays under 9 GB, and no call that completed before loses more than 10% of its items. Every setup in steps 2 and 3 uses it. The chosen fix is recorded as a change to this plan before step 2 starts.
+| Fix | Change from today's recap (`baseline`) |
+| --- | --- |
+| `cap-8k` | #28: output cap of 8,192 tokens instead of 4,096 |
+| `code-merge` | #28: chunk notes merged in code: each section's items joined in order, an item repeated word for word kept once with all its evidence; no merge prompt |
+| `item-limit` | #28: one more prompt rule in each chunk's prompt: at most 5 items per section other than topics (topics already have at most 8) |
+| `segments` | #115: one transcript line per recognizer segment (`--keep-asr-segments`); changes only the Audio8 cells |
+| `split-lines` | #115: lines over 200 characters split at sentence ends into pieces of at most 200 characters; each piece's start is placed by its share of the line's characters, since saved turns have no time per sentence |
+| `loop-stop` | #115: a reply stopped once the same quoted evidence timestamp comes 10 times in a row, cut after the first of them and its JSON closed; the run records that it was stopped |
+
+`baseline` reruns today's recap on the same inputs, so the item counts in the rule below are measured on this run, not copied from the earlier pass. Each fix runs in its own process, one input after another.
+
+Keep the simplest fix, or combination, with which every input completes, every cited timestamp matches a transcript line (no evidence dropped), peak MLX memory stays under 9 GB (10^9 bytes), and no input that completed under `baseline` loses more than 10% of its items (the sum of all sections' items). Simplest means fewest fixes combined; between equals, the project owner chooses. If no single fix passes, combinations of the fixes that come closest are run next. `scores.py` reports each part of the rule per fix. Every setup in steps 2 and 3 uses the chosen fix. The chosen fix is recorded as a change to this plan before step 2 starts.
 
 ### Step 2: measure cost on one-hour calls
 

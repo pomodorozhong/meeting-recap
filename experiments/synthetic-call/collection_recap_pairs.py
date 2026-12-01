@@ -25,13 +25,14 @@ from collection_followup import failed_reason, unreadable_recap
 HERE = Path(__file__).resolve().parent
 PIPE = HERE.parent / "pipelines" / "whisper-sortformer"
 CHECKS = load(HERE / "reference/recap-checks.json")["calls"]
+# Sortformer is named outright: it was the pipeline's default when these results were made (Who is since decision 27).
 SETTINGS = {
-    "whisper-sortformer": [],
-    "turbo-sortformer": ["--asr", "turbo-q4"],
+    "whisper-sortformer": ["--diarizer", "sortformer"],
+    "turbo-sortformer": ["--asr", "turbo-q4", "--diarizer", "sortformer"],
     "whisper-who": ["--diarizer", "who"],
     "turbo-who": ["--asr", "turbo-q4", "--diarizer", "who"],
     # Used by docs/experiments/2026-11-06-keep-segments-defaults.md; the other settings are shared.
-    "whisper-sortformer-segments": ["--keep-asr-segments"],
+    "whisper-sortformer-segments": ["--diarizer", "sortformer", "--keep-asr-segments"],
 }
 VERDICTS = ("full", "harmless", "partial", "wrong_or_absent")  # best first; see decision 23 in docs/decisions.md
 STAMP = re.compile(r"\d\d:\d\d:\d\d")

@@ -8,6 +8,8 @@
 
 ## Reproduce
 
+Since decision 27 (2026-12-01) the pipeline refuses `--split-digital-pauses` with Turbo, so this check runs only from commit `0131a4c` or earlier: check that commit out in a separate worktree first.
+
 | Step | Command |
 | --- | --- |
 | Set up once (needs the network) | `experiments/synthetic-call/collection_setup.sh`, then `recap.py setup --asr all --who` from [the pipeline's README](../../experiments/pipelines/whisper-sortformer/README.md) |

@@ -9,6 +9,9 @@ The pass rule is in docs/experiments/2026-11-05-turbo-pause-check.md. Its edit c
 against the script (20 on the original voices), so the rule means the same on a rebuilt collection
 (docs/experiments/2026-11-30-audio8-collection-reruns.md). Writes RESULTS/check.json and exits 0 whether or not the
 rule passes; a failed rule is a result. It exits nonzero only on an error.
+
+Since decision 27 the pipeline refuses --split-digital-pauses with Turbo, so this runs only from commit 0131a4c or
+earlier.
 """
 import argparse
 import json

@@ -224,7 +224,8 @@ def recap(case, arm, command, prepare=None):
 
 def recaps(source, case, lang):
     command = [PIPE / ".venv/bin/python", PIPE / "recap.py"]
-    recap(case, "pipeline", [*command, "run", source / "call.wav", case / "pipeline", "--language", lang])
+    recap(case, "pipeline", [*command, "run", source / "call.wav", case / "pipeline", "--language", lang,
+                                 "--diarizer", "sortformer"])
     if case.name == "silence":
         return
     exact = case / "exact"

@@ -14,7 +14,7 @@ sequenceDiagram
     participant S as summary_stage.py (Qwen3.5, MLX)
     participant O as OUT folder
 
-    U->>R: run AUDIO OUT [--diarizer who]
+    U->>R: run AUDIO OUT [--diarizer sortformer]
     R->>O: run.json (input SHA-256, code commit, models)
     R->>F: convert AUDIO
     F->>O: audio.wav (16 kHz mono)
@@ -58,15 +58,14 @@ From the repository root:
 ```bash
 cd experiments/pipelines/whisper-sortformer
 swift build -c release --product fluidaudiocli
-swift build -c release --product who-diarize   # only for --diarizer who
+swift build -c release --product who-diarize
 cd -
 uv run --project experiments/pipelines/whisper-sortformer experiments/pipelines/whisper-sortformer/recap.py setup
 ```
 
-- `swift build` takes about two and a half minutes. It builds FluidAudio's `fluidaudiocli` at the pinned revision into this folder's `.build/`.
-- `setup` downloads the two pinned Hugging Face snapshots (Whisper about 3 GB, Qwen about 5.6 GB) to the Hugging Face cache. It also runs Sortformer once on generated silence, so FluidAudio downloads its models to `~/Library/Application Support/FluidAudio/Models`.
+- `swift build` takes about two and a half minutes. It builds FluidAudio's `fluidaudiocli` and Who's `who-diarize` at the pinned revisions into this folder's `.build/`.
+- `setup` downloads the two pinned Hugging Face snapshots (Whisper about 3 GB, Qwen about 5.6 GB) to the Hugging Face cache. It also runs Sortformer once on generated silence, so FluidAudio downloads its models to `~/Library/Application Support/FluidAudio/Models`, and downloads Who's int8 weights (44 MB) to `~/Library/Application Support/meeting-recap/who`, or to `$WHO_MODELS` if set. The old `--who` flag is still accepted and changes nothing.
 - `ffmpeg` and `ffprobe` must be on `PATH` (`brew install ffmpeg`).
-- For `--diarizer who`, run `setup --who` as well. It downloads Who's int8 weights (44 MB) to `~/Library/Application Support/meeting-recap/who`, or to `$WHO_MODELS` if set.
 - **Weight digests:** FluidAudio fetches Sortformer's weights from its model repo's `main` branch, not a fixed revision. So `setup` hashes every downloaded diarizer file and refuses weights whose SHA-256 differs from `pins.py`. If it refuses after a fresh download, the upstream weights changed and the baseline below no longer applies to them.
 
 ## Run (offline)
@@ -77,16 +76,16 @@ uv run --project experiments/pipelines/whisper-sortformer experiments/pipelines/
 
 - **Input:** any file ffmpeg reads. Use `--language en` for an English recording; the default `zh` is for Mandarin, including calls with English terms. This selects the spoken language for ASR; the recap prompt still requests Traditional Chinese. A resumed run must use its original language.
 - **Output folder:** must be new or empty, and outside this Git checkout. An existing run is never replaced.
-- **Offline:** both Python model stages run with `HF_HUB_OFFLINE=1`, so they fail rather than download a different revision. Sortformer loads FluidAudio's cached models. Before any stage runs, `run` checks the chosen diarizer's weights against their pinned SHA-256 (about 0.2 s), and refuses on a mismatch.
-- **Fast option:** cache both ASR revisions with `setup --asr all --who`; then add `--asr turbo-q4 --diarizer who` to `run`. You can also use Turbo with Sortformer. The run records the exact ASR revision and rejects a resume with a different model.
-- **Long digital pauses:** `--split-digital-pauses` decodes (with full Whisper or Turbo) speech spans separately when at least five seconds of samples are exactly zero. It keeps 250 ms of context at each cut and restores the source timestamps. This option targets digital edits and mutes; ordinary room noise does not trigger it.
+- **Offline:** both Python model stages run with `HF_HUB_OFFLINE=1`, so they fail rather than download a different revision. Who and Sortformer load their cached weights. Before any stage runs, `run` checks the chosen diarizer's weights against their pinned SHA-256 (about 0.2 s), and refuses on a mismatch.
+- **Fast option:** cache both ASR revisions with `setup --asr all`; then add `--asr turbo-q4` to `run`. You can also use Turbo with Sortformer. The run records the exact ASR revision and rejects a resume with a different model.
+- **Long digital pauses:** `--split-digital-pauses` decodes speech spans separately with full Whisper when at least five seconds of samples are exactly zero. It keeps 250 ms of context at each cut and restores the source timestamps. This option targets digital edits and mutes; ordinary room noise does not trigger it. `run` refuses it with `--asr turbo-q4`: on the Audio8 collection Turbo invented a different fragment at the stretch before a digital pause, and the split raised its Mandarin error ([decision 27](../../../docs/decisions.md)).
 - **Digital silence:** when every converted sample is exactly zero, the transcript is empty and the recap identifies the silent recording. Neither Whisper nor the recap model runs. Quiet nonzero audio takes the ordinary path.
 
 Use `--keep-asr-segments` to give the recap a timestamp for each Whisper segment even when the speaker stays the same. With Turbo + Who, on three synthetic calls, this improved citation support on two and tied on one. With the defaults (full Whisper + Sortformer) it didn't help: on the same three calls no recap gained a fact you can rely on, and two facts went from stated to marked as still to check ([summary](../../../docs/experiments/2026-11-06-keep-segments-defaults.md)). Use it mainly with Turbo. Check the cited words: two lines can share a displayed second, and a valid timestamp does not guarantee a correct claim.
 
 - **Order:** stages run one after another. Each model runs in its own process, so its memory is freed before the next model loads.
 - **`--no-summary`:** stops after the transcript.
-- **`--diarizer who`:** uses Desert Ant Labs Who (int8) instead of Sortformer. It labels speakers in seconds instead of minutes. It refuses to run when its weights are missing rather than downloading them. Each load sends the SDK's licence check (an install ID, versions and platform, no audio) to `events.desertant.com`; the Who experiment (closed draft [#25](https://github.com/pomodorozhong/meeting-recap/pull/25), not on `main`; commit [`798d04a`](https://github.com/pomodorozhong/meeting-recap/commit/798d04a)) found inference still works when that server is unreachable. Its licence is source-available. Sortformer stays the default ([decision 13](../../../docs/decisions.md)); Who on real calls is judged on the notes in [#28](https://github.com/pomodorozhong/meeting-recap/issues/28)'s Stage B. A resumed run must use the diarizer it started with.
+- **Diarizer:** Desert Ant Labs Who (int8) labels speakers by default ([decision 27](../../../docs/decisions.md)), in seconds instead of Sortformer's minutes. It refuses to run when its weights are missing rather than downloading them. Each load sends the SDK's licence check (an install ID, versions and platform, no audio) to `events.desertant.com`; the Who experiment (closed draft [#25](https://github.com/pomodorozhong/meeting-recap/pull/25), not on `main`; commit [`798d04a`](https://github.com/pomodorozhong/meeting-recap/commit/798d04a)) found inference still works when that server is unreachable. Its licence is source-available. Who can merge speakers on four-person calls ([decision 13](../../../docs/decisions.md)); if a run shows fewer labels than the people who spoke, rerun into a new folder with `--diarizer sortformer`. Who on real calls is judged on the notes in [#28](https://github.com/pomodorozhong/meeting-recap/issues/28)'s Stage B. A resumed run must use the diarizer it started with; a folder from before decision 27 that records no diarizer resumes as Sortformer.
 
 | Stage | Writes | What it does |
 | --- | --- | --- |
@@ -238,7 +237,7 @@ The point of this baseline is to see where the whole pipeline loses most before 
 
 1. **Words cross turn boundaries.** Whisper's word times drift at turn changes, so a reply's first character often stays with the previous speaker (「聽」 then 「得到」). This costs about 3 points of speaker agreement on top of diarization's own errors, and it is visible on almost every short reply. Candidate fixes: split turns at Whisper segment or punctuation boundaries that lie near a diarization change, or align words with a separate forced aligner.
 2. **The recap mixes assignments into decisions.** Who does what appears both as decisions and as action items, two action items repeat one task, and one action item's owner is doubtful. Every item cites real lines, but whether those lines support the item is checked only by reading. Only the private-recording review can say whether this matters.
-3. **Runtime is dominated by Sortformer** at 0.41×, three times Whisper's time. `--diarizer who` removes this cost (2 s instead of 136 s). [Decision 13](../../../docs/decisions.md) keeps Sortformer as the default, and #28's Stage B compares Turbo + Who on real calls.
+3. **Runtime is dominated by Sortformer** at 0.41×, three times Whisper's time. `--diarizer who` removes this cost (2 s instead of 136 s). [Decision 27](../../../docs/decisions.md) has since made Who the default, and #28's Stage B compares Turbo + Who on real calls.
 4. **ASR errors and punctuation.** Homophones land in the transcript and the recap (「分頁」 as 「糞頁」, 「時間」 as 「實踐」). Whisper writes mostly half-width punctuation (34 of 38 marks), which reads oddly in Chinese. `opencc-python-reimplemented` converts 「只有」 to 「隻有」 under both `s2tw` and `s2twp`.
 5. **A spare speaker label** appears for a few characters. Naming handles it; nothing to change yet.
 

@@ -53,6 +53,8 @@ def main(wav, out, language="zh", model="large-v3", pause_mode="whole"):
 
     if pause_mode not in ("whole", "split"):
         raise ValueError("pause_mode must be 'whole' or 'split'")
+    if pause_mode == "split" and model != "large-v3":
+        raise ValueError("digital pause splitting is available for full Whisper only (decision 27)")
     rate, samples = read_samples(wav)
     if not samples.size:
         raise ValueError("the recording contains no samples")

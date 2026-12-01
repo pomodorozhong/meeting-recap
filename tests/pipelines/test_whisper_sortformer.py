@@ -163,7 +163,7 @@ class Runs(unittest.TestCase):
             target.write_text(json.dumps({"mlx_peak_bytes": 2, "replies": [{"reply": reply}]}))
         return {"wall_seconds": 0.1}
 
-    def fake_diarize(self, out, diarizer="sortformer"):
+    def fake_diarize(self, out, diarizer="who"):
         if "diarize" in self.failing:
             raise recap.StageError("Sortformer wrote no output")
         (out / recap.RAW_DIARIZATION[diarizer]).write_text(json.dumps(SORTFORMER))
@@ -256,14 +256,32 @@ class Runs(unittest.TestCase):
         self.assertEqual(saved["failed"], "summary model returned no JSON object")
         self.assertEqual([r["reply"] for r in saved["replies"]], ["no notes here"])
 
-    def test_who_writes_its_own_raw_output_and_resume_keeps_the_diarizer(self):
-        self.failing = {"summary"}
-        self.assertEqual(self.main("run", str(self.audio), str(self.out), "--diarizer", "who"), 1)
+    def test_who_is_the_default_diarizer(self):
+        self.assertEqual(self.main("run", str(self.audio), str(self.out), "--no-summary"), 0)
         self.assertTrue((self.out / "who.raw.json").exists())
-        self.assertEqual(json.loads((self.out / "run.json").read_text())["diarizer"], "who")
+        saved = json.loads((self.out / "run.json").read_text())
+        self.assertEqual(saved["diarizer"], "who")
+        self.assertEqual(saved["models"]["diarization_weights_sha256"], "who-digest")
+
+    def test_sortformer_writes_its_own_raw_output_and_resume_keeps_the_diarizer(self):
+        self.failing = {"summary"}
+        self.assertEqual(self.main("run", str(self.audio), str(self.out), "--diarizer", "sortformer"), 1)
+        self.assertTrue((self.out / "sortformer.raw.json").exists())
+        self.assertEqual(json.loads((self.out / "run.json").read_text())["diarizer"], "sortformer")
         self.failing = set()
         self.assertEqual(self.main("run", str(self.audio), str(self.out), "--resume"), 1)
-        self.assertEqual(self.main("run", str(self.audio), str(self.out), "--resume", "--diarizer", "who"), 0)
+        self.assertEqual(self.main("run", str(self.audio), str(self.out), "--resume", "--diarizer", "sortformer"), 0)
+
+    def test_a_folder_that_records_no_diarizer_resumes_as_sortformer(self):
+        # Runs from before the diarizer was recorded used Sortformer, the default then.
+        self.failing = {"summary"}
+        self.assertEqual(self.main("run", str(self.audio), str(self.out), "--diarizer", "sortformer"), 1)
+        manifest = json.loads((self.out / "run.json").read_text())
+        del manifest["diarizer"]
+        (self.out / "run.json").write_text(json.dumps(manifest))
+        self.failing = set()
+        self.assertEqual(self.main("run", str(self.audio), str(self.out), "--resume"), 1)
+        self.assertEqual(self.main("run", str(self.audio), str(self.out), "--resume", "--diarizer", "sortformer"), 0)
 
     def test_line_format_survives_render_and_cannot_change_on_resume(self):
         args = ("run", str(self.audio), str(self.out), "--no-summary")
@@ -339,7 +357,11 @@ class Runs(unittest.TestCase):
         self.assertAlmostEqual(data["segments"][1]["end"], offset + 0.2)
         args = ("run", str(self.audio), str(self.out), "--no-summary")
         turbo = ("run", str(self.audio), str(self.root / "turbo-out"), "--no-summary")
-        self.assertEqual(self.main(*turbo, "--asr", "turbo-q4", "--split-digital-pauses"), 0)
+        self.assertEqual(self.main(*turbo, "--asr", "turbo-q4", "--split-digital-pauses"), 1)
+        self.assertIn("Turbo invents a different fragment", recap.TURBO_SPLIT_REFUSAL)
+        self.assertFalse((self.root / "turbo-out").exists())
+        with self.assertRaisesRegex(ValueError, "full Whisper only"):
+            asr_stage.main(wav, self.root / "turbo.json", "zh", "turbo-q4", pause_mode="split")
         self.assertEqual(self.main(*args, "--split-digital-pauses"), 0)
         self.assertEqual(self.main(*args, "--resume"), 1)
 
@@ -365,7 +387,7 @@ class Runs(unittest.TestCase):
     def test_run_json_records_the_weights_and_environment(self):
         self.assertEqual(self.main("run", str(self.audio), str(self.out), "--no-summary"), 0)
         manifest = json.loads((self.out / "run.json").read_text())
-        self.assertEqual(manifest["models"]["diarization_weights_sha256"], "sortformer-digest")
+        self.assertEqual(manifest["models"]["diarization_weights_sha256"], "who-digest")
         for key in ("macos", "mac_model", "chip", "memory_gb", "python", "mlx", "swift", "ffmpeg"):
             self.assertIn(key, manifest["environment"])
 
@@ -408,7 +430,7 @@ class Pins(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "not the pinned"):
                     recap.pins.check_weights("who")
             with mock.patch.object(recap.pins, "diarizer_weights", return_value=(Path(directory) / "none", digest)):
-                with self.assertRaisesRegex(ValueError, "setup --who"):
+                with self.assertRaisesRegex(ValueError, "run `recap.py setup` first"):
                     recap.pins.check_weights("who")
 
 

@@ -62,8 +62,7 @@ def check_weights(diarizer):
     """Refuse weights that are missing or differ from the pinned ones; returns their digest."""
     folder, expected = diarizer_weights(diarizer)
     if not folder.is_dir():
-        setup = "recap.py setup --who" if diarizer == "who" else "recap.py setup"
-        raise ValueError(f"no {diarizer} weights in {folder}; run `{setup}` first")
+        raise ValueError(f"no {diarizer} weights in {folder}; run `recap.py setup` first")
     actual = tree_sha256(folder)
     if actual != expected:
         raise ValueError(f"the {diarizer} weights in {folder} have SHA-256 {actual}, not the pinned {expected}; "

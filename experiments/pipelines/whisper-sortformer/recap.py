@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Saved recording -> speaker-labeled Traditional Chinese Markdown transcript -> local recap.
 
-  setup [--who]              download the pinned models (needs the network once)
+  setup                      download the pinned models (needs the network once)
   run AUDIO OUT [--resume]   run every stage into a new output folder, offline
-                             (--diarizer who swaps Sortformer for Desert Ant Labs Who)
+                             (Desert Ant Labs Who labels speakers; --diarizer sortformer uses Sortformer)
   render OUT                 rebuild transcript.md after editing OUT/speakers.json
   summarize OUT [--replace]  rerun the recap with the current speaker names
 """
@@ -28,6 +28,10 @@ HERE = Path(__file__).resolve().parent
 STAGES = ("convert", "asr", "diarize", "attach", "transcript", "summary")
 DIARIZERS = {"sortformer": f"FluidAudio Sortformer, fluidaudiocli@{pins.FLUIDAUDIO_REVISION}",
              "who": f"{pins.WHO_WEIGHTS}, desert-ant-core@{pins.WHO_SDK_REVISION}"}
+# Decision 27: on the Audio8 collection, Turbo with the split invented a different fragment at the stretch before a
+# digital pause, and raised Mandarin error instead of lowering it.
+TURBO_SPLIT_REFUSAL = ("--split-digital-pauses requires --asr large-v3: Turbo invents a different fragment at the "
+                       "stretch before a digital pause (decision 27)")
 RAW_DIARIZATION = {"sortformer": "sortformer.raw.json", "who": "who.raw.json"}
 
 
@@ -169,7 +173,7 @@ class Run:
         print(f"[{name}] completed in {record['seconds']:.1f} s", flush=True)
 
 
-def prepare(audio, out, resume, diarizer="sortformer", weights_sha256=None, language="zh", asr_model="large-v3",
+def prepare(audio, out, resume, diarizer="who", weights_sha256=None, language="zh", asr_model="large-v3",
             split_digital_pauses=False, keep_asr_segments=False):
     audio, out = Path(audio).resolve(), Path(out).resolve()
     if not audio.is_file():
@@ -237,7 +241,7 @@ def asr(out, language="zh", model="large-v3", split_pauses=False):
     return stats
 
 
-def diarize(out, diarizer="sortformer"):
+def diarize(out, diarizer="who"):
     return who(out) if diarizer == "who" else sortformer(out)
 
 
@@ -325,6 +329,8 @@ def summary(out, replace=False):
 
 def run(args):
     out = Path(args.out).resolve()
+    if args.split_digital_pauses and args.asr != "large-v3":
+        raise ValueError(TURBO_SPLIT_REFUSAL)
     # Checked before any stage runs, so a changed download fails in seconds rather than after ASR.
     weights = None if args.resume and Run(out).done("diarize") else pins.check_weights(args.diarizer)
     audio, out = prepare(args.audio, args.out, args.resume, args.diarizer, weights, args.language, args.asr,
@@ -382,13 +388,12 @@ def setup(args):
         if not result.exists():
             raise ValueError("Sortformer could not run; check the network and FluidAudio's model download")
     print(f"Sortformer weights: {pins.check_weights('sortformer')}")
-    if args.who:
-        if not pins.WHO_CLI.exists():
-            raise ValueError("build Who first: swift build -c release --product who-diarize")
-        models = pins.who_models()
-        models.mkdir(parents=True, exist_ok=True)
-        subprocess.run([str(pins.WHO_CLI), "-", "-", str(models), "--download"], check=True)
-        print(f"Who weights: {pins.check_weights('who')}")
+    if not pins.WHO_CLI.exists():
+        raise ValueError("build Who first: swift build -c release --product who-diarize")
+    models = pins.who_models()
+    models.mkdir(parents=True, exist_ok=True)
+    subprocess.run([str(pins.WHO_CLI), "-", "-", str(models), "--download"], check=True)
+    print(f"Who weights: {pins.check_weights('who')}")
     print("setup complete; `run` now works offline")
 
 
@@ -396,7 +401,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("setup", help="download pinned models")
-    p.add_argument("--who", action="store_true", help="also download Who's weights for --diarizer who")
+    # Who's weights are always downloaded now that Who is the default; the flag stays so older commands still work.
+    p.add_argument("--who", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--asr", choices=[*pins.ASR_MODELS, "all"], default="large-v3", help="ASR snapshots to cache")
     p.set_defaults(func=setup)
     p = commands.add_parser("run", help="run every stage")
@@ -405,14 +411,15 @@ def main(argv=None):
     p.add_argument("--resume", action="store_true", help="continue a failed or partial run in OUT")
     p.add_argument("--asr", choices=pins.ASR_MODELS, default="large-v3", help="pinned MLX Whisper variant")
     p.add_argument("--split-digital-pauses", action="store_true",
-                   help="split at five seconds of exact zero; keep original timestamps")
+                   help="full Whisper only: split at five seconds of exact zero; keep original timestamps")
     p.add_argument("--language", choices=("zh", "en"), default="zh",
                    help="spoken language: Mandarin (default; also for Mandarin with English terms) or English")
     p.add_argument("--keep-asr-segments", action="store_true",
                    help="keep a timestamped transcript and recap input line at each ASR segment boundary")
     p.add_argument("--no-summary", action="store_true", help="stop after the transcript")
-    p.add_argument("--diarizer", choices=sorted(DIARIZERS), default="sortformer",
-                   help="sortformer (default) or who: much faster, can merge speakers on four-person calls (decision 13)")
+    p.add_argument("--diarizer", choices=sorted(DIARIZERS), default="who",
+                   help="who (default, decision 27) or sortformer: much slower; use it when Who shows fewer "
+                        "speakers than spoke")
     p.set_defaults(func=run)
     p = commands.add_parser("render", help="rebuild transcript.md from speakers.json")
     p.add_argument("out")

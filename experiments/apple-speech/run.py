@@ -92,9 +92,10 @@ def words(raw):
 
 
 def report(raw, language):
-    """asr.json: the text, and one segment per final result with its words."""
+    """asr.json: the text, and one segment per final result with its words. A result that is only punctuation (Apple
+    sometimes ends a call with a lone full stop) has no word to carry it, so it is left out."""
     segments = [{"start": s["start"], "end": s["end"], "text": s["text"].strip(), "words": words(s["words"])}
-                for s in raw["segments"]]
+                for s in raw["segments"] if not punctuation("".join(s["text"].split()))]
     joiner = " " if language == "en" else ""
     return {"text": joiner.join(s["text"] for s in segments if s["text"]), "segments": segments}
 

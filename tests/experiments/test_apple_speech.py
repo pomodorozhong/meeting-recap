@@ -38,6 +38,14 @@ class Report(unittest.TestCase):
                          [["我", "們", " review", "一下，"], ["好。"]])
         self.assertEqual(report["segments"][0]["words"][3], {"word": "一下，", "start": 1.0, "end": 1.4})
 
+    def test_a_result_that_is_only_punctuation_is_left_out(self):
+        lone = raw()
+        lone["segments"].append({"start": 31.0, "end": 31.5, "text": " 。 ", "words": [
+            {"word": "。", "start": 31.0, "end": 31.5}]})
+        report = run.report(lone, "zh")
+        self.assertEqual(len(report["segments"]), 2)
+        self.assertEqual(report["text"], "我們 review 一下，好。")
+
     def test_english_results_are_joined_with_a_space(self):
         english = {"segments": [{"start": 0, "end": 1, "text": "This is it.  ", "words": []},
                                 {"start": 1, "end": 2, "text": "Yes.", "words": []}]}

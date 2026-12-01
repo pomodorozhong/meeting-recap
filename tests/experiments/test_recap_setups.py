@@ -177,7 +177,7 @@ class EndToEnd(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             real, audio8 = make_inputs(Path(temp))
             printed = self.run_main(str(real), str(audio8), temp + "/out", "--check-lines")
-            self.assertIn("real-call-1: 3 lines, matches lines.json", printed)
+            self.assertIn("real-01: 3 lines, matches lines.json", printed)
             self.assertIn("audio8-pairs-turbo-who: 2 lines, matches .summary-input.json", printed)
             printed = self.run_main(str(real), str(audio8), temp + "/out", "--fix", "segments", "--check-lines")
             self.assertIn("audio8-pairs-turbo-who: 3 lines", printed)
@@ -200,8 +200,8 @@ class EndToEnd(unittest.TestCase):
             looping = '{"topics": [{"title": "t", "evidence": [' + ", ".join(['"00:00:00"'] * 40) + ', "CAP'
             FakeModel.replies = [looping, '{"topics": []}']
             self.run_main(str(real), str(audio8), str(out), "--fix", "loop-stop", "--inputs",
-                          "real-call-1,real-call-2")
-            record = json.loads((out / "real-call-1" / "loop-stop" / "run.json").read_text())
+                          "real-01,real-02")
+            record = json.loads((out / "real-01" / "loop-stop" / "run.json").read_text())
             self.assertEqual((record["status"], record["loops_stopped"], record["items"]), ("done", 1, 1))
             self.assertEqual(record["sources"]["lines.json"], run.sha256((real / "call-1" / "lines.json").read_bytes()))
             output = io.StringIO()
@@ -213,9 +213,17 @@ class EndToEnd(unittest.TestCase):
             self.assertEqual(baseline["completed"], 5)
             self.assertFalse(loop["passes"])
             self.assertEqual(loop["missing_inputs"], sorted(run.CELLS))
-            self.assertEqual(loop["inputs_losing_items"], {"real-call-1": 0.5, "real-call-2": 1.0})
+            self.assertEqual(loop["inputs_losing_items"], {"real-01": 0.5, "real-02": 1.0})
             self.assertEqual(result["passing_simplest_first"], [])
             self.assertNotIn("Speaker", output.getvalue())  # counts and digests, no transcript text
+            self.assertNotIn("call-", output.getvalue())  # real calls are numbered, never named by their folders
+            self.assertEqual(json.loads((out / run.REAL_INPUTS).read_text()), {"real-01": "call-1", "real-02": "call-2"})
+            # A REAL with other calls would renumber them, so OUT refuses it.
+            write_call(real / "call-0", "lines.json", keep_segments=True)
+            for argv in ((), ("--todo",)):
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as error:
+                    self.run_main(str(real), str(audio8), str(out), *argv)
+                self.assertIn("REAL's calls differ", error.getvalue())
 
     def test_merge_and_cap(self):
         with tempfile.TemporaryDirectory() as temp:

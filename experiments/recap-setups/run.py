@@ -11,7 +11,9 @@ reruns' output folder; the three english-audit cells where Turbo's recap looped 
 "baseline" (today's recap) or one or more of FIXES joined by "+", in the order FIXES lists them.
 
 For each input the script rebuilds the transcript lines from turns.json and speakers.json the way the pipeline does,
-applies the fix's line changes, and writes OUT/<input>/<fix>/{lines.json,notes.json,summary.md,run.json}. With no
+applies the fix's line changes, and writes OUT/<input>/<fix>/{lines.json,notes.json,summary.md,run.json}. Real
+calls are named real-01, real-02, ... (never by their folder names, which may name the call), and
+OUT/real-inputs.json records which folder each number is. With no
 line change, the rebuilt lines must equal the ones the earlier recap read (a real call's lines.json from the 16-call
 pass, a cell's .summary-input.json from the Audio8 reruns), so every fix starts from the same transcript. A fix whose run.json already exists for an input is skipped; --force reruns it,
 --todo prints the inputs that would run, and --check-lines rebuilds every input's lines without loading the model.
@@ -241,10 +243,14 @@ SAVED_LINES = {"real": "lines.json", "audio8": ".summary-input.json"}
 
 
 def find_inputs(real, audio8):
-    """name -> (kind, folder) for every real call in REAL and the looped Audio8 cells in AUDIO8."""
+    """name -> (kind, folder) for every real call in REAL and the looped Audio8 cells in AUDIO8.
+
+    A real call's folder name may name the call, so it is never used as the input's name: the calls are numbered
+    real-01, real-02, ... in the order of their folder names, and OUT/real-inputs.json keeps which is which."""
     found = {}
-    for folder in sorted(p for p in Path(real).iterdir() if (p / "turns.json").is_file()):
-        found["real-" + folder.name] = ("real", folder)
+    folders = sorted(p for p in Path(real).iterdir() if (p / "turns.json").is_file())
+    for number, folder in enumerate(folders, 1):
+        found[f"real-{number:02d}"] = ("real", folder)
     for name, relative in CELLS.items():
         found[name] = ("audio8", Path(audio8) / relative)
     for name, (kind, folder) in found.items():
@@ -274,6 +280,25 @@ def build_lines(kind, folder, fixes, convert):
     if not ({"segments", "split-lines"} & set(fixes)) and result != read_json(folder / SAVED_LINES[kind]):
         raise ValueError(f"{folder.name}: lines rebuilt from turns.json differ from its saved {SAVED_LINES[kind]}")
     return result
+
+
+REAL_INPUTS = "real-inputs.json"
+
+
+def check_real_inputs(out, found, write):
+    """Keep OUT/real-inputs.json, which real call each real-NN is. Refuses a REAL whose calls differ from the ones
+    OUT was started with, since the numbers would then point at other calls. Writes the file when `write` and absent."""
+    names = {name: folder.name for name, (kind, folder) in found.items() if kind == "real"}
+    path = out / REAL_INPUTS
+    if path.is_file():
+        saved = read_json(path)
+        changed = sorted(n for n in set(names) | set(saved) if saved.get(n) != names.get(n))
+        if changed:
+            raise ValueError(f"REAL's calls differ from the ones {path} records ({', '.join(changed)}); "
+                             "use the REAL that OUT was started with, or a new OUT")
+    elif write:
+        out.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(names, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 def source_digests(folder):
@@ -393,6 +418,7 @@ def main(argv=None, model_class=Model, convert=None):
         found = find_inputs(args.real, args.audio8)
     except (ValueError, OSError) as error:
         parser.error(str(error))
+    all_found = found  # real-inputs.json records every real call, also when --inputs runs only some
     if args.inputs:
         unknown = sorted(set(args.inputs.split(",")) - set(found))
         if unknown:
@@ -415,6 +441,10 @@ def main(argv=None, model_class=Model, convert=None):
             print(f"{name}: {len(built)} lines" + (f", matches {SAVED_LINES[kind]}" if same else ""))
         return
 
+    try:
+        check_real_inputs(args.out, all_found, write=not args.todo)
+    except ValueError as error:
+        parser.error(str(error))
     todo = [n for n in found if args.force or not (args.out / n / args.fix / "run.json").exists()]
     if args.todo:
         print("\n".join(todo))

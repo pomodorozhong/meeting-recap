@@ -117,6 +117,8 @@ The coverage tests require at least six English scripts, 2,400 words, five voice
 
 English uses word error rate (WER), normalized with the pinned Transformers Whisper English normalizer for numbers and contractions. Mandarin uses character error rate (CER), after OpenCC conversion and removal of punctuation and spaces. Source calls are scored once each. The matched controls are evaluated separately with the existing tools.
 
+[`score_recognizer.py`](score_recognizer.py) judges a new recognizer's run against the recognizer-candidate rule of #112 and #113: pooled error 10% below Turbo's in either language, word times that are present and in order, speaker agreement within 1 point of Turbo's when both are attached to the Audio8 reruns' saved Who segments, and peak memory under 9 GB. It needs `score_transcripts.py`'s report on the same run, and the pipeline's environment for its attach step.
+
 [`transcribe_collection.py`](transcribe_collection.py) recreates the Whisper component baseline with model revision `49e6aa286ad60c14352c404340ded53710378a11`, forced language per script, temperature zero and previous-text conditioning disabled. It verifies the complete collection before loading Whisper, reuses reports with matching audio/script/model/settings provenance and refuses stale reports. Archive a stale report before intentionally decoding changed inputs again.
 
 ```bash

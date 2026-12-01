@@ -1,0 +1,14 @@
+[project]
+name = "qwen3-asr"
+version = "0.1.0"
+description = "Transcribe the synthetic collection with Qwen3-ASR and its forced aligner through MLX"
+requires-python = "==3.12.13"
+dependencies = [
+    "huggingface-hub",
+    "mlx==0.32.5",
+    "mlx-qwen3-asr==0.4.4",
+    "soundfile==0.12.1",
+]
+
+[tool.uv]
+package = false

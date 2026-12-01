@@ -28,3 +28,4 @@ Each summary is written from [TEMPLATE.md](TEMPLATE.md) and committed **before**
 | 2026-11-28 | [oMLX against mlx-lm for the recap stage](2026-11-28-omlx-check.md) | oMLX matched the stage's output on 1 of 4 synthetic calls (the newer MLX alone matched on 4); memory and thinking switch fine; repeat runs 18–36% faster from the prompt cache; mlx-lm kept |
 | 2026-11-30 | [The synthetic collection's experiments, rerun on Audio8 voices](2026-11-30-audio8-collection-reruns.md) | Planned |
 | 2026-12-01 | [The best recap setup for each memory and time budget](2026-12-01-recap-setups-by-budget.md) | Planned |
+| 2026-12-01 | [Qwen3-ASR transcription on the Audio8 synthetic collection](2026-12-01-qwen3-asr-synthetic.md) | Passed the recognizer rule: 1.52% Mandarin CER and 0.56% English WER against Turbo's 3.17% and 0.66%, 99.86% speaker agreement on Who's segments, 8.16 GB peak; becomes a Stage A option |

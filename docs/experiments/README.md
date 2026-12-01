@@ -29,3 +29,4 @@ Each summary is written from [TEMPLATE.md](TEMPLATE.md) and committed **before**
 | 2026-11-30 | [The synthetic collection's experiments, rerun on Audio8 voices](2026-11-30-audio8-collection-reruns.md) | Planned |
 | 2026-12-01 | [The best recap setup for each memory and time budget](2026-12-01-recap-setups-by-budget.md) | Planned |
 | 2026-12-01 | [Qwen3-ASR transcription on the Audio8 synthetic collection](2026-12-01-qwen3-asr-synthetic.md) | Passed the recognizer rule: 1.52% Mandarin CER and 0.56% English WER against Turbo's 3.17% and 0.66%, 99.86% speaker agreement on Who's segments, 8.16 GB peak; becomes a Stage A option |
+| 2026-12-01 | [Apple SpeechTranscriber on the Audio8 synthetic collection](2026-12-01-apple-speech-synthetic.md) | Planned |

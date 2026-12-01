@@ -1,8 +1,8 @@
 # 2026-12-01: Apple SpeechTranscriber on the Audio8 synthetic collection
 
-**Status:** planned
+**Status:** complete
 
-**Outcome:** not run yet.
+**Outcome:** Apple SpeechTranscriber failed the rule. With each call's declared locale it scored 5.14% pooled Mandarin CER and 1.22% English WER, against Turbo's 3.17% and 0.66%, and its words gave 98.27% speaker agreement on Who's segments, under the 98.50% floor. It is by far the fastest and lightest recognizer tested (about 0.01× real time, under 0.14 GB), and it writes Traditional Chinese, but it is worse than Turbo in both languages and it drops English terms in Mandarin speech. Set to zh-TW for every call, its English calls came out at 47.92% WER. #112 closes, and it does not enter Stage A.
 
 ## Reproduce
 
@@ -14,7 +14,7 @@
 
 - **It needs:** macOS 26 with the Swift 6 toolchain; `FIXTURES`, the verified Audio8 collection built by [`collection.py`](../../experiments/synthetic-call/README.md#seventeen-recording-collection) (the runner refuses audio or scripts that differ from `reference/collection-sha256.json`); and `COLLECTION`, the `collection` folder that [the Audio8 reruns](2026-11-30-audio8-collection-reruns.md) wrote, for each call's saved Who segments (`who.json`) and Turbo transcript (`turbo.json`). Both stay outside the repository.
 - **It writes:** `RUNS/apple-declared/<call>/asr.json` and `RUNS/apple-zh-tw/<call>/asr.json` for the fourteen scripted calls, each with its text, one segment per final result with its timed words, the audio and script hashes, the locale, the installed model version and the macOS build, the settings, its decode time, and its peak memory; the transcript scores in `RUNS/apple-<run>-scores.json`; and the rule's verdict in `RUNS/apple-<run>-rule.json`. Calls with a report are skipped.
-- **Takes about:** a few minutes (to be measured).
+- **Takes about:** 70 seconds for both runs with scoring, once the models are installed. Decoding itself took 23 and 25 seconds.
 - **By hand:** nothing.
 - **Expect to differ:** timings, and the text if Apple updates the locale models: they can't be pinned to a revision, so every report records the installed version.
 
@@ -58,17 +58,39 @@ Also recorded: decode time and real-time factor per run, peak memory per call (p
 
 ### Changes to the plan
 
-None yet.
+On the first try, the `apple-zh-tw` run's English training call ended with a result holding only a full stop. Its punctuation had no word to join, so the segment had text but no word times, and the pipeline's attach step refused the call. Commit `399beeb` leaves out results that are only punctuation, and both runs were then repeated from scratch. The first try's `apple-declared` text was identical on all fourteen calls, so the fix changed nothing there.
 
 ## Results
 
-Not run yet.
+Both runs finished all fourteen calls. Scores are from `score_transcripts.py` and `score_recognizer.py`; an edit is one inserted, deleted or substituted word in English or character in Mandarin, and lower is better.
+
+| Measure | `apple-declared` | `apple-zh-tw` | Turbo (same audio) | Rule |
+| --- | --- | --- | --- | --- |
+| Mandarin CER, 8 calls | 5.14% (159 / 3,095) | 5.14% (159 / 3,095) | 3.17% (98 / 3,095) | at most 2.85% |
+| English WER, 6 calls | 1.22% (37 / 3,028) | 47.92% (1,451 / 3,028) | 0.66% (20 / 3,028) | or at most 0.59% |
+| Words with a bad or missing time | 0 of 5,561 | 0 of 5,242 | | none |
+| Speaker agreement on Who's segments | 98.27% (16,175 / 16,460) | 99.65% | 99.50% (16,344 / 16,426) | at least 98.50% |
+| Peak memory, program and speech service | 0.095 GB | 0.139 GB | | under 9 GB |
+| Passes | no: error and speakers | no: error | | |
+
+- **Mandarin:** the two runs gave the same text on all eight Mandarin calls, since both used zh-TW there. Apple was worse than Turbo on five of the eight calls, equal on two, and better on one (the stocktake call, 6.03% against 7.76%). Its worst calls were the handoff (8.52%) and scheduling (8.16%, against Turbo's 2.45%).
+- **English terms in Mandarin speech:** of the 93 Latin-script words in the eight Mandarin scripts, Apple's text has 74, against Turbo's 87 and Qwen3-ASR's 91. It misses common terms such as "timeout" (all four times), "backlog" and "ticket", and writes some as near-misses ("backlock", "andrid"). A zh-TW model has to carry the English terms, and this one often doesn't.
+- **English:** with en-US, Apple was worse than Turbo on five of the six English calls. With zh-TW, the English calls stay in Latin letters but come out as near-English ("This the afternowono quitmen auted for the training room"), so that setting is unusable for English meetings.
+- **Speakers:** on the Mandarin calls, Apple's words attached to Who's segments as well as or better than Turbo's (99.04% to 100% per call). On the English calls with en-US they attached worse (96.81% to 98.28% on five calls, against Turbo's 99.31% to 99.74%), which pulls the pooled figure under the floor. Why its English word times attach worse wasn't checked.
+- **Chinese form:** Traditional. Of 2,567 Chinese characters, 835 are Traditional-only and one is Simplified-only.
+- **Time:** 23.2 seconds to decode the 35.2 minutes of audio with `apple-declared` (about 0.011× real time) and 25.1 seconds with `apple-zh-tw`, timed inside the program from the start of analysis to the last result. A call took 0.8 to 3.1 seconds.
+- **Memory:** the program peaked at 0.006 to 0.007 GB, and each call's copy of the speech service at 0.04 to 0.13 GB. The model files are mapped from disk, so this counts only what the service wrote into memory.
 
 ## Decision
 
-Not decided yet.
+Apple SpeechTranscriber does not become a recognizer option: it fails the error rule in both configurations and the speaker rule with declared locales. #112 closes with these results, and Stage A keeps Turbo and Qwen3-ASR as its recognizers. Its speed and tiny memory are real strengths, but the rule gives them no weight once the error part fails.
+
+## Open questions
+
+- Would zh-CN do better on the Mandarin calls, or on their English terms? It wasn't run, since the project writes Traditional Chinese and zh-TW is the locale a user here would pick.
+- SpeechTranscriber can't switch locale inside a call, so a meeting that moves between Mandarin and English sections would need a locale per section from some other detector. Nothing here tests that.
 
 ## Where this ran
 
-- **Code:** the commit that adds this plan, on `feat/apple-speech-test`.
+- **Code:** both runs used commit `399beeb` (the plan and runner from `e3de397`, plus the punctuation fix), on `feat/apple-speech-test`.
 - **Recognizer:** Apple's Speech framework on macOS 26.6.2 (25G83), transcription models version `3100.44005.81419`, built with Apple Swift 6.3.3.

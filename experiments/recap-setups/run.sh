@@ -9,7 +9,8 @@
 # a folder outside the repository. With no FIX, the baseline and each single fix run in turn; name fixes (such as
 # code-merge+loop-stop) to run those instead. Each fix's recaps go to OUT/<input>/<fix>/ (see run.py) and its
 # /usr/bin/time -l report to OUT/<fix>.time; the table goes to OUT/scores.json. Inputs a fix already finished are
-# skipped, so a stopped run can be started again.
+# skipped, so a stopped run can be started again. MODEL=<name> recaps with another pinned candidate (see run.py
+# --model); give it its own OUT.
 set -eu
 usage="usage: $0 REAL AUDIO8 OUT [FIX ...]"
 case "${1:-}" in -h|--help) echo "$usage"; exit 0 ;; esac
@@ -22,21 +23,22 @@ case "$out" in /*) ;; *) out=$PWD/$out ;; esac
 case "$out/" in "$root"/*) echo "OUT must be outside the repository: the recaps quote private calls" >&2; exit 2 ;; esac
 python="$here/.venv/bin/python"
 [ -x "$python" ] || { echo "run $here/setup.sh first" >&2; exit 1; }
+model_args=${MODEL:+--model $MODEL}
 fixes=${*:-baseline cap-8k code-merge item-limit segments split-lines loop-stop}
 # Check every fix's name and every input's lines before any model loads, so a typo fails in seconds, not hours.
 for fix in $fixes; do
-    "$python" "$here/run.py" "$real" "$audio8" "$out" --fix "$fix" --check-lines > /dev/null
+    "$python" "$here/run.py" "$real" "$audio8" "$out" --fix "$fix" $model_args --check-lines > /dev/null
 done
 mkdir -p "$out"
 export HF_HUB_OFFLINE=1  # setup.sh downloaded the model; a missing one fails instead of downloading
 for fix in $fixes; do
-    todo=$("$python" "$here/run.py" "$real" "$audio8" "$out" --fix "$fix" --todo)
+    todo=$("$python" "$here/run.py" "$real" "$audio8" "$out" --fix "$fix" $model_args --todo)
     if [ -z "$todo" ]; then
         echo "$fix: already done, skipping"
         continue
     fi
     # time writes to its own file, so run.py's errors stay on the terminal.
-    /usr/bin/time -l -o "$out/$fix.time" "$python" "$here/run.py" "$real" "$audio8" "$out" --fix "$fix" < /dev/null
+    /usr/bin/time -l -o "$out/$fix.time" "$python" "$here/run.py" "$real" "$audio8" "$out" --fix "$fix" $model_args < /dev/null
     grep -E "real|peak memory footprint" "$out/$fix.time" || true
 done
 "$python" "$here/scores.py" "$out" > "$out/scores.json"

@@ -28,6 +28,7 @@ run = load("experiments/recap-setups/run.py", "recap_setups_run")
 scores = load("experiments/recap-setups/scores.py", "recap_setups_scores")
 pipeline = load("experiments/pipelines/whisper-sortformer/pipeline.py", "pipeline_for_recap_setups")
 pins = load("experiments/pipelines/whisper-sortformer/pins.py", "pins_for_recap_setups")
+small = load("experiments/small-recap-models/run.py", "small_recap_run_for_recap_setups")
 
 NOTES = {"topics": [{"title": "t", "summary": "s", "evidence": ["00:00:00"]}],
          "decisions": [{"text": "d", "evidence": ["00:00:05"]}],
@@ -48,7 +49,8 @@ class FakeModel:
     instances = []
     replies = None  # a list of replies to give in turn; else NOTES as JSON
 
-    def __init__(self):
+    def __init__(self, name=None):
+        self.name = name
         self.prompts = []
         FakeModel.instances.append(self)
 
@@ -109,6 +111,8 @@ class CopiesMatchPipeline(unittest.TestCase):
         self.assertEqual(run.extract_prompt(text), pipeline.extract_prompt(text))
         self.assertEqual(run.merge_prompt([NOTES]), pipeline.merge_prompt([NOTES]))
         self.assertEqual((run.MODEL_REPO, run.MODEL_REVISION), (pins.SUMMARY_REPO, pins.SUMMARY_REVISION))
+        self.assertEqual(run.MODELS[run.DEFAULT_MODEL][:2], (run.MODEL_REPO, run.MODEL_REVISION))
+        self.assertEqual(run.MODELS, {name: small.MODELS[name] for name in run.MODELS})
         notes = run.parse_notes("```json\n" + json.dumps(NOTES) + "\n```")
         self.assertEqual(notes, pipeline.parse_notes(json.dumps(NOTES)))
         self.assertEqual(run.summary_markdown(notes), pipeline.summary_markdown(notes))
@@ -229,6 +233,48 @@ class EndToEnd(unittest.TestCase):
                 with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as error:
                     self.run_main(str(real), str(audio8), str(out), *argv)
                 self.assertIn("REAL's calls differ", error.getvalue())
+
+    def test_split_retry(self):
+        text = [f"[00:00:{i:02d}] Speaker A: line {i}" for i in range(8)]
+        good = json.dumps(NOTES)
+        # The whole chunk and then its first half can't be read; the quarters and the second half can.
+        FakeModel.replies = ["not json", "still not", good, good, good]
+        model = FakeModel()
+        record, notes = run.recap(text, model, ["code-merge", "split-retry"])
+        self.assertEqual((record["status"], record["splits"]), ("done", 2))
+        self.assertEqual([r["kind"] for r in record["replies"]],
+                         ["extract", "extract-split-1", "extract-split-2", "extract-split-2", "extract-split-1"])
+        asked = [prompt for prompt, _ in model.prompts]
+        self.assertIn("line 0", asked[2])
+        self.assertNotIn("line 2", asked[2])
+        self.assertIn("line 4", asked[4])
+        self.assertNotIn("line 3", asked[4])
+        self.assertEqual(len(notes["topics"]), 1)  # the pieces' notes are merged like chunks'; code-merge joins repeats
+        # Without the fix, or past the depth, an unreadable chunk still fails the recap.
+        FakeModel.replies = ["not json"]
+        self.assertEqual(run.recap(text, FakeModel(), [])[0]["status"], "failed")
+        FakeModel.replies = ["bad"] * 7
+        record, _ = run.recap(text, FakeModel(), ["split-retry"])
+        self.assertEqual((record["status"], len(record["replies"])), ("failed", 3))
+        FakeModel.replies = None
+
+    def test_one_model_per_out(self):
+        with tempfile.TemporaryDirectory() as temp:
+            real, audio8 = make_inputs(Path(temp))
+            out = Path(temp) / "out"
+            FakeModel.instances = []
+            self.run_main(str(real), str(audio8), str(out), "--model", "gemma4-e2b", "--inputs", "real-01")
+            self.assertEqual(FakeModel.instances[-1].name, "gemma4-e2b")
+            record = json.loads((out / "real-01" / "baseline" / "run.json").read_text())
+            self.assertEqual((record["model_name"], record["model"]), ("gemma4-e2b", run.MODELS["gemma4-e2b"][0]))
+            for other in ("qwen3.5-9b", "lfm3-1.7b"):
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as error:
+                    self.run_main(str(real), str(audio8), str(out), "--model", other)
+                self.assertIn("use another OUT", error.getvalue())
+            qwen = Path(temp) / "qwen"
+            self.run_main(str(real), str(audio8), str(qwen), "--inputs", "real-01")
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                self.run_main(str(real), str(audio8), str(qwen), "--model", "spark-x2.6-4b")
 
     def test_merge_and_cap(self):
         with tempfile.TemporaryDirectory() as temp:

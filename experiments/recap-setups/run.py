@@ -65,6 +65,8 @@ FIXES = {
     "loop-stop": f"a reply stopped after {LOOP_REPEATS} repeats of one evidence timestamp, its JSON closed after it",
     "split-retry": f"a chunk whose extract reply can't be read is split in half and each half extracted again, "
                    f"down to {2 ** SPLIT_DEPTH} pieces",
+    "line-ids": "each transcript line numbered (L1, L2, ...) and cited by its number, which code maps to the line's "
+                "timestamp, so a citation can't fall between lines",
 }
 
 # Copied from the pipeline (pipeline.py) so this folder stands alone; the test checks the copies still match.
@@ -88,16 +90,46 @@ RULES = """規則：
 ITEM_LIMIT_RULE = f"- 每一類（topics 以外）最多列出 {ITEM_LIMIT} 項，只保留最重要的。\n"
 RULES_ITEM_LIMIT = RULES.replace("- 只輸出一個 JSON 物件", ITEM_LIMIT_RULE + "- 只輸出一個 JSON 物件")
 
+# line-ids changes only the evidence rule and the schema's evidence example, in every prompt.
+EVIDENCE_RULE = "- 每個項目的 evidence 列出支持它的逐字稿行首時間戳（HH:MM:SS），必須是逐字稿中實際出現的時間戳。"
+LINE_ID_RULE = "- 每個項目的 evidence 列出支持它的逐字稿行號（行首的 L 編號，如 L12），必須是逐字稿中實際出現的行號。"
+SCHEMA_LINE_IDS = SCHEMA.replace('"HH:MM:SS"', '"L12"')
+LINE_ID = re.compile(r"L(\d+)")
 
-def extract_prompt(lines, part=None, parts=None, rules=RULES):
+
+def line_ids(rules):
+    return rules.replace(EVIDENCE_RULE, LINE_ID_RULE)
+
+
+def number_lines(lines):
+    """line-ids: each line as the model sees it, "L<n> " and the line, numbered from 1 over the whole call."""
+    return [f"L{i} {line}" for i, line in enumerate(lines, 1)]
+
+
+def cited_lines(notes, lines):
+    """line-ids: replace each cited line number with that line's timestamp; an unknown number is kept as given, so
+    check_evidence drops and counts it."""
+    for key in SECTIONS:
+        for item in notes[key]:
+            mapped = []
+            for given in item.get("evidence") or []:
+                match = LINE_ID.fullmatch(str(given).strip("[] "))
+                number = int(match.group(1)) if match else 0
+                mapped.append(lines[number - 1][1:9] if 1 <= number <= len(lines) else given)
+            item["evidence"] = mapped
+    return notes
+
+
+def extract_prompt(lines, part=None, parts=None, rules=RULES, schema=SCHEMA):
     where = f"這是會議逐字稿的第 {part}/{parts} 段。" if parts and parts > 1 else "這是一場會議的逐字稿。"
-    return (f"{where}請整理出主題、決議、待辦事項、提議與未解決問題。\n\n{rules}\n{SCHEMA}\n\n"
+    return (f"{where}請整理出主題、決議、待辦事項、提議與未解決問題。\n\n{rules}\n{schema}\n\n"
             "逐字稿：\n" + "\n".join(lines))
 
 
-def merge_prompt(notes):
-    return ("以下是同一場會議各段逐字稿整理出的 JSON 筆記，依時間順序排列。請合併成一份：合併重複項目並保留所有 evidence 時間戳，"
-            "不要新增筆記中沒有的內容。\n\n" + RULES + "\n" + SCHEMA + "\n\n筆記：\n"
+def merge_prompt(notes, rules=RULES, schema=SCHEMA):
+    kept = "行號" if schema is SCHEMA_LINE_IDS else "時間戳"
+    return ("以下是同一場會議各段逐字稿整理出的 JSON 筆記，依時間順序排列。請合併成一份：合併重複項目並保留所有 evidence " + kept + "，"
+            "不要新增筆記中沒有的內容。\n\n" + rules + "\n" + schema + "\n\n筆記：\n"
             + "\n".join(json.dumps(n, ensure_ascii=False) for n in notes))
 
 
@@ -171,7 +203,7 @@ def parse_fix(name):
     return parts
 
 
-STAMP = re.compile(r'"(\d\d:\d\d:\d\d)"')
+STAMP = re.compile(r'"(\d\d:\d\d:\d\d|L\d+)"')  # a timestamp, or a line number under line-ids
 
 
 def loop_start(reply, repeats=LOOP_REPEATS):
@@ -390,8 +422,12 @@ def recap(lines, model, fixes, name=DEFAULT_MODEL):
     """Recap one transcript under the fixes. Returns (run record, notes or None when the reply can't be read)."""
     max_tokens = CAP_TOKENS if "cap-8k" in fixes else MAX_TOKENS
     rules = RULES_ITEM_LIMIT if "item-limit" in fixes else RULES
+    numbered = "line-ids" in fixes
+    schema = SCHEMA_LINE_IDS if numbered else SCHEMA
+    merge_rules = line_ids(RULES) if numbered else RULES
+    rules = line_ids(rules) if numbered else rules
     stop = (lambda reply: loop_start(reply) is not None) if "loop-stop" in fixes else None
-    parts = transcript.chunks(lines)
+    parts = transcript.chunks(number_lines(lines) if numbered else lines)
     repo, revision, loader = MODELS[name]
     record = {"model": repo, "model_revision": revision, "model_name": name, "loader": loader,
               "decoding": "greedy", "thinking": False,
@@ -416,7 +452,7 @@ def recap(lines, model, fixes, name=DEFAULT_MODEL):
         """The chunk's notes; with split-retry, an unreadable reply makes each half of the chunk be asked again."""
         try:
             return [parse_notes(ask("extract" if depth == 0 else f"extract-split-{depth}",
-                                    extract_prompt(part, number, len(parts), rules)))]
+                                    extract_prompt(part, number, len(parts), rules, schema)))]
         except ValueError:
             if "split-retry" not in fixes or depth >= SPLIT_DEPTH or len(part) < 2:
                 raise
@@ -426,8 +462,9 @@ def recap(lines, model, fixes, name=DEFAULT_MODEL):
     try:
         notes = [n for i, part in enumerate(parts) for n in extract(part, i + 1)]
         if len(notes) > 1:
-            notes = [code_merge(notes) if "code-merge" in fixes else parse_notes(ask("merge", merge_prompt(notes)))]
-        final = notes[0]
+            notes = [code_merge(notes) if "code-merge" in fixes
+                     else parse_notes(ask("merge", merge_prompt(notes, merge_rules, schema)))]
+        final = cited_lines(notes[0], lines) if numbered else notes[0]
         record.update(status="done", items=item_count(final), evidence=check_evidence(final, lines))
     except ValueError as error:  # an unreadable reply is a result to report, not a crash
         record.update(status="failed", reason=str(error))

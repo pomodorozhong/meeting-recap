@@ -276,6 +276,31 @@ class EndToEnd(unittest.TestCase):
             with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
                 self.run_main(str(real), str(audio8), str(qwen), "--model", "spark-x2.6-4b")
 
+    def test_line_ids(self):
+        self.assertIn(run.EVIDENCE_RULE, run.RULES)
+        self.assertNotEqual(run.line_ids(run.RULES), run.RULES)
+        self.assertIn(run.LINE_ID_RULE, run.line_ids(run.RULES_ITEM_LIMIT))
+        self.assertNotIn("HH:MM:SS", run.SCHEMA_LINE_IDS)
+        text = [f"[00:00:{i:02d}] Speaker A: line {i}" for i in range(0, 40, 5)]
+        cited = {"topics": [{"title": "t", "summary": "s", "evidence": ["L2", "L9", "00:00:05"]}],
+                 "decisions": [{"text": "d", "evidence": ["[L8]"]}],
+                 "action_items": [], "proposals": [], "open_questions": []}
+        FakeModel.replies = [json.dumps(cited)]
+        model = FakeModel()
+        record, notes = run.recap(text, model, ["line-ids"])
+        prompt = model.prompts[0][0]
+        self.assertIn("L1 [00:00:00] Speaker A: line 0", prompt)
+        self.assertIn(run.LINE_ID_RULE, prompt)
+        self.assertNotIn(run.EVIDENCE_RULE, prompt)
+        # L2 and L8 map to their lines' times; L9 is past the last line and is dropped; a timestamp that starts a
+        # line still counts, as without the fix.
+        self.assertEqual(notes["topics"][0]["evidence"], ["00:00:05"])
+        self.assertEqual(notes["decisions"][0]["evidence"], ["00:00:35"])
+        self.assertEqual(record["evidence"], {"evidence_dropped": 1, "items_without_evidence": 0})
+        # The loop check sees repeated line numbers too.
+        self.assertIsNotNone(run.loop_start('"evidence": [' + ", ".join(['"L3"'] * 12)))
+        FakeModel.replies = None
+
     def test_merge_and_cap(self):
         with tempfile.TemporaryDirectory() as temp:
             real, audio8 = make_inputs(Path(temp))

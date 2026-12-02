@@ -204,6 +204,9 @@ class EndToEnd(unittest.TestCase):
             record = json.loads((out / "real-01" / "loop-stop" / "run.json").read_text())
             self.assertEqual((record["status"], record["loops_stopped"], record["items"]), ("done", 1, 1))
             self.assertEqual(record["sources"]["lines.json"], run.sha256((real / "call-1" / "lines.json").read_bytes()))
+            # The memory rule reads the whole process's peak from /usr/bin/time -l: the baseline's is under 9 GB.
+            (out / "baseline.time").write_text("  12.50 real  1.00 user  0.50 sys\n  8643924528  peak memory footprint\n")
+            (out / "loop-stop.time").write_text("  12.50 real\n  9100000000  peak memory footprint\n")
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 scores.main(out)
@@ -212,6 +215,8 @@ class EndToEnd(unittest.TestCase):
             self.assertTrue(baseline["passes"])
             self.assertEqual(baseline["completed"], 5)
             self.assertFalse(loop["passes"])
+            self.assertFalse(loop["rule"]["under_memory_limit"])  # the MLX peak (7 GB here) no longer decides it
+            self.assertEqual(baseline["peak_footprint_bytes"], 8643924528)
             self.assertEqual(loop["missing_inputs"], sorted(run.CELLS))
             self.assertEqual(loop["inputs_losing_items"], {"real-01": 0.5, "real-02": 1.0})
             self.assertEqual(result["passing_simplest_first"], [])

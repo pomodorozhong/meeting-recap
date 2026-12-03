@@ -1,22 +1,22 @@
 # 2026-12-01: The best recap setup for each memory and time budget
 
-**Status:** planned
+**Status:** runs in progress (step 1 complete; steps 2 and 3 not started)
 
-**Outcome:** pending.
+**Outcome:** step 1 is done. No single fix of the six planned ones passed, so three more were added (see Changes to the plan). With Qwen3.5 9B, `code-merge+loop-stop+split-retry+line-ids+salvage` completes all 19 inputs with no citation dropped, no input losing items and a whole-process peak of 7.67 GB, so every setup in steps 2 and 3 uses it. Steps 2 and 3 are pending.
 
 ## Reproduce
 
 | Step | Command |
 | --- | --- |
 | Set up once (needs the network) | `experiments/recap-setups/setup.sh` syncs the environment and downloads the pinned Qwen3.5 9B |
-| Run step 1 | `experiments/recap-setups/run.sh "$REAL" "$AUDIO8" "$OUT"` runs the baseline and each single fix; `run.sh "$REAL" "$AUDIO8" "$OUT" code-merge+loop-stop` runs named fixes or combinations instead |
+| Run step 1 | `experiments/recap-setups/run.sh "$REAL" "$AUDIO8" "$OUT"` runs the baseline and each single fix; `run.sh "$REAL" "$AUDIO8" "$OUT" code-merge+loop-stop+split-retry+line-ids+salvage` runs the chosen fix (or any named fixes and combinations) instead. `MODEL=gemma4-e2b` (or `spark-x2.6-4b`, `lfm3-1.7b`) recaps with another pinned model; give it its own `OUT` |
 | Check saved results without models | `uv run --locked --project experiments/recap-setups python experiments/recap-setups/scores.py "$OUT"` rebuilds step 1's table from the saved `run.json` and `.time` files |
 
-Steps 2 and 3 are added to `experiments/recap-setups/` once step 1's fix is recorded under Changes to the plan; until then the entry point runs step 1 only.
+Step 1's fix is recorded under Changes to the plan. Steps 2 and 3 are added to `experiments/recap-setups/` in a later change; until then the entry point runs step 1 only.
 
 - **It needs:** the 16 saved real-call transcripts and their recordings in the private review dataset (`$MEETING_REVIEW_DATA`), the Audio8 collection built by `collection.py` and verified against `collection-sha256.json`. The collection with the original voices isn't used. Step 1 needs `REAL`, the folder of the 16 calls' saved pipeline outputs from the earlier mechanical pass (one folder per call with `turns.json`, `speakers.json`, `lines.json`, `asr.json` and `diarization.json`), and `AUDIO8`, the Audio8 reruns' output folder, from which it reads the three `english-audit` cells where Turbo's recap looped. Both stay outside the repository.
 - **It writes:** step 1 writes `OUT/<input>/<fix>/{lines.json,notes.json,summary.md,run.json}`, where `run.json` holds every reply, its token count and timing, peak MLX memory, the evidence check and the source files' SHA-256; `OUT/<fix>.time` from `/usr/bin/time -l`; and `OUT/scores.json`, the table below as counts, times, memory and digests. Real calls are named `real-01` to `real-16` in the order of their folder names, never by the folder names, which may name the call; `OUT/real-inputs.json` records which folder each number is. `OUT` must be outside the repository. Real-call outputs, `real-inputs.json` among them, stay in the private dataset; the public results hold counts, times, memory and digests only.
-- **Takes about:** to be measured. Step 1 recaps 19 inputs per fix, and 13 of the 16 calls failed after a full set of replies in the earlier pass, so expect hours per fix. Step 2 runs every setup on the one-hour calls, so it is the longest part.
+- **Takes about:** step 1 took 31 minutes (`baseline`) to 2 h 46 min (`cap-8k`) per fix on the 19 inputs; the chosen fix took 2 h 15 min with Qwen3.5 9B and 55 min with Gemma4 E2B. Step 2 runs every setup on the one-hour calls, so it is the longest part.
 - **By hand:** grading the recaps in step 3 on decision 23's levels, then the project owner's spot-check of grades that decide a cell; later, grading against the real-call answer keys once they exist.
 - **Expect to differ:** timings, and any sampled reply. Greedy replies should repeat on the same machine and package versions.
 
@@ -48,7 +48,7 @@ A **setup** is one choice from each column, with settings chosen per model.
 
 | Stage | Options |
 | --- | --- |
-| Speech-to-text | full Whisper Large v3; Turbo Q4; later Apple SpeechAnalyzer (#112) and Qwen3-ASR (#113) if they pass their own tests |
+| Speech-to-text | full Whisper Large v3; Turbo Q4; Qwen3-ASR with no language given (added 2026-12-03, see Changes to the plan) |
 | Diarization | Who (the default after decision 27); Sortformer |
 | Recap model | Qwen3.5 9B, Gemma4 E2B, MiniCPM5 2B, LFM3-1.7B, Spark X2.6-4B, pinned as in the small recap models run |
 | Recap settings | thinking off; a thinking budget at a few sizes; the budget with the answer forced to start with `{` (#114); each model card's sampled thinking where it has one |
@@ -91,17 +91,63 @@ One table of every setup: total time, time per stage, peak memory, completion, a
 
 ### Changes to the plan
 
-None.
+- **2026-12-02, the 9 GB limit is the whole process's peak.** The project owner chose to judge step 1's memory rule (and the budgets) by the process's peak footprint from `/usr/bin/time -l`, not MLX's own peak, since the process is what the Mac has to hold. In the first round the process peak ran 0.9 to 1.7 GB above MLX's (8.64 to 9.49 GB against 6.97 to 7.98 GB). `scores.py` reads it from `OUT/<fix>.time`.
+- **2026-12-02, three more candidate fixes.** No single fix of the six passed, and real-06, real-09 and real-10 failed in the extract step under every one of them, so no combination of the six could pass. The project owner approved three more, each named in `run.py`'s `FIXES`:
+
+  | Fix | Change from today's recap |
+  | --- | --- |
+  | `split-retry` | a chunk whose extract reply can't be read is split in half and each half extracted again, down to 4 pieces |
+  | `line-ids` | each transcript line is numbered (`L1`, `L2`, ...) and cited by its number, which code maps to the line's timestamp, so a citation can't fall between lines |
+  | `salvage` | an extract reply that still can't be read after `split-retry` keeps the items that can be read on their own; the broken ones are dropped and counted |
+
+  `line-ids` replaces moving a citation to the nearest line, which was the other way to stop `code-merge`'s 3 dropped citations (model citations 1 to 3 s inside a line).
+- **2026-12-02, the fix is checked on the other recap models.** `run.py --model` (or `MODEL=` for `run.sh`) recaps with Gemma4 E2B, Spark X2.6-4B or LFM3-1.7B, pinned as in the small recap models run, to see whether a fix chosen on Qwen3.5 9B also helps the models steps 2 and 3 compare. These checks inform the choice but don't decide it.
+- **2026-12-03, the chosen fix is `code-merge+loop-stop+split-retry+line-ids+salvage`.** It is the only setup that passed the rule (see Results). Every setup in steps 2 and 3 uses it.
+- **2026-12-03, Qwen3-ASR joins the speech-to-text options and Apple SpeechAnalyzer doesn't.** Qwen3-ASR passed its own test with no language given ([summary](2026-12-01-qwen3-asr-synthetic.md), #113); Apple SpeechTranscriber failed its own ([summary](2026-12-01-apple-speech-synthetic.md), #112). Qwen3-ASR peaked at 8.16 GB of MLX memory on calls of about 6 minutes, close to the 9 GB limit, so step 2 measures its peak on the one-hour calls before it counts for a 9 GB cell.
 
 ## Results
 
-Pending.
+### Step 1: making long recaps finish
+
+Qwen3.5 9B, thinking off, greedy decoding, on the 16 saved real calls and the three Audio8 `english-audit` cells with Turbo. **Completed** counts inputs whose recap finished with readable notes; **dropped** counts cited timestamps or line numbers that start no transcript line; **peak** is the whole process's.
+
+| Fix | Completed (of 19) | Dropped | Peak (GB) | Time | Passes |
+| --- | --- | --- | --- | --- | --- |
+| `baseline` | 3 | 0 | 9.49 | 31 min | no |
+| `cap-8k` | 7 | 0 | 9.43 | 2 h 46 min | no |
+| `code-merge` | 13 | 3 | 8.64 | 1 h 39 min | no |
+| `item-limit` | 6 | 0 | 9.48 | 2 h 12 min | no |
+| `loop-stop` | 6 | 0 | 8.96 | 2 h 15 min | no |
+| `segments` | 6 | 0 | 9.20 | 2 h 8 min | no |
+| `split-lines` | 6 | 0 | 9.36 | 2 h 7 min | no |
+| `code-merge+loop-stop+split-retry+line-ids` | 18 | 0 | 7.90 | 2 h 4 min | no |
+| `code-merge+loop-stop+split-retry+line-ids+salvage` | **19** | **0** | **7.67** | 2 h 15 min | **yes** |
+
+- **What each failure was.** `code-merge` fixes the merge step's cut-off on long calls. Any of `item-limit`, `loop-stop`, `segments` or `split-lines` fixes the three Audio8 cells (#115's loop). But three calls failed in the extract step under every single fix: real-06 (an unreadable JSON reply in its first chunk), real-09 (a long but valid reply with many citations per item) and real-10 (a loop on something other than a timestamp, which `loop-stop` misses). `split-retry` fixes all three.
+- **The last input.** With four fixes, only real-12 failed: Qwen looped on a word inside an item's title, leaving stray quotes, and the chunk stayed unreadable after being split into quarters. `salvage` kept that reply's readable items and dropped 1, and real-12 completed with 191 items.
+- **The chosen fix in numbers.** 1,929 items over the 19 inputs, every one with a citation that starts a transcript line. 6 replies in 3 calls reached the 4,096-token cap, 1 reply was stopped by `loop-stop` and 1 was salvaged, and each of those calls still completed. No input that completed under `baseline` lost items. The longest recap took 26 minutes, on the call with 307 items.
+
+### Step 1's fixes on the other recap models
+
+These checks used the same inputs and fixes with each model's pin from the small recap models run. They don't decide step 1; they show which models steps 2 and 3 can expect to finish.
+
+| Model | Fix | Inputs | Completed | Dropped | Peak (GB) | Time |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gemma4 E2B | `code-merge` | 5 stuck calls | 5 | 88 | 5.04 | 20 min |
+| Gemma4 E2B | `code-merge+loop-stop+split-retry+line-ids` | 5 stuck calls | 5 | 0 | 4.96 | 20 min |
+| Gemma4 E2B | chosen fix | all 19 | 19 | 5 | 4.99 | 55 min |
+| Spark X2.6-4B | `code-merge` | 5 stuck calls | 2 | 1 | 5.19 | 2 min |
+| Spark X2.6-4B | `code-merge+loop-stop+split-retry+line-ids` | 5 stuck calls | 5 | 73 | 5.21 | 40 min |
+| LFM3-1.7B | `code-merge` | 5 stuck calls | 0 | 0 | 2.50 | 2 min |
+| LFM3-1.7B | `code-merge+loop-stop+split-retry+line-ids` | 5 stuck calls | 0 | 0 | 2.52 | 5 min |
+
+The 5 stuck calls are real-06, real-07, real-09, real-10 and real-14. Gemma4 E2B finishes everything under 5 GB, but its 5 dropped citations (1 in real-05, 2 in real-11, 2 in real-16) cite line numbers the transcript doesn't have; whether that rules it out of the 5 GB cells is an open question below.
 
 **Limits.** Until the real-call answer keys exist, quality comes from two short synthetic calls, so a cell's winner may change once real calls are graded. Time and memory are measured on one machine.
 
 ## Runtime and memory
 
-Pending.
+Step 1, with Qwen3.5 9B and the chosen fix: 2 h 15 min for the 19 inputs (8,094 s of process time), from 29 s for each Audio8 cell to 26 min for the longest real call; MLX peak 6.97 GB, whole-process peak 7.67 GB. With Gemma4 E2B: 55 min, MLX peak 4.39 GB, process peak 4.99 GB. These are recap-stage times only; steps 2 and 3 time the full pipeline.
 
 ## Decision
 
@@ -111,7 +157,8 @@ Pending.
 
 - How many of the 16 saved calls are close enough to one hour to time on, and whether to scale shorter calls' times instead.
 - Which thinking budget sizes to try beyond 2,048 tokens.
+- Whether Gemma4 E2B's 5 dropped citations under the chosen fix rule it out of the 5 GB cells, or only count against its quality in step 3. Step 1's rule was set for choosing the fix on Qwen3.5 9B, not for admitting other models.
 
 ## Where this ran
 
-Pending.
+Step 1: an M2 Pro with 16 GB on macOS 26.6.2, with `mlx` 0.32.4, `mlx-lm` 0.32.2 and `mlx-vlm` 0.8.1 as locked in `experiments/recap-setups/uv.lock`; Qwen3.5 9B at `mlx-community/Qwen3.5-9B-4bit` revision `8b2b98c`. The runs of 2026-12-01 to 2026-12-03 used `feat/split-retry` at the commit that added each fix, ending at `ebd4082` for the chosen fix. Real-call outputs stay in the private dataset.

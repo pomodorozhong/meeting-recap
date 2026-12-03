@@ -1,9 +1,10 @@
 """Step 1 of the recap setup search: recap every input under one candidate fix for the cut-off and the loop.
 
 Plan: docs/experiments/2026-12-01-recap-setups-by-budget.md (step 1). The recap model is Qwen3.5 9B, pinned as in
-the pipeline, with thinking off and greedy decoding; only the fix changes between runs.
+the pipeline, with thinking off and greedy decoding; only the fix changes between runs. --model picks one of the
+other pinned candidates instead (still thinking off and greedy), to check a fix on them; give each model its own OUT.
 
-    uv run --project experiments/recap-setups experiments/recap-setups/run.py REAL AUDIO8 OUT --fix NAME
+    uv run --project experiments/recap-setups experiments/recap-setups/run.py REAL AUDIO8 OUT --fix NAME [--model M]
 
 REAL is the folder of the 16 saved real-call pipeline outputs (one <call>/ folder each, with turns.json,
 speakers.json, lines.json, asr.json and diarization.json), kept outside the repository. AUDIO8 is the Audio8
@@ -31,10 +32,20 @@ import lines as transcript
 
 MODEL_REPO = "mlx-community/Qwen3.5-9B-4bit"  # the pipeline's recap model (pins.py)
 MODEL_REVISION = "8b2b98c00a6b4d291155e4890773ca8f769aee53"
+# name -> (repository, revision, loader): the pipeline's model first, then the plan's other candidates, pinned as in
+# experiments/small-recap-models/run.py (the test checks the copies match).
+MODELS = {
+    "qwen3.5-9b": (MODEL_REPO, MODEL_REVISION, "mlx-lm"),
+    "gemma4-e2b": ("lmstudio-community/gemma-4-E2B-it-MLX-4bit", "31512dab743c73974a99795270031a6f85072d94", "mlx-lm"),
+    "lfm3-1.7b": ("LiquidAI/LFM3-1.7B-MLX-4bit", "91f34088d6946482cbcae11b85d4657093618c34", "mlx-vlm"),
+    "spark-x2.6-4b": ("mlx-community/Spark-X2.6-4B-OptiQ-4bit", "6d83e911abefcbbb9c7c595e6517264f36db03dd", "mlx-lm"),
+}
+DEFAULT_MODEL = "qwen3.5-9b"
 MAX_TOKENS = 4096  # the pipeline's output cap
 CAP_TOKENS = 8192  # cap-8k
 ITEM_LIMIT = 5  # item-limit: at most this many items per section in each chunk's notes
 LOOP_REPEATS = 10  # loop-stop: stop a reply once one evidence timestamp appears this many times in a row
+SPLIT_DEPTH = 2  # split-retry: halve an unreadable chunk at most this many times (down to quarters)
 SECTIONS = ("topics", "decisions", "action_items", "proposals", "open_questions")
 
 # The three cells of the Audio8 reruns where Turbo's two long english-audit lines made the recap loop (#115).
@@ -52,6 +63,12 @@ FIXES = {
     "segments": "one transcript line per recognizer segment (the pipeline's --keep-asr-segments)",
     "split-lines": f"lines over {transcript.SPLIT_CHARACTERS} characters split at sentence ends",
     "loop-stop": f"a reply stopped after {LOOP_REPEATS} repeats of one evidence timestamp, its JSON closed after it",
+    "split-retry": f"a chunk whose extract reply can't be read is split in half and each half extracted again, "
+                   f"down to {2 ** SPLIT_DEPTH} pieces",
+    "line-ids": "each transcript line numbered (L1, L2, ...) and cited by its number, which code maps to the line's "
+                "timestamp, so a citation can't fall between lines",
+    "salvage": "an extract reply that still can't be read (after split-retry, when combined) keeps the items that "
+               "can be read on their own; the broken ones are dropped and counted",
 }
 
 # Copied from the pipeline (pipeline.py) so this folder stands alone; the test checks the copies still match.
@@ -75,16 +92,46 @@ RULES = """規則：
 ITEM_LIMIT_RULE = f"- 每一類（topics 以外）最多列出 {ITEM_LIMIT} 項，只保留最重要的。\n"
 RULES_ITEM_LIMIT = RULES.replace("- 只輸出一個 JSON 物件", ITEM_LIMIT_RULE + "- 只輸出一個 JSON 物件")
 
+# line-ids changes only the evidence rule and the schema's evidence example, in every prompt.
+EVIDENCE_RULE = "- 每個項目的 evidence 列出支持它的逐字稿行首時間戳（HH:MM:SS），必須是逐字稿中實際出現的時間戳。"
+LINE_ID_RULE = "- 每個項目的 evidence 列出支持它的逐字稿行號（行首的 L 編號，如 L12），必須是逐字稿中實際出現的行號。"
+SCHEMA_LINE_IDS = SCHEMA.replace('"HH:MM:SS"', '"L12"')
+LINE_ID = re.compile(r"L(\d+)")
 
-def extract_prompt(lines, part=None, parts=None, rules=RULES):
+
+def line_ids(rules):
+    return rules.replace(EVIDENCE_RULE, LINE_ID_RULE)
+
+
+def number_lines(lines):
+    """line-ids: each line as the model sees it, "L<n> " and the line, numbered from 1 over the whole call."""
+    return [f"L{i} {line}" for i, line in enumerate(lines, 1)]
+
+
+def cited_lines(notes, lines):
+    """line-ids: replace each cited line number with that line's timestamp; an unknown number is kept as given, so
+    check_evidence drops and counts it."""
+    for key in SECTIONS:
+        for item in notes[key]:
+            mapped = []
+            for given in item.get("evidence") or []:
+                match = LINE_ID.fullmatch(str(given).strip("[] "))
+                number = int(match.group(1)) if match else 0
+                mapped.append(lines[number - 1][1:9] if 1 <= number <= len(lines) else given)
+            item["evidence"] = mapped
+    return notes
+
+
+def extract_prompt(lines, part=None, parts=None, rules=RULES, schema=SCHEMA):
     where = f"這是會議逐字稿的第 {part}/{parts} 段。" if parts and parts > 1 else "這是一場會議的逐字稿。"
-    return (f"{where}請整理出主題、決議、待辦事項、提議與未解決問題。\n\n{rules}\n{SCHEMA}\n\n"
+    return (f"{where}請整理出主題、決議、待辦事項、提議與未解決問題。\n\n{rules}\n{schema}\n\n"
             "逐字稿：\n" + "\n".join(lines))
 
 
-def merge_prompt(notes):
-    return ("以下是同一場會議各段逐字稿整理出的 JSON 筆記，依時間順序排列。請合併成一份：合併重複項目並保留所有 evidence 時間戳，"
-            "不要新增筆記中沒有的內容。\n\n" + RULES + "\n" + SCHEMA + "\n\n筆記：\n"
+def merge_prompt(notes, rules=RULES, schema=SCHEMA):
+    kept = "行號" if schema is SCHEMA_LINE_IDS else "時間戳"
+    return ("以下是同一場會議各段逐字稿整理出的 JSON 筆記，依時間順序排列。請合併成一份：合併重複項目並保留所有 evidence " + kept + "，"
+            "不要新增筆記中沒有的內容。\n\n" + rules + "\n" + schema + "\n\n筆記：\n"
             + "\n".join(json.dumps(n, ensure_ascii=False) for n in notes))
 
 
@@ -101,6 +148,50 @@ def parse_notes(text):
     if not isinstance(notes, dict):
         raise ValueError("summary model returned JSON that is not an object")
     return {key: [item for item in notes.get(key) or [] if isinstance(item, dict)] for key in SECTIONS}
+
+
+SECTION_START = re.compile(r'"(' + "|".join(SECTIONS) + r')"\s*:\s*\[')
+ITEM_END = re.compile(r"\]?\s*\},?")
+
+
+def salvage_notes(text):
+    """salvage: (notes, items dropped) from a reply json can't read, keeping each item that reads on its own.
+
+    The model writes one item per block: a line that starts with "{" and either ends the item itself or is closed
+    by a later "}" line at the same indent. A block that doesn't parse, or is never closed, is dropped and counted.
+    Raises ValueError when no section can be found or no item survives."""
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    marks = list(SECTION_START.finditer(text))
+    notes, dropped = {key: [] for key in SECTIONS}, 0
+    for i, mark in enumerate(marks):
+        rows = text[mark.end():marks[i + 1].start() if i + 1 < len(marks) else len(text)].split("\n")
+        j = 0
+        while j < len(rows):
+            stripped = rows[j].strip()
+            if not stripped.startswith("{"):
+                j += 1
+                continue
+            indent = len(rows[j]) - len(rows[j].lstrip())
+            if stripped.rstrip(",").endswith("}"):
+                end = j
+            else:
+                end = next((k for k in range(j + 1, len(rows)) if ITEM_END.fullmatch(rows[k].strip())
+                            and len(rows[k]) - len(rows[k].lstrip()) == indent), None)
+            if end is None:  # cut off before the item closed
+                dropped += 1
+                break
+            try:
+                item = json.loads("\n".join(rows[j:end + 1]).strip().rstrip(","))
+            except json.JSONDecodeError:
+                item = None
+            if isinstance(item, dict):
+                notes[mark.group(1)].append(item)
+            else:
+                dropped += 1
+            j = end + 1
+    if not any(notes.values()):
+        raise ValueError("summary model returned no readable item")
+    return notes, dropped
 
 
 def check_evidence(notes, lines):
@@ -158,7 +249,7 @@ def parse_fix(name):
     return parts
 
 
-STAMP = re.compile(r'"(\d\d:\d\d:\d\d)"')
+STAMP = re.compile(r'"(\d\d:\d\d:\d\d|L\d+)"')  # a timestamp, or a line number under line-ids
 
 
 def loop_start(reply, repeats=LOOP_REPEATS):
@@ -311,30 +402,46 @@ def source_digests(folder):
 
 
 class Model:
-    """The pinned recap model through mlx-lm, greedy, thinking off. Tests replace it with a fake."""
+    """One pinned recap model through mlx-lm or mlx-vlm, greedy, thinking off. Tests replace it with a fake."""
 
-    def __init__(self):
+    def __init__(self, name=DEFAULT_MODEL):
         from huggingface_hub import snapshot_download
-        from mlx_lm import load
 
-        path = snapshot_download(repo_id=MODEL_REPO, revision=MODEL_REVISION)
-        if Path(path).name != MODEL_REVISION:
-            raise ValueError(f"{MODEL_REPO} snapshot {Path(path).name} does not match the pinned {MODEL_REVISION}")
-        self.model, self.tokenizer = load(path)  # never trust_remote_code: repository code is not run
+        self.repo, self.revision, self.loader = MODELS[name]
+        path = snapshot_download(repo_id=self.repo, revision=self.revision)
+        if Path(path).name != self.revision:
+            raise ValueError(f"{self.repo} snapshot {Path(path).name} does not match the pinned {self.revision}")
+        # never trust_remote_code: repository code is not run
+        if self.loader == "mlx-lm":
+            from mlx_lm import load
+
+            self.model, self.tokenizer = load(path)
+            self.processor = None
+        else:
+            from mlx_vlm import load
+
+            self.model, self.processor = load(path)
+            self.tokenizer = getattr(self.processor, "tokenizer", self.processor)
 
     def render(self, prompt):
         return self.tokenizer.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True,
                                                   enable_thinking=False, tokenize=False)
 
     def count(self, text):
-        return len(self.tokenizer.encode(text))
+        return len(self.tokenizer.encode(text, add_special_tokens=False))
 
     def generate(self, text, max_tokens, stop=None):
         """Returns (reply, tokens generated, whether `stop` ended it). `stop(reply)` is asked every 16 tokens."""
-        from mlx_lm import stream_generate
+        if self.loader == "mlx-lm":
+            from mlx_lm import stream_generate
 
+            stream = stream_generate(self.model, self.tokenizer, prompt=text, max_tokens=max_tokens)
+        else:
+            from mlx_vlm import stream_generate
+
+            stream = stream_generate(self.model, self.processor, text, max_tokens=max_tokens, temperature=0.0)
         reply, generated = "", 0
-        for response in stream_generate(self.model, self.tokenizer, prompt=text, max_tokens=max_tokens):
+        for response in stream:
             reply += response.text
             generated = response.generation_tokens
             if stop and generated % 16 == 0 and stop(reply):
@@ -357,13 +464,19 @@ def item_count(notes):
     return sum(len(notes[key]) for key in SECTIONS)
 
 
-def recap(lines, model, fixes):
+def recap(lines, model, fixes, name=DEFAULT_MODEL):
     """Recap one transcript under the fixes. Returns (run record, notes or None when the reply can't be read)."""
     max_tokens = CAP_TOKENS if "cap-8k" in fixes else MAX_TOKENS
     rules = RULES_ITEM_LIMIT if "item-limit" in fixes else RULES
+    numbered = "line-ids" in fixes
+    schema = SCHEMA_LINE_IDS if numbered else SCHEMA
+    merge_rules = line_ids(RULES) if numbered else RULES
+    rules = line_ids(rules) if numbered else rules
     stop = (lambda reply: loop_start(reply) is not None) if "loop-stop" in fixes else None
-    parts = transcript.chunks(lines)
-    record = {"model": MODEL_REPO, "model_revision": MODEL_REVISION, "decoding": "greedy", "thinking": False,
+    parts = transcript.chunks(number_lines(lines) if numbered else lines)
+    repo, revision, loader = MODELS[name]
+    record = {"model": repo, "model_revision": revision, "model_name": name, "loader": loader,
+              "decoding": "greedy", "thinking": False,
               "max_tokens": max_tokens, "chunk_characters": transcript.CHUNK_CHARACTERS, "chunks": len(parts),
               "lines": len(lines)}
     model.reset_peak()
@@ -381,20 +494,54 @@ def recap(lines, model, fixes):
         replies.append(entry)
         return reply
 
+    def extract(part, number, depth=0):
+        """The chunk's notes; with split-retry, an unreadable reply makes each half of the chunk be asked again;
+        with salvage, a reply still unreadable keeps the items that read on their own."""
+        reply = ask("extract" if depth == 0 else f"extract-split-{depth}",
+                    extract_prompt(part, number, len(parts), rules, schema))
+        try:
+            return [parse_notes(reply)]
+        except ValueError:
+            if "split-retry" in fixes and depth < SPLIT_DEPTH and len(part) >= 2:
+                middle = len(part) // 2
+                return extract(part[:middle], number, depth + 1) + extract(part[middle:], number, depth + 1)
+            if "salvage" not in fixes:
+                raise
+        notes, dropped = salvage_notes(reply)
+        replies[-1].update(salvaged=True, salvage_items_dropped=dropped)
+        return [parse_notes(json.dumps(notes))]
+
     try:
-        notes = [parse_notes(ask("extract", extract_prompt(part, i + 1, len(parts), rules)))
-                 for i, part in enumerate(parts)]
+        notes = [n for i, part in enumerate(parts) for n in extract(part, i + 1)]
         if len(notes) > 1:
-            notes = [code_merge(notes) if "code-merge" in fixes else parse_notes(ask("merge", merge_prompt(notes)))]
-        final = notes[0]
+            notes = [code_merge(notes) if "code-merge" in fixes
+                     else parse_notes(ask("merge", merge_prompt(notes, merge_rules, schema)))]
+        final = cited_lines(notes[0], lines) if numbered else notes[0]
         record.update(status="done", items=item_count(final), evidence=check_evidence(final, lines))
     except ValueError as error:  # an unreadable reply is a result to report, not a crash
         record.update(status="failed", reason=str(error))
         final = None
     record.update(seconds=time.time() - started, mlx_peak_bytes=model.peak_bytes(),
                   loops_stopped=sum(bool(r.get("loop_stopped")) for r in replies),
+                  splits=sum(r["kind"].startswith("extract-split") for r in replies) // 2,
+                  salvaged=sum(bool(r.get("salvaged")) for r in replies),
+                  salvage_items_dropped=sum(r.get("salvage_items_dropped", 0) for r in replies),
                   cut_at_cap=sum(r["reply_tokens"] >= max_tokens for r in replies), replies=replies)
     return record, final
+
+
+def check_model(out, name, write):
+    """OUT holds one model's recaps: refuse another model, so run names never mix models. Recaps without a
+    model.json are the default model's."""
+    path = out / "model.json"
+    saved = json.loads(path.read_text())["model"] if path.is_file() else None
+    if saved is None and any(out.glob("*/*/run.json")):
+        saved = DEFAULT_MODEL
+    if saved is not None and saved != name:
+        raise ValueError(f"OUT holds {saved}'s recaps; use another OUT for {name}")
+    if saved is None and write and name != DEFAULT_MODEL:
+        out.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"model": name}) + "\n")
 
 
 def inside_git(path):
@@ -407,6 +554,8 @@ def main(argv=None, model_class=Model, convert=None):
     parser.add_argument("audio8", type=Path, help="the Audio8 reruns' output folder")
     parser.add_argument("out", type=Path, help="a folder outside Git")
     parser.add_argument("--fix", default="baseline", help="baseline, or fixes joined by + from: " + ", ".join(FIXES))
+    parser.add_argument("--model", default=DEFAULT_MODEL, choices=MODELS,
+                        help="the recap model (default: the pipeline's); give each model its own OUT")
     parser.add_argument("--inputs", help="comma-separated input names to run (default: all)")
     parser.add_argument("--force", action="store_true", help="rerun inputs that already have a run.json")
     parser.add_argument("--todo", action="store_true", help="print the inputs this run would recap, then stop")
@@ -442,6 +591,7 @@ def main(argv=None, model_class=Model, convert=None):
         return
 
     try:
+        check_model(args.out, args.model, write=not args.todo)
         check_real_inputs(args.out, all_found, write=not args.todo)
     except ValueError as error:
         parser.error(str(error))
@@ -456,7 +606,7 @@ def main(argv=None, model_class=Model, convert=None):
             prepared[name] = build_lines(kind, folder, fixes, convert)
         except ValueError as error:
             parser.error(str(error))
-    model = model_class() if todo else None
+    model = model_class(args.model) if todo else None
     for name, (kind, folder) in found.items():
         if name not in todo:
             print(f"{name} {args.fix}: already done, skipping (--force reruns it)")
@@ -468,7 +618,7 @@ def main(argv=None, model_class=Model, convert=None):
             (run_folder / stale).unlink(missing_ok=True)
         data = json.dumps(lines, ensure_ascii=False, indent=1).encode() + b"\n"
         (run_folder / "lines.json").write_bytes(data)
-        record, notes = recap(lines, model, fixes)
+        record, notes = recap(lines, model, fixes, args.model)
         record = {"input": name, "kind": kind, "fix": args.fix, "fixes": {f: FIXES[f] for f in fixes},
                   "sources": source_digests(folder), "lines_sha256": sha256(data), **record}
         if notes is not None:

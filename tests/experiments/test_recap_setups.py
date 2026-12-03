@@ -28,6 +28,7 @@ run = load("experiments/recap-setups/run.py", "recap_setups_run")
 scores = load("experiments/recap-setups/scores.py", "recap_setups_scores")
 pipeline = load("experiments/pipelines/whisper-sortformer/pipeline.py", "pipeline_for_recap_setups")
 pins = load("experiments/pipelines/whisper-sortformer/pins.py", "pins_for_recap_setups")
+small = load("experiments/small-recap-models/run.py", "small_recap_run_for_recap_setups")
 
 NOTES = {"topics": [{"title": "t", "summary": "s", "evidence": ["00:00:00"]}],
          "decisions": [{"text": "d", "evidence": ["00:00:05"]}],
@@ -48,7 +49,8 @@ class FakeModel:
     instances = []
     replies = None  # a list of replies to give in turn; else NOTES as JSON
 
-    def __init__(self):
+    def __init__(self, name=None):
+        self.name = name
         self.prompts = []
         FakeModel.instances.append(self)
 
@@ -109,6 +111,8 @@ class CopiesMatchPipeline(unittest.TestCase):
         self.assertEqual(run.extract_prompt(text), pipeline.extract_prompt(text))
         self.assertEqual(run.merge_prompt([NOTES]), pipeline.merge_prompt([NOTES]))
         self.assertEqual((run.MODEL_REPO, run.MODEL_REVISION), (pins.SUMMARY_REPO, pins.SUMMARY_REVISION))
+        self.assertEqual(run.MODELS[run.DEFAULT_MODEL][:2], (run.MODEL_REPO, run.MODEL_REVISION))
+        self.assertEqual(run.MODELS, {name: small.MODELS[name] for name in run.MODELS})
         notes = run.parse_notes("```json\n" + json.dumps(NOTES) + "\n```")
         self.assertEqual(notes, pipeline.parse_notes(json.dumps(NOTES)))
         self.assertEqual(run.summary_markdown(notes), pipeline.summary_markdown(notes))
@@ -204,6 +208,9 @@ class EndToEnd(unittest.TestCase):
             record = json.loads((out / "real-01" / "loop-stop" / "run.json").read_text())
             self.assertEqual((record["status"], record["loops_stopped"], record["items"]), ("done", 1, 1))
             self.assertEqual(record["sources"]["lines.json"], run.sha256((real / "call-1" / "lines.json").read_bytes()))
+            # The memory rule reads the whole process's peak from /usr/bin/time -l: the baseline's is under 9 GB.
+            (out / "baseline.time").write_text("  12.50 real  1.00 user  0.50 sys\n  8643924528  peak memory footprint\n")
+            (out / "loop-stop.time").write_text("  12.50 real\n  9100000000  peak memory footprint\n")
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 scores.main(out)
@@ -212,6 +219,8 @@ class EndToEnd(unittest.TestCase):
             self.assertTrue(baseline["passes"])
             self.assertEqual(baseline["completed"], 5)
             self.assertFalse(loop["passes"])
+            self.assertFalse(loop["rule"]["under_memory_limit"])  # the MLX peak (7 GB here) no longer decides it
+            self.assertEqual(baseline["peak_footprint_bytes"], 8643924528)
             self.assertEqual(loop["missing_inputs"], sorted(run.CELLS))
             self.assertEqual(loop["inputs_losing_items"], {"real-01": 0.5, "real-02": 1.0})
             self.assertEqual(result["passing_simplest_first"], [])
@@ -224,6 +233,118 @@ class EndToEnd(unittest.TestCase):
                 with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as error:
                     self.run_main(str(real), str(audio8), str(out), *argv)
                 self.assertIn("REAL's calls differ", error.getvalue())
+
+    def test_split_retry(self):
+        text = [f"[00:00:{i:02d}] Speaker A: line {i}" for i in range(8)]
+        good = json.dumps(NOTES)
+        # The whole chunk and then its first half can't be read; the quarters and the second half can.
+        FakeModel.replies = ["not json", "still not", good, good, good]
+        model = FakeModel()
+        record, notes = run.recap(text, model, ["code-merge", "split-retry"])
+        self.assertEqual((record["status"], record["splits"]), ("done", 2))
+        self.assertEqual([r["kind"] for r in record["replies"]],
+                         ["extract", "extract-split-1", "extract-split-2", "extract-split-2", "extract-split-1"])
+        asked = [prompt for prompt, _ in model.prompts]
+        self.assertIn("line 0", asked[2])
+        self.assertNotIn("line 2", asked[2])
+        self.assertIn("line 4", asked[4])
+        self.assertNotIn("line 3", asked[4])
+        self.assertEqual(len(notes["topics"]), 1)  # the pieces' notes are merged like chunks'; code-merge joins repeats
+        # Without the fix, or past the depth, an unreadable chunk still fails the recap.
+        FakeModel.replies = ["not json"]
+        self.assertEqual(run.recap(text, FakeModel(), [])[0]["status"], "failed")
+        FakeModel.replies = ["bad"] * 7
+        record, _ = run.recap(text, FakeModel(), ["split-retry"])
+        self.assertEqual((record["status"], len(record["replies"])), ("failed", 3))
+        FakeModel.replies = None
+
+    def test_salvage(self):
+        # Shaped like real-12's replies: a stray quote and a missing comma in one item, an unclosed string in
+        # another, and a reply cut off inside an item.
+        broken = """{
+  "topics": [
+    {
+      "title": "好的",
+      "evidence": ["L1"]
+    },
+    {
+      "title": "架構"圖奇"架構"
+      "summary": "x",
+      "evidence": ["L2"]
+    },
+    {
+      "title": "沒有結尾
+      "evidence": ["L3"]
+    }
+  ],
+  "decisions": [],
+  "proposals": [
+    {"text": "一行的項目", "evidence": ["L4"]},
+    {
+      "text": "cut off here", "evidence": ["L5\""""
+        with self.assertRaises(ValueError):
+            run.parse_notes(broken)
+        notes, dropped = run.salvage_notes(broken)
+        self.assertEqual(dropped, 3)
+        self.assertEqual(notes["topics"], [{"title": "好的", "evidence": ["L1"]}])
+        self.assertEqual(notes["proposals"], [{"text": "一行的項目", "evidence": ["L4"]}])
+        with self.assertRaises(ValueError):
+            run.salvage_notes("not json at all")
+        # In a recap, salvage runs only once split-retry has nothing left to split.
+        text = [f"[00:00:{i:02d}] Speaker A: line {i}" for i in range(8)]
+        FakeModel.replies = [broken]
+        record, notes = run.recap(text, FakeModel(), ["line-ids", "salvage"])
+        self.assertEqual((record["status"], record["salvaged"], record["salvage_items_dropped"]), ("done", 1, 3))
+        self.assertEqual(notes["topics"][0]["evidence"], ["00:00:00"])
+        FakeModel.replies = [broken] * 3 + [json.dumps(NOTES)] * 2
+        record, _ = run.recap(text, FakeModel(), ["code-merge", "split-retry", "salvage"])
+        self.assertEqual([(r["kind"], bool(r.get("salvaged"))) for r in record["replies"]],
+                         [("extract", False), ("extract-split-1", False), ("extract-split-2", True),
+                          ("extract-split-2", False), ("extract-split-1", False)])
+        FakeModel.replies = None
+
+    def test_one_model_per_out(self):
+        with tempfile.TemporaryDirectory() as temp:
+            real, audio8 = make_inputs(Path(temp))
+            out = Path(temp) / "out"
+            FakeModel.instances = []
+            self.run_main(str(real), str(audio8), str(out), "--model", "gemma4-e2b", "--inputs", "real-01")
+            self.assertEqual(FakeModel.instances[-1].name, "gemma4-e2b")
+            record = json.loads((out / "real-01" / "baseline" / "run.json").read_text())
+            self.assertEqual((record["model_name"], record["model"]), ("gemma4-e2b", run.MODELS["gemma4-e2b"][0]))
+            for other in ("qwen3.5-9b", "lfm3-1.7b"):
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as error:
+                    self.run_main(str(real), str(audio8), str(out), "--model", other)
+                self.assertIn("use another OUT", error.getvalue())
+            qwen = Path(temp) / "qwen"
+            self.run_main(str(real), str(audio8), str(qwen), "--inputs", "real-01")
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                self.run_main(str(real), str(audio8), str(qwen), "--model", "spark-x2.6-4b")
+
+    def test_line_ids(self):
+        self.assertIn(run.EVIDENCE_RULE, run.RULES)
+        self.assertNotEqual(run.line_ids(run.RULES), run.RULES)
+        self.assertIn(run.LINE_ID_RULE, run.line_ids(run.RULES_ITEM_LIMIT))
+        self.assertNotIn("HH:MM:SS", run.SCHEMA_LINE_IDS)
+        text = [f"[00:00:{i:02d}] Speaker A: line {i}" for i in range(0, 40, 5)]
+        cited = {"topics": [{"title": "t", "summary": "s", "evidence": ["L2", "L9", "00:00:05"]}],
+                 "decisions": [{"text": "d", "evidence": ["[L8]"]}],
+                 "action_items": [], "proposals": [], "open_questions": []}
+        FakeModel.replies = [json.dumps(cited)]
+        model = FakeModel()
+        record, notes = run.recap(text, model, ["line-ids"])
+        prompt = model.prompts[0][0]
+        self.assertIn("L1 [00:00:00] Speaker A: line 0", prompt)
+        self.assertIn(run.LINE_ID_RULE, prompt)
+        self.assertNotIn(run.EVIDENCE_RULE, prompt)
+        # L2 and L8 map to their lines' times; L9 is past the last line and is dropped; a timestamp that starts a
+        # line still counts, as without the fix.
+        self.assertEqual(notes["topics"][0]["evidence"], ["00:00:05"])
+        self.assertEqual(notes["decisions"][0]["evidence"], ["00:00:35"])
+        self.assertEqual(record["evidence"], {"evidence_dropped": 1, "items_without_evidence": 0})
+        # The loop check sees repeated line numbers too.
+        self.assertIsNotNone(run.loop_start('"evidence": [' + ", ".join(['"L3"'] * 12)))
+        FakeModel.replies = None
 
     def test_merge_and_cap(self):
         with tempfile.TemporaryDirectory() as temp:

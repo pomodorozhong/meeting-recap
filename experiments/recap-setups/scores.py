@@ -46,6 +46,7 @@ def entry(run, summary):
             "items": run.get("items"), "evidence": run.get("evidence"),
             "reply_tokens": [r["reply_tokens"] for r in run["replies"]],
             "loops_stopped": run.get("loops_stopped", 0), "cut_at_cap": run.get("cut_at_cap", 0),
+            "salvaged": run.get("salvaged", 0), "salvage_items_dropped": run.get("salvage_items_dropped", 0),
             "summary_sha256": hashlib.sha256(summary.read_bytes()).hexdigest() if summary.is_file() else None}
 
 

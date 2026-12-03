@@ -258,6 +258,51 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual((record["status"], len(record["replies"])), ("failed", 3))
         FakeModel.replies = None
 
+    def test_salvage(self):
+        # Shaped like real-12's replies: a stray quote and a missing comma in one item, an unclosed string in
+        # another, and a reply cut off inside an item.
+        broken = """{
+  "topics": [
+    {
+      "title": "好的",
+      "evidence": ["L1"]
+    },
+    {
+      "title": "架構"圖奇"架構"
+      "summary": "x",
+      "evidence": ["L2"]
+    },
+    {
+      "title": "沒有結尾
+      "evidence": ["L3"]
+    }
+  ],
+  "decisions": [],
+  "proposals": [
+    {"text": "一行的項目", "evidence": ["L4"]},
+    {
+      "text": "cut off here", "evidence": ["L5\""""
+        with self.assertRaises(ValueError):
+            run.parse_notes(broken)
+        notes, dropped = run.salvage_notes(broken)
+        self.assertEqual(dropped, 3)
+        self.assertEqual(notes["topics"], [{"title": "好的", "evidence": ["L1"]}])
+        self.assertEqual(notes["proposals"], [{"text": "一行的項目", "evidence": ["L4"]}])
+        with self.assertRaises(ValueError):
+            run.salvage_notes("not json at all")
+        # In a recap, salvage runs only once split-retry has nothing left to split.
+        text = [f"[00:00:{i:02d}] Speaker A: line {i}" for i in range(8)]
+        FakeModel.replies = [broken]
+        record, notes = run.recap(text, FakeModel(), ["line-ids", "salvage"])
+        self.assertEqual((record["status"], record["salvaged"], record["salvage_items_dropped"]), ("done", 1, 3))
+        self.assertEqual(notes["topics"][0]["evidence"], ["00:00:00"])
+        FakeModel.replies = [broken] * 3 + [json.dumps(NOTES)] * 2
+        record, _ = run.recap(text, FakeModel(), ["code-merge", "split-retry", "salvage"])
+        self.assertEqual([(r["kind"], bool(r.get("salvaged"))) for r in record["replies"]],
+                         [("extract", False), ("extract-split-1", False), ("extract-split-2", True),
+                          ("extract-split-2", False), ("extract-split-1", False)])
+        FakeModel.replies = None
+
     def test_one_model_per_out(self):
         with tempfile.TemporaryDirectory() as temp:
             real, audio8 = make_inputs(Path(temp))

@@ -67,6 +67,8 @@ FIXES = {
                    f"down to {2 ** SPLIT_DEPTH} pieces",
     "line-ids": "each transcript line numbered (L1, L2, ...) and cited by its number, which code maps to the line's "
                 "timestamp, so a citation can't fall between lines",
+    "salvage": "an extract reply that still can't be read (after split-retry, when combined) keeps the items that "
+               "can be read on their own; the broken ones are dropped and counted",
 }
 
 # Copied from the pipeline (pipeline.py) so this folder stands alone; the test checks the copies still match.
@@ -146,6 +148,50 @@ def parse_notes(text):
     if not isinstance(notes, dict):
         raise ValueError("summary model returned JSON that is not an object")
     return {key: [item for item in notes.get(key) or [] if isinstance(item, dict)] for key in SECTIONS}
+
+
+SECTION_START = re.compile(r'"(' + "|".join(SECTIONS) + r')"\s*:\s*\[')
+ITEM_END = re.compile(r"\]?\s*\},?")
+
+
+def salvage_notes(text):
+    """salvage: (notes, items dropped) from a reply json can't read, keeping each item that reads on its own.
+
+    The model writes one item per block: a line that starts with "{" and either ends the item itself or is closed
+    by a later "}" line at the same indent. A block that doesn't parse, or is never closed, is dropped and counted.
+    Raises ValueError when no section can be found or no item survives."""
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    marks = list(SECTION_START.finditer(text))
+    notes, dropped = {key: [] for key in SECTIONS}, 0
+    for i, mark in enumerate(marks):
+        rows = text[mark.end():marks[i + 1].start() if i + 1 < len(marks) else len(text)].split("\n")
+        j = 0
+        while j < len(rows):
+            stripped = rows[j].strip()
+            if not stripped.startswith("{"):
+                j += 1
+                continue
+            indent = len(rows[j]) - len(rows[j].lstrip())
+            if stripped.rstrip(",").endswith("}"):
+                end = j
+            else:
+                end = next((k for k in range(j + 1, len(rows)) if ITEM_END.fullmatch(rows[k].strip())
+                            and len(rows[k]) - len(rows[k].lstrip()) == indent), None)
+            if end is None:  # cut off before the item closed
+                dropped += 1
+                break
+            try:
+                item = json.loads("\n".join(rows[j:end + 1]).strip().rstrip(","))
+            except json.JSONDecodeError:
+                item = None
+            if isinstance(item, dict):
+                notes[mark.group(1)].append(item)
+            else:
+                dropped += 1
+            j = end + 1
+    if not any(notes.values()):
+        raise ValueError("summary model returned no readable item")
+    return notes, dropped
 
 
 def check_evidence(notes, lines):
@@ -449,15 +495,21 @@ def recap(lines, model, fixes, name=DEFAULT_MODEL):
         return reply
 
     def extract(part, number, depth=0):
-        """The chunk's notes; with split-retry, an unreadable reply makes each half of the chunk be asked again."""
+        """The chunk's notes; with split-retry, an unreadable reply makes each half of the chunk be asked again;
+        with salvage, a reply still unreadable keeps the items that read on their own."""
+        reply = ask("extract" if depth == 0 else f"extract-split-{depth}",
+                    extract_prompt(part, number, len(parts), rules, schema))
         try:
-            return [parse_notes(ask("extract" if depth == 0 else f"extract-split-{depth}",
-                                    extract_prompt(part, number, len(parts), rules, schema)))]
+            return [parse_notes(reply)]
         except ValueError:
-            if "split-retry" not in fixes or depth >= SPLIT_DEPTH or len(part) < 2:
+            if "split-retry" in fixes and depth < SPLIT_DEPTH and len(part) >= 2:
+                middle = len(part) // 2
+                return extract(part[:middle], number, depth + 1) + extract(part[middle:], number, depth + 1)
+            if "salvage" not in fixes:
                 raise
-        middle = len(part) // 2
-        return extract(part[:middle], number, depth + 1) + extract(part[middle:], number, depth + 1)
+        notes, dropped = salvage_notes(reply)
+        replies[-1].update(salvaged=True, salvage_items_dropped=dropped)
+        return [parse_notes(json.dumps(notes))]
 
     try:
         notes = [n for i, part in enumerate(parts) for n in extract(part, i + 1)]
@@ -472,6 +524,8 @@ def recap(lines, model, fixes, name=DEFAULT_MODEL):
     record.update(seconds=time.time() - started, mlx_peak_bytes=model.peak_bytes(),
                   loops_stopped=sum(bool(r.get("loop_stopped")) for r in replies),
                   splits=sum(r["kind"].startswith("extract-split") for r in replies) // 2,
+                  salvaged=sum(bool(r.get("salvaged")) for r in replies),
+                  salvage_items_dropped=sum(r.get("salvage_items_dropped", 0) for r in replies),
                   cut_at_cap=sum(r["reply_tokens"] >= max_tokens for r in replies), replies=replies)
     return record, final
 

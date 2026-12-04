@@ -1,11 +1,12 @@
 """Transcribe the synthetic collection's fourteen scripted calls with Qwen3-ASR and its forced aligner (#113).
 
 Usage: uv run --locked --project experiments/qwen3-asr python experiments/qwen3-asr/run.py
-           FIXTURES RUNS --language declared|auto
+           FIXTURES RUNS --language declared|auto [--model 1.7b|0.6b]
 FIXTURES is the verified collection from experiments/synthetic-call/collection.py. Each call is written to
 RUNS/<call>/asr.json, in the shape score_transcripts.py reads and with word timestamps in the shape the pipeline's
 attach step reads. Calls whose report already exists are skipped. Run setup.sh once first: this runs offline, from
-the pinned snapshots only. Plan and results: docs/experiments/2026-12-01-qwen3-asr-synthetic.md.
+the pinned snapshots only. Plan and results: docs/experiments/2026-12-01-qwen3-asr-synthetic.md, and for the 0.6B
+model docs/experiments/2026-12-04-qwen3-asr-0.6b-synthetic.md.
 """
 import argparse
 import hashlib
@@ -16,7 +17,9 @@ import time
 
 HERE = Path(__file__).resolve().parent
 SYNTHETIC = HERE.parent / "synthetic-call"
-MODEL = {"repository": "Qwen/Qwen3-ASR-1.7B", "revision": "7278e1e70fe206f11671096ffdd38061171dd6e5"}
+MODELS = {"1.7b": {"repository": "Qwen/Qwen3-ASR-1.7B", "revision": "7278e1e70fe206f11671096ffdd38061171dd6e5"},
+          "0.6b": {"repository": "Qwen/Qwen3-ASR-0.6B", "revision": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0"}}
+MODEL = MODELS["1.7b"]
 ALIGNER = {"repository": "Qwen/Qwen3-ForcedAligner-0.6B", "revision": "c7cbfc2048c462b0d63a45797104fc9db3ad62b7"}
 # The package downloads only these files; the same patterns keep the pinned snapshots to what it loads.
 PATTERNS = ["*.json", "*.safetensors", "*.txt", "*.model"]
@@ -86,7 +89,7 @@ def report(result, language_id, language):
                          "language": LANGUAGES[language] if language_id == "declared" else None}}
 
 
-def transcribe(fixtures, runs, language_id):
+def transcribe(fixtures, runs, language_id, model="1.7b"):
     verify(fixtures)
     pending = [name for name in SCRIPTS if not (runs / name / "asr.json").exists()]
     if not pending:
@@ -97,7 +100,8 @@ def transcribe(fixtures, runs, language_id):
     import soundfile as sf
     from mlx_qwen3_asr import ForcedAligner, transcribe as qwen
 
-    model_path, aligner_path = snapshot(MODEL), snapshot(ALIGNER)
+    pin = MODELS[model]
+    model_path, aligner_path = snapshot(pin), snapshot(ALIGNER)
     aligner = ForcedAligner(aligner_path)
     for name in pending:
         script = json.loads((SYNTHETIC / SCRIPTS[name]).read_text())
@@ -111,7 +115,7 @@ def transcribe(fixtures, runs, language_id):
                       language=LANGUAGES[language] if language_id == "declared" else None)
         elapsed = round(time.monotonic() - started, 2)
         payload = {**report(result, language_id, language), "audio_sha256": digest(fixtures / name / "call.wav"),
-                   "script_sha256": digest(SYNTHETIC / SCRIPTS[name]), "model": MODEL, "aligner": ALIGNER,
+                   "script_sha256": digest(SYNTHETIC / SCRIPTS[name]), "model": pin, "aligner": ALIGNER,
                    "audio_seconds": round(len(audio) / RATE, 3), "elapsed_seconds": elapsed,
                    "peak_memory_gb": round(mx.get_peak_memory() / 1e9, 2)}
         (runs / name).mkdir(parents=True, exist_ok=True)
@@ -126,8 +130,9 @@ def main():
     parser.add_argument("fixtures", type=Path, metavar="FIXTURES")
     parser.add_argument("runs", type=Path, metavar="RUNS")
     parser.add_argument("--language", choices=("declared", "auto"), required=True)
+    parser.add_argument("--model", choices=MODELS, default="1.7b")
     args = parser.parse_args()
-    transcribe(args.fixtures, args.runs, args.language)
+    transcribe(args.fixtures, args.runs, args.language, args.model)
 
 
 if __name__ == "__main__":

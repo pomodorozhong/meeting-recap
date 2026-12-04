@@ -102,6 +102,24 @@ class Runner(unittest.TestCase):
             self.assertEqual(saved["peak_memory_gb"], 3.0)
         self.assertEqual(transcribe.call_args.kwargs["model"], run.MODEL["revision"])
 
+    def test_the_smaller_model_is_loaded_and_recorded_when_chosen(self):
+        import numpy as np
+
+        fixtures, runs = self.root / "fixtures", self.root / "runs"
+        transcribe = Mock(side_effect=lambda audio, **options: result())
+        fakes = {"mlx.core": SimpleNamespace(reset_peak_memory=Mock(), get_peak_memory=lambda: 1e9),
+                 "soundfile": SimpleNamespace(read=lambda path, dtype: (np.zeros(16000, "float32"), 16000)),
+                 "mlx_qwen3_asr": SimpleNamespace(ForcedAligner=Mock(), transcribe=transcribe)}
+        fakes["mlx"] = SimpleNamespace(core=fakes["mlx.core"])
+        with patch.object(run, "verify"), patch.object(run, "digest", return_value="0"), \
+                patch.object(run, "snapshot", side_effect=lambda pin: pin["revision"]), \
+                patch.dict(sys.modules, fakes), contextlib.redirect_stdout(io.StringIO()):
+            run.transcribe(fixtures, runs, "auto", "0.6b")
+        self.assertEqual(transcribe.call_args.kwargs["model"], run.MODELS["0.6b"]["revision"])
+        saved = json.loads((runs / "script" / "asr.json").read_text())
+        self.assertEqual(saved["model"]["repository"], "Qwen/Qwen3-ASR-0.6B")
+        self.assertEqual(run.MODEL, run.MODELS["1.7b"])
+
 
 if __name__ == "__main__":
     unittest.main()

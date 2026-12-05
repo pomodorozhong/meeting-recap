@@ -10,7 +10,8 @@
 # the pipeline with Turbo and Who in the call's spoken language (stopping after the transcript) into
 # OUT/<call>/turbo-q4-who/, then each of SETTINGS below on that transcript, each in its own process under
 # /usr/bin/time -l, into OUT/<call>/recaps/<model>@<setting>/, with step 1's chosen fix as step 2 uses it. Finished
-# transcripts and recaps are skipped, so a stopped run can be started again. Grading is a separate, manual step.
+# transcripts and recaps are skipped, so a stopped run can be started again; a call with an empty transcript gets no
+# recaps. Grading is a separate, manual step.
 set -u
 usage="usage: $0 FIXTURES OUT"
 case "${1:-}" in -h|--help) echo "$usage"; exit 0 ;; esac
@@ -55,6 +56,11 @@ sys.exit(json.load(open(sys.argv[1])).get('transcript', {}).get('status') != 'co
         uv run --locked --project "$pipeline" python "$pipeline/recap.py" run "$folder/call.wav" "$dest" \
             --asr turbo-q4 --diarizer who --language "$language" --no-summary $resume < /dev/null \
             || { echo "== $call: the transcript failed"; failed=1; continue; }
+    fi
+    # The `silence` control has no speech, so its transcript is empty and there is nothing to recap.
+    if "$python" -c "import json, sys; sys.exit(bool(json.load(open(sys.argv[1]))))" "$dest/turns.json"; then
+        echo "== $call: the transcript is empty (no speech); no recaps"
+        continue
     fi
     while read -r model setting; do
         recap=$out/$call/recaps/$model@$setting

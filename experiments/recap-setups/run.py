@@ -43,6 +43,8 @@ MODELS = {
     "spark-x2.6-4b": ("mlx-community/Spark-X2.6-4B-OptiQ-4bit", "6d83e911abefcbbb9c7c595e6517264f36db03dd", "mlx-lm"),
 }
 DEFAULT_MODEL = "qwen3.5-9b"
+# MLX's buffer cache counts in the process's footprint; capped as in the pipeline's pins.py, which says why.
+MLX_CACHE_LIMIT_BYTES = 1_000_000_000
 MAX_TOKENS = 4096  # the pipeline's output cap
 CAP_TOKENS = 8192  # cap-8k
 ITEM_LIMIT = 5  # item-limit: at most this many items per section in each chunk's notes
@@ -529,6 +531,9 @@ class Model:
         path = snapshot_download(repo_id=self.repo, revision=self.revision)
         if Path(path).name != self.revision:
             raise ValueError(f"{self.repo} snapshot {Path(path).name} does not match the pinned {self.revision}")
+        import mlx.core as mx
+
+        mx.set_cache_limit(MLX_CACHE_LIMIT_BYTES)
         # never trust_remote_code: repository code is not run
         if self.loader == "mlx-lm":
             from mlx_lm import load
@@ -700,6 +705,7 @@ def recap(lines, model, fixes, name=DEFAULT_MODEL, setting="off"):
         record.update(status="failed", reason=str(error))
         final = None
     record.update(seconds=time.time() - started, mlx_peak_bytes=model.peak_bytes(),
+                  mlx_cache_limit_bytes=MLX_CACHE_LIMIT_BYTES,
                   loops_stopped=sum(bool(r.get("loop_stopped")) for r in replies),
                   splits=sum(r["kind"].startswith("extract-split") for r in replies) // 2,
                   salvaged=sum(bool(r.get("salvaged")) for r in replies),

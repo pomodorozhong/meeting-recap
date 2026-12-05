@@ -81,6 +81,20 @@ def snapshot(repo, revision):
     return path
 
 
+# MLX keeps freed buffers in a cache that by default may grow to the GPU's recommended working set (12.7 GB on a
+# 16 GB Mac), and the process's memory footprint counts it: uncapped, Turbo's recognition of a 50-minute call peaked at
+# 11.3 GB with 2.8 GB in use. A 1 GB cap brought that to 2.9 GB at the same speed (no cache at all was slower).
+MLX_CACHE_LIMIT_BYTES = 1_000_000_000
+
+
+def limit_mlx_cache():
+    """Cap MLX's buffer cache; call it in each process before a model loads. Returns the cap for the record."""
+    import mlx.core as mx
+
+    mx.set_cache_limit(MLX_CACHE_LIMIT_BYTES)
+    return MLX_CACHE_LIMIT_BYTES
+
+
 def mlx_peak_bytes():
     import mlx.core as mx
 

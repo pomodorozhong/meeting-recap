@@ -249,7 +249,8 @@ class Runs(unittest.TestCase):
         lines.write_text(json.dumps(["[00:00:00] A: hello"]))
         with mock.patch.dict(sys.modules, {"mlx_lm": fake}), \
              mock.patch.object(summary_stage, "snapshot", lambda *a: "model"), \
-             mock.patch.object(summary_stage, "mlx_peak_bytes", lambda: 3):
+             mock.patch.object(summary_stage, "mlx_peak_bytes", lambda: 3), \
+             mock.patch.object(summary_stage, "limit_mlx_cache", lambda: 4):
             with self.assertRaisesRegex(ValueError, "no JSON object"):
                 summary_stage.main(lines, partial)
         saved = json.loads(partial.read_text())
@@ -346,11 +347,13 @@ class Runs(unittest.TestCase):
         model = mock.MagicMock()
         model.transcribe.return_value = reply
         with mock.patch.dict(sys.modules, {"mlx_whisper":model}), mock.patch.object(asr_stage, "snapshot"), \
-             mock.patch.object(asr_stage, "mlx_peak_bytes", return_value=1):
+             mock.patch.object(asr_stage, "mlx_peak_bytes", return_value=1), \
+             mock.patch.object(asr_stage, "limit_mlx_cache", return_value=5):
             target = self.root / "asr.json"
             asr_stage.main(wav, target, "en", pause_mode="split")
         data = json.loads(target.read_text())
         self.assertEqual(model.transcribe.call_count, 2)
+        self.assertEqual(data["mlx_cache_limit_bytes"], 5)
         self.assertEqual(data["spans_samples"], [[0,4001],[len(samples)-4001,len(samples)]])
         offset = (len(samples) - 4001) / 16000
         self.assertAlmostEqual(data["segments"][1]["words"][0]["start"], offset + 0.1)

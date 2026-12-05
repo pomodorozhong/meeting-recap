@@ -81,7 +81,8 @@ class Runner(unittest.TestCase):
             (fixtures / name).mkdir(parents=True)
             (fixtures / name / "call.wav").write_bytes(name.encode())
         transcribe = Mock(side_effect=lambda audio, **options: result(options["language"] or "Chinese"))
-        fakes = {"mlx.core": SimpleNamespace(reset_peak_memory=Mock(), get_peak_memory=lambda: 3e9),
+        fakes = {"mlx.core": SimpleNamespace(reset_peak_memory=Mock(), get_peak_memory=lambda: 3e9,
+                                             set_cache_limit=Mock()),
                  "soundfile": SimpleNamespace(read=lambda path, dtype: (np.zeros(16000, "float32"), 16000)),
                  "mlx_qwen3_asr": SimpleNamespace(ForcedAligner=Mock(), transcribe=transcribe)}
         fakes["mlx"] = SimpleNamespace(core=fakes["mlx.core"])
@@ -100,14 +101,17 @@ class Runner(unittest.TestCase):
             self.assertEqual(saved["audio_sha256"], hashlib.sha256(name.encode()).hexdigest())
             self.assertEqual(saved["model"], run.MODEL)
             self.assertEqual(saved["peak_memory_gb"], 3.0)
+            self.assertEqual(saved["mlx_cache_limit_bytes"], run.MLX_CACHE_LIMIT_BYTES)
         self.assertEqual(transcribe.call_args.kwargs["model"], run.MODEL["revision"])
+        fakes["mlx.core"].set_cache_limit.assert_called_once_with(run.MLX_CACHE_LIMIT_BYTES)
 
     def test_the_smaller_model_is_loaded_and_recorded_when_chosen(self):
         import numpy as np
 
         fixtures, runs = self.root / "fixtures", self.root / "runs"
         transcribe = Mock(side_effect=lambda audio, **options: result())
-        fakes = {"mlx.core": SimpleNamespace(reset_peak_memory=Mock(), get_peak_memory=lambda: 1e9),
+        fakes = {"mlx.core": SimpleNamespace(reset_peak_memory=Mock(), get_peak_memory=lambda: 1e9,
+                                             set_cache_limit=Mock()),
                  "soundfile": SimpleNamespace(read=lambda path, dtype: (np.zeros(16000, "float32"), 16000)),
                  "mlx_qwen3_asr": SimpleNamespace(ForcedAligner=Mock(), transcribe=transcribe)}
         fakes["mlx"] = SimpleNamespace(core=fakes["mlx.core"])

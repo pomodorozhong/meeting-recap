@@ -25,6 +25,9 @@ ALIGNER = {"repository": "Qwen/Qwen3-ForcedAligner-0.6B", "revision": "c7cbfc204
 PATTERNS = ["*.json", "*.safetensors", "*.txt", "*.model"]
 LANGUAGES = {"zh": "Chinese", "en": "English"}
 RATE = 16000
+# MLX keeps freed buffers in a cache that counts in the process's footprint and by default may grow to the GPU's
+# recommended working set (12.7 GB on a 16 GB Mac). Capped at 1 GB, as in the pipeline's pins.py, which says why.
+MLX_CACHE_LIMIT_BYTES = 1_000_000_000
 SETTINGS = {"dtype": "float16", "context": "", "decoding": "greedy (the package's only mode)",
             "chunking": "the package's own, about 30 s at low-energy points",
             "max_new_tokens": "the package's duration-aware cap"}
@@ -100,6 +103,8 @@ def transcribe(fixtures, runs, language_id, model="1.7b"):
     import soundfile as sf
     from mlx_qwen3_asr import ForcedAligner, transcribe as qwen
 
+    mx.set_cache_limit(MLX_CACHE_LIMIT_BYTES)
+
     pin = MODELS[model]
     model_path, aligner_path = snapshot(pin), snapshot(ALIGNER)
     aligner = ForcedAligner(aligner_path)
@@ -117,7 +122,8 @@ def transcribe(fixtures, runs, language_id, model="1.7b"):
         payload = {**report(result, language_id, language), "audio_sha256": digest(fixtures / name / "call.wav"),
                    "script_sha256": digest(SYNTHETIC / SCRIPTS[name]), "model": pin, "aligner": ALIGNER,
                    "audio_seconds": round(len(audio) / RATE, 3), "elapsed_seconds": elapsed,
-                   "peak_memory_gb": round(mx.get_peak_memory() / 1e9, 2)}
+                   "peak_memory_gb": round(mx.get_peak_memory() / 1e9, 2),
+                   "mlx_cache_limit_bytes": MLX_CACHE_LIMIT_BYTES}
         (runs / name).mkdir(parents=True, exist_ok=True)
         (runs / name / "asr.json").write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n")
         cut = sum(s["truncated"] for s in payload["segments"])

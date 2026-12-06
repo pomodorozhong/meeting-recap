@@ -10,7 +10,17 @@ WHISPER_REVISION = "49e6aa286ad60c14352c404340ded53710378a11"
 ASR_MODELS = {
     "large-v3": (WHISPER_REPO, WHISPER_REVISION),
     "turbo-q4": ("mlx-community/whisper-large-v3-turbo-q4", "660c343bbf4e52ac257f0b7d952e5388e6f93bef"),
+    # #136: Qwen3-ASR 0.6B through mlx-qwen3-asr, with its forced aligner for word times (QWEN_ALIGNER), pinned as in
+    # experiments/qwen3-asr, whose test it passed (#113, #125). 1.7B is left out: it peaks over 9 GB on a 79-minute call.
+    "qwen3-asr-0.6b": ("Qwen/Qwen3-ASR-0.6B", "5eb144179a02acc5e5ba31e748d22b0cf3e303b0"),
 }
+QWEN_ALIGNER = ("Qwen/Qwen3-ForcedAligner-0.6B", "c7cbfc2048c462b0d63a45797104fc9db3ad62b7")
+# mlx-qwen3-asr loads only these files, so the Qwen snapshots are kept to them, as experiments/qwen3-asr does.
+QWEN_PATTERNS = ["*.json", "*.safetensors", "*.txt", "*.model"]
+
+
+def is_qwen(model):
+    return model.startswith("qwen3-asr")
 SUMMARY_REPO = "mlx-community/Qwen3.5-9B-4bit"
 SUMMARY_REVISION = "8b2b98c00a6b4d291155e4890773ca8f769aee53"
 
@@ -71,11 +81,11 @@ def check_weights(diarizer):
     return actual
 
 
-def snapshot(repo, revision):
+def snapshot(repo, revision, allow_patterns=None):
     """Local path of the exact revision; with HF_HUB_OFFLINE=1 it must already be cached."""
     from huggingface_hub import snapshot_download
 
-    path = snapshot_download(repo_id=repo, revision=revision)
+    path = snapshot_download(repo_id=repo, revision=revision, allow_patterns=allow_patterns)
     if Path(path).name != revision:
         raise ValueError(f"{repo} snapshot {Path(path).name} does not match the pinned revision {revision}")
     return path

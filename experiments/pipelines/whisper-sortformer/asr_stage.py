@@ -1,4 +1,5 @@
 """ASR stage: Whisper Large v3 through MLX, explicit spoken language, word timestamps, WhisperKit-shaped JSON.
+Qwen3-ASR (#136) runs through mlx-qwen3-asr with its forced aligner instead, and writes the same shape.
 
 Runs in its own process so the model's memory is released before the next stage.
 """
@@ -7,7 +8,13 @@ import sys
 import time
 import warnings
 
-from pins import ASR_MODELS, limit_mlx_cache, mlx_peak_bytes, snapshot
+from pins import ASR_MODELS, QWEN_ALIGNER, QWEN_PATTERNS, is_qwen, limit_mlx_cache, mlx_peak_bytes, snapshot
+
+# Copied from experiments/qwen3-asr/run.py (tests/pipelines checks the copies match).
+QWEN_LANGUAGES = {"zh": "Chinese", "en": "English"}
+QWEN_SETTINGS = {"dtype": "float16", "context": "", "decoding": "greedy (the package's only mode)",
+                 "chunking": "the package's own, about 30 s at low-energy points",
+                 "max_new_tokens": "the package's duration-aware cap"}
 
 
 def read_samples(wav):
@@ -47,6 +54,47 @@ def speech_spans(samples, rate):
             for a, b in groups]
 
 
+def word(text):
+    """The aligner drops punctuation and spaces; give Latin words Whisper's leading space so attached text reads."""
+    return " " + text if text[:1].isascii() and text[:1].isalnum() else text
+
+
+def qwen_report(result, language):
+    """Copied from experiments/qwen3-asr/run.py's report(): the text, and one segment per chunk holding the aligned
+    words that start inside it, in the Whisper stage's shape."""
+    chunks = result.chunks or []
+    words = sorted(result.segments or [], key=lambda w: (w["start"], w["end"]))
+    segments = []
+    for index, chunk in enumerate(chunks):
+        end = chunks[index + 1]["start"] if index + 1 < len(chunks) else float("inf")
+        inside = [w for w in words if chunk["start"] <= w["start"] < end or (index == 0 and w["start"] < chunk["start"])]
+        segments.append({"start": round(chunk["start"], 3), "end": round(chunk["end"], 3), "text": chunk["text"],
+                         "language": chunk["language"], "finish_reason": chunk["finish_reason"],
+                         "truncated": chunk["truncated"], "generated_tokens": chunk["generated_tokens"],
+                         "max_new_tokens": chunk["max_new_tokens"],
+                         "words": [{"word": word(w["text"]), "start": round(w["start"], 3),
+                                    "end": round(w["end"], 3)} for w in inside]})
+    joiner = " " if language == "en" else ""
+    return {"text": joiner.join(c["text"].strip() for c in chunks) if chunks else result.text,
+            "detected_language": result.language, "segments": segments}
+
+
+def qwen(samples, model, language):
+    """Qwen3-ASR with its aligner on the whole recording, the spoken language declared (no language detection: on a
+    real call it once took Mandarin for Japanese). Returns the asr.json fields after the model's."""
+    import numpy as np
+    from mlx_qwen3_asr import ForcedAligner, transcribe
+
+    repo, revision = ASR_MODELS[model]
+    path = snapshot(repo, revision, QWEN_PATTERNS)
+    aligner = ForcedAligner(snapshot(*QWEN_ALIGNER, QWEN_PATTERNS))
+    started = time.time()
+    result = transcribe(np.asarray(samples, dtype=np.float32), model=path, forced_aligner=aligner,
+                        return_timestamps=True, return_chunks=True, language=QWEN_LANGUAGES[language])
+    return {"model": repo, "model_revision": revision, "aligner": "@".join(QWEN_ALIGNER),
+            "elapsed_seconds": time.time() - started, **qwen_report(result, language)}
+
+
 def main(wav, out, language="zh", model="large-v3", pause_mode="whole"):
     from pathlib import Path
     import tempfile
@@ -72,6 +120,14 @@ def main(wav, out, language="zh", model="large-v3", pause_mode="whole"):
                        "mlx_peak_bytes": 0, "text": "", "segments": []}, handle)
         return
     cache_limit = limit_mlx_cache()
+    if is_qwen(model):
+        record = qwen(samples, model, language)
+        record.update(language=language, settings={**QWEN_SETTINGS, "language": QWEN_LANGUAGES[language],
+                                                  "digital_pauses": pause_mode},
+                      spans_samples=spans, mlx_peak_bytes=mlx_peak_bytes(), mlx_cache_limit_bytes=cache_limit)
+        with open(out, "w", encoding="utf-8") as handle:
+            json.dump(record, handle, ensure_ascii=False, indent=1)
+        return
     import mlx_whisper
     from scipy.io import wavfile
 

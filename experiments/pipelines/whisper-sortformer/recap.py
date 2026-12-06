@@ -374,8 +374,12 @@ def summarize(args):
 
 def setup(args):
     selected = list(pins.ASR_MODELS.values()) if args.asr == "all" else [pins.ASR_MODELS[args.asr]]
+    names = list(pins.ASR_MODELS) if args.asr == "all" else [args.asr]
     for repo, revision in [*selected, (pins.SUMMARY_REPO, pins.SUMMARY_REVISION)]:
-        print(f"{repo}@{revision}: {pins.snapshot(repo, revision)}")
+        qwen = any(pins.is_qwen(n) and pins.ASR_MODELS[n] == (repo, revision) for n in names)
+        print(f"{repo}@{revision}: {pins.snapshot(repo, revision, pins.QWEN_PATTERNS if qwen else None)}")
+    if any(pins.is_qwen(n) for n in names):
+        print(f"{'@'.join(pins.QWEN_ALIGNER)}: {pins.snapshot(*pins.QWEN_ALIGNER, pins.QWEN_PATTERNS)}")
     if not pins.FLUIDAUDIO_CLI.exists():
         raise ValueError("build the diarizer first: swift build -c release --product fluidaudiocli")
     with tempfile.TemporaryDirectory() as directory:
@@ -409,7 +413,7 @@ def main(argv=None):
     p.add_argument("audio")
     p.add_argument("out", help="a new folder outside the Git checkout")
     p.add_argument("--resume", action="store_true", help="continue a failed or partial run in OUT")
-    p.add_argument("--asr", choices=pins.ASR_MODELS, default="large-v3", help="pinned MLX Whisper variant")
+    p.add_argument("--asr", choices=pins.ASR_MODELS, default="large-v3", help="pinned MLX Whisper variant, or Qwen3-ASR 0.6B")
     p.add_argument("--split-digital-pauses", action="store_true",
                    help="full Whisper only: split at five seconds of exact zero; keep original timestamps")
     p.add_argument("--language", choices=("zh", "en"), default="zh",

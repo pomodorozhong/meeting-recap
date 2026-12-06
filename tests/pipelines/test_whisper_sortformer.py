@@ -358,6 +358,7 @@ class Runs(unittest.TestCase):
         offset = (len(samples) - 4001) / 16000
         self.assertAlmostEqual(data["segments"][1]["words"][0]["start"], offset + 0.1)
         self.assertAlmostEqual(data["segments"][1]["end"], offset + 0.2)
+
         args = ("run", str(self.audio), str(self.out), "--no-summary")
         turbo = ("run", str(self.audio), str(self.root / "turbo-out"), "--no-summary")
         self.assertEqual(self.main(*turbo, "--asr", "turbo-q4", "--split-digital-pauses"), 1)
@@ -367,6 +368,58 @@ class Runs(unittest.TestCase):
             asr_stage.main(wav, self.root / "turbo.json", "zh", "turbo-q4", pause_mode="split")
         self.assertEqual(self.main(*args, "--split-digital-pauses"), 0)
         self.assertEqual(self.main(*args, "--resume"), 1)
+
+    def test_qwen_writes_whisper_shaped_asr_with_the_language_declared(self):
+        import asr_stage
+        import numpy as np
+        from scipy.io import wavfile
+        from types import SimpleNamespace
+
+        wav = self.root / "speech.wav"
+        wavfile.write(wav, 16000, np.full(16000, 0.01, dtype="float32"))
+        result = SimpleNamespace(text="hi there", language="Chinese", chunks=[
+            {"start": 0.0, "end": 0.9, "text": "我们 OK", "language": "Chinese", "finish_reason": "stop",
+             "truncated": False, "generated_tokens": 3, "max_new_tokens": 64}],
+            segments=[{"text": "OK", "start": 0.5, "end": 0.7}, {"text": "我们", "start": 0.1, "end": 0.4}])
+        transcribe = mock.Mock(return_value=result)
+        fake = SimpleNamespace(ForcedAligner=mock.Mock(), transcribe=transcribe)
+        with mock.patch.dict(sys.modules, {"mlx_qwen3_asr": fake}), \
+             mock.patch.object(asr_stage, "snapshot", return_value="model"), \
+             mock.patch.object(asr_stage, "mlx_peak_bytes", return_value=1), \
+             mock.patch.object(asr_stage, "limit_mlx_cache", return_value=5):
+            target = self.root / "asr.json"
+            asr_stage.main(wav, target, "zh", "qwen3-asr-0.6b")
+        data = json.loads(target.read_text())
+        self.assertEqual(transcribe.call_args.kwargs["language"], "Chinese")
+        self.assertEqual((data["model"], data["language"], data["mlx_cache_limit_bytes"]), ("Qwen/Qwen3-ASR-0.6B", "zh", 5))
+        self.assertEqual([w["word"] for w in data["segments"][0]["words"]], ["我们", " OK"])
+        with self.assertRaises(ValueError):
+            asr_stage.main(wav, target, "zh", "qwen3-asr-0.6b", pause_mode="split")
+
+    def test_qwen_copies_match_experiments_qwen3_asr(self):
+        import importlib.util
+        import asr_stage
+        from types import SimpleNamespace
+
+        spec = importlib.util.spec_from_file_location("qwen3_asr_for_pipeline", ROOT / "experiments/qwen3-asr/run.py")
+        original = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(original)
+        result = SimpleNamespace(text="t", language="English", chunks=[
+            {"start": 0.0, "end": 2.0, "text": " a b", "language": "English", "finish_reason": "stop",
+             "truncated": False, "generated_tokens": 2, "max_new_tokens": 9},
+            {"start": 2.0, "end": 3.0, "text": " c", "language": "English", "finish_reason": "length",
+             "truncated": True, "generated_tokens": 9, "max_new_tokens": 9}],
+            segments=[{"text": "c", "start": 2.1, "end": 2.5}, {"text": "a", "start": 0.0, "end": 0.5},
+                      {"text": "，", "start": 0.6, "end": 0.6}, {"text": "b", "start": 1.0, "end": 1.5}])
+        expected = original.report(result, "declared", "en")
+        del expected["settings"]
+        self.assertEqual(asr_stage.qwen_report(result, "en"), expected)
+        self.assertEqual(asr_stage.QWEN_LANGUAGES, original.LANGUAGES)
+        self.assertEqual(asr_stage.QWEN_SETTINGS, original.SETTINGS)
+        self.assertEqual(asr_stage.ASR_MODELS["qwen3-asr-0.6b"],
+                         (original.MODELS["0.6b"]["repository"], original.MODELS["0.6b"]["revision"]))
+        self.assertEqual(asr_stage.QWEN_ALIGNER, (original.ALIGNER["repository"], original.ALIGNER["revision"]))
+        self.assertEqual(asr_stage.QWEN_PATTERNS, original.PATTERNS)
 
     def test_resume_refuses_a_different_recording(self):
         self.failing = {"asr"}

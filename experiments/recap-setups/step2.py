@@ -31,9 +31,17 @@ FIX = "code-merge+loop-stop+split-retry+line-ids+salvage"  # step 1's chosen fix
 BUDGETS = (5, 9)  # GB, whole process; the plan's two memory budgets
 MINUTES = (5, 30)  # the plan's two time budgets, for a one-hour call
 # What each memory budget's run covers: a stage whose measured peak is already over the budget is left out.
-# Full Whisper (9.00 GB) and Qwen3-ASR 1.7B (8.16 GB) can't fit 5 GB; Qwen3-ASR joins the 9 GB run later.
-RECOGNIZERS = {5: ("turbo-q4",), 9: ("turbo-q4", "large-v3")}
+# Full Whisper (9.00 GB) and Qwen3-ASR 1.7B (8.16 GB) can't fit 5 GB.
+# Plan change of 2026-12-06 (#136): Qwen3-ASR 0.6B (about 6 GB on its own) joins the 9 GB run, with Who only, since
+# Sortformer alone takes about 23 minutes per hour and so can't reach the 5 minute cells.
+RECOGNIZERS = {5: ("turbo-q4",), 9: ("turbo-q4", "large-v3", "qwen3-asr-0.6b")}
 DIARIZERS = ("who", "sortformer")
+DIARIZERS_OF = {"qwen3-asr-0.6b": ("who",)}
+
+
+def diarizers(recognizer):
+    return DIARIZERS_OF.get(recognizer, DIARIZERS)
+
 # Gemma4 E2B's card gives no sampling. Plan change of 2026-12-06: Gemma4 takes the budget with its own tags (#135),
 # and every model with sampling also takes it with the budget (#134).
 SETTINGS = {
@@ -64,7 +72,8 @@ def recap_name(model, setting):
 
 def setups(budget):
     """Every (recognizer, diarizer, model, setting) of a budget's run."""
-    return [(r, d, m, s) for r in RECOGNIZERS[budget] for d in DIARIZERS for m in MODELS[budget] for s in SETTINGS[m]]
+    return [(r, d, m, s) for r in RECOGNIZERS[budget] for d in diarizers(r) for m in MODELS[budget]
+            for s in SETTINGS[m]]
 
 
 def call_folders(real):
@@ -132,7 +141,7 @@ def main(argv=None, model_class=run.Model, convert=None):
             parser.error(f"no {args.call} in {args.real}: it holds {len(folders)} calls")
         print(folders[args.call])
     elif args.command == "stages":
-        print("\n".join(f"{r} {d}" for r in RECOGNIZERS[args.budget] for d in DIARIZERS))
+        print("\n".join(f"{r} {d}" for r in RECOGNIZERS[args.budget] for d in diarizers(r)))
     elif args.command == "recaps":
         print("\n".join(f"{m} {s}" for m in MODELS[args.budget] for s in SETTINGS[m]))
     elif args.command == "recap":

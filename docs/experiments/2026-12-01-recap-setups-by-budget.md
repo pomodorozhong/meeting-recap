@@ -1,21 +1,22 @@
 # 2026-12-01: The best recap setup for each memory and time budget
 
-**Status:** runs in progress (step 1 complete; steps 2 and 3 not started)
+**Status:** runs in progress (steps 1 and 2 complete; step 3 not graded)
 
-**Outcome:** step 1 is done. No single fix of the six planned ones passed, so three more were added (see Changes to the plan). With Qwen3.5 9B, `code-merge+loop-stop+split-retry+line-ids+salvage` completes all 19 inputs with no citation dropped, no input losing items and a whole-process peak of 7.67 GB, so every setup in steps 2 and 3 uses it. Steps 2 and 3 are pending.
+**Outcome:** step 1 is done. No single fix of the six planned ones passed, so three more were added (see Changes to the plan). With Qwen3.5 9B, `code-merge+loop-stop+split-retry+line-ids+salvage` completes all 19 inputs with no citation dropped, no input losing items and a whole-process peak of 7.67 GB, so every setup in steps 2 and 3 uses it. Step 2 is done: with MLX's buffer cache capped at 1 GB, Turbo + Who peaks at 3.2 GB on the one-hour calls, so every cell has setups that fit. Only MiniCPM5 2B with thinking off fits the 5 minute cells (4.7 minutes per hour); 8 setups fit 5 GB and 30 minutes and 20 fit 9 GB and 30 minutes. No setup with Sortformer fits 5 minutes, since Sortformer alone takes about 23 minutes per hour. Step 3 has not been graded.
 
 ## Reproduce
 
 | Step | Command |
 | --- | --- |
-| Set up once (needs the network) | `experiments/recap-setups/setup.sh` syncs the environment and downloads the pinned Qwen3.5 9B |
+| Set up once (needs the network) | `experiments/recap-setups/setup.sh` syncs the environment and downloads every pinned recap model; step 2 also needs the pipeline's setup (`swift build` of `fluidaudiocli` and `who-diarize`, then `recap.py setup --asr all`, as in its README) |
 | Run step 1 | `experiments/recap-setups/run.sh "$REAL" "$AUDIO8" "$OUT"` runs the baseline and each single fix; `run.sh "$REAL" "$AUDIO8" "$OUT" code-merge+loop-stop+split-retry+line-ids+salvage` runs the chosen fix (or any named fixes and combinations) instead. `MODEL=gemma4-e2b` (or `spark-x2.6-4b`, `lfm3-1.7b`) recaps with another pinned model; give it its own `OUT` |
-| Check saved results without models | `uv run --locked --project experiments/recap-setups python experiments/recap-setups/scores.py "$OUT"` rebuilds step 1's table from the saved `run.json` and `.time` files |
+| Run step 2 | `experiments/recap-setups/run.sh step2 "$REAL" "$OUT2" --budget 5` times every 5 GB setup on the four timed calls, then `run.sh step2 "$REAL" "$OUT2" --budget 5 --check` reruns the survivors on the 79-minute call; `--budget 9` does the same for the 9 GB setups. With step 2's saved uncapped outputs, add `--capped-asr "$CAPPED"` (repeatable) to both, so the survivors and `costs-<budget>.json` use the capped recognizer peaks |
+| Check saved results without models | `uv run --locked --project experiments/recap-setups python experiments/recap-setups/scores.py "$OUT"` rebuilds step 1's table from the saved `run.json` and `.time` files; `costs.py "$OUT2" --budget 5` rebuilds step 2's, and `--capped-asr "$CAPPED"` (repeatable) takes the recognizer's peak from capped reruns (see Changes to the plan) |
 
-Step 1's fix is recorded under Changes to the plan. Steps 2 and 3 are added to `experiments/recap-setups/` in a later change; until then the entry point runs step 1 only.
+Step 1's fix is recorded under Changes to the plan. Step 3 is added to `experiments/recap-setups/` in a later change.
 
-- **It needs:** the 16 saved real-call transcripts and their recordings in the private review dataset (`$MEETING_REVIEW_DATA`), the Audio8 collection built by `collection.py` and verified against `collection-sha256.json`. The collection with the original voices isn't used. Step 1 needs `REAL`, the folder of the 16 calls' saved pipeline outputs from the earlier mechanical pass (one folder per call with `turns.json`, `speakers.json`, `lines.json`, `asr.json` and `diarization.json`), and `AUDIO8`, the Audio8 reruns' output folder, from which it reads the three `english-audit` cells where Turbo's recap looped. Both stay outside the repository.
-- **It writes:** step 1 writes `OUT/<input>/<fix>/{lines.json,notes.json,summary.md,run.json}`, where `run.json` holds every reply, its token count and timing, peak MLX memory, the evidence check and the source files' SHA-256; `OUT/<fix>.time` from `/usr/bin/time -l`; and `OUT/scores.json`, the table below as counts, times, memory and digests. Real calls are named `real-01` to `real-16` in the order of their folder names, never by the folder names, which may name the call; `OUT/real-inputs.json` records which folder each number is. `OUT` must be outside the repository. Real-call outputs, `real-inputs.json` among them, stay in the private dataset; the public results hold counts, times, memory and digests only.
+- **It needs:** the 16 saved real-call transcripts and their recordings in the private review dataset (`$MEETING_REVIEW_DATA`), the Audio8 collection built by `collection.py` and verified against `collection-sha256.json`. The collection with the original voices isn't used. Step 1 needs `REAL`, the folder of the 16 calls' saved pipeline outputs from the earlier mechanical pass (one folder per call with `turns.json`, `speakers.json`, `lines.json`, `asr.json` and `diarization.json`), and `AUDIO8`, the Audio8 reruns' output folder, from which it reads the three `english-audit` cells where Turbo's recap looped. Both stay outside the repository. Step 2's `REAL` is the same folder: it reads each timed call's `audio.wav` from it.
+- **It writes:** step 1 writes `OUT/<input>/<fix>/{lines.json,notes.json,summary.md,run.json}`, where `run.json` holds every reply, its token count and timing, peak MLX memory, the evidence check and the source files' SHA-256; `OUT/<fix>.time` from `/usr/bin/time -l`; and `OUT/scores.json`, the table below as counts, times, memory and digests. Real calls are named `real-01` to `real-16` in the order of their folder names, never by the folder names, which may name the call; `OUT/real-inputs.json` records which folder each number is. `OUT` must be outside the repository. Step 2 writes the pipeline's output for each recognizer and diarizer to `OUT2/<call>/<recognizer>-<diarizer>/` (with its `stages.json` of stage times and memory), each recap to `OUT2/<call>/recaps/<transcript>/<model>@<setting>/` with its `/usr/bin/time -l` report beside it, each call's length to `OUT2/<call>/call.json`, and the table to `OUT2/costs-<budget>.json`. Real-call outputs, `real-inputs.json` among them, stay in the private dataset; the public results hold counts, times, memory and digests only.
 - **Takes about:** step 1 took 31 minutes (`baseline`) to 2 h 46 min (`cap-8k`) per fix on the 19 inputs; the chosen fix took 2 h 15 min with Qwen3.5 9B and 55 min with Gemma4 E2B. Step 2 runs every setup on the one-hour calls, so it is the longest part.
 - **By hand:** grading the recaps in step 3 on decision 23's levels, then the project owner's spot-check of grades that decide a cell; later, grading against the real-call answer keys once they exist.
 - **Expect to differ:** timings, and any sampled reply. Greedy replies should repeat on the same machine and package versions.
@@ -79,6 +80,21 @@ Keep the simplest fix, or combination, with which every input completes, every c
 
 Run each setup on the one-hour real calls and record, per stage: wall time, peak memory (`/usr/bin/time -l`), and whether the recap finished with readable JSON. A setup whose total time exceeds 30 minutes or whose peak exceeds 9 GB fits no cell and goes no further. Stages are shared across setups where they can be: each recognizer and diarizer runs once per call, and each recap setup reads their saved output.
 
+As run (changes of 2026-12-03 below): `step2.sh` runs one memory budget at a time, 5 GB first.
+
+- **Calls:** real-07, real-08, real-09 and real-16 (50 to 58 minutes). A setup's time on each is scaled to 60 minutes by the call's length, and its worst call counts. Memory is not scaled.
+- **Stages:** the pipeline runs each recognizer with each diarizer up to the transcript, so each pair has its own recognizer and diarizer times. Every recap setting runs once per call, on the budget's timed transcript (Turbo with Who for 5 GB), and that recap's time and memory stand for the setting with every recognizer and diarizer.
+- **Setups by budget:** a stage already measured over a budget is left out of that budget's run.
+
+  | Budget | Recognizers | Diarizers | Recap settings |
+  | --- | --- | --- | --- |
+  | 5 GB | Turbo Q4 (4.14 GB) | Who, Sortformer | Gemma4 E2B off and thinking; MiniCPM5 2B and LFM3-1.7B off, budget and sampled |
+  | 9 GB | Turbo Q4, full Whisper; Qwen3-ASR when its runner takes one recording | Who, Sortformer | the 5 GB settings, plus Spark X2.6-4B and Qwen3.5 9B off, budget and sampled |
+
+  The settings: **off** is step 1's (thinking off, greedy). **thinking** is thinking on, greedy, up to 16,384 tokens. **budget** closes the thinking after 2,048 tokens and then forces the answer to start with `{` (#114's fix), greedy, up to 6,144 tokens. **sampled** is thinking on with the model card's sampling, seed 0. Gemma4 E2B can't take the budget (it closes its thinking with `<channel|>`, not `</think>`) and its card gives no sampling.
+- **Peak memory** of a stage is the larger of the process's peak footprint and MLX's own peak; a setup's is the highest of its stages.
+- **Survivors:** a setup that completes all four calls and fits a cell of the run's budget goes on, and so does every Gemma4 E2B setup (changes below). `run.sh step2 --check` reruns the survivors on real-12 (79 minutes) with their own transcripts, and the table reports any whose peak goes over the budget there.
+
 ### Step 3: measure quality on the setups that remain
 
 - Grade each remaining setup's recaps of the synthetic calls on decision 23's four levels (full, harmless, partial, wrong or absent), blind from lettered sheets that hide which setup wrote each recap. The score is the number of the 9 fixed fact checks graded full or harmless with a supporting cited line (decision 20's safe-and-cited count; higher is better), summed over every graded input, with each input's count shown beside the total. The project owner spot-checks every grade that decides a cell.
@@ -103,6 +119,13 @@ One table of every setup: total time, time per stage, peak memory, completion, a
   `line-ids` replaces moving a citation to the nearest line, which was the other way to stop `code-merge`'s 3 dropped citations (model citations 1 to 3 s inside a line).
 - **2026-12-02, the fix is checked on the other recap models.** `run.py --model` (or `MODEL=` for `run.sh`) recaps with Gemma4 E2B, Spark X2.6-4B or LFM3-1.7B, pinned as in the small recap models run, to see whether a fix chosen on Qwen3.5 9B also helps the models steps 2 and 3 compare. These checks inform the choice but don't decide it.
 - **2026-12-03, the chosen fix is `code-merge+loop-stop+split-retry+line-ids+salvage`.** It is the only setup that passed the rule (see Results). Every setup in steps 2 and 3 uses it.
+- **2026-12-03, how step 2 runs (the project owner's choices, before any step 2 run).**
+  - **The timed calls:** real-07, real-08, real-09 and real-16, the four saved calls from 50 to 58 minutes, with each time scaled to 60 minutes. The survivors are then rerun on real-12 (79 minutes) to check their peak memory past an hour, since memory grows with the call and isn't scaled. Timing on calls over an hour as well was set aside: it would about double the run.
+  - **5 GB setups first:** step 2 runs one memory budget at a time, starting with the stages and models that can fit 5 GB.
+  - **One transcript per recap:** each recap setting is timed on one transcript per call, not on every recognizer and diarizer's. Recap time and memory depend mostly on the call's length; the check on real-12 uses each setup's own transcript.
+  - **The recap settings:** off, thinking (Gemma4 E2B only), the budget with #114's forced answer, and sampled, per model as in step 2 above. Thinking budgets other than 2,048 tokens stay an open question.
+  - **Gemma4 E2B stays in whatever it measures.** Its 5 dropped citations in step 1 count against its quality in step 3, not against its place in the search, and the project owner keeps it in step 3 even if its peak goes over 5 GB.
+- **2026-12-05, MLX's buffer cache is capped at 1 GB, and step 2 takes the capped recognizer peaks.** The uncapped runs put every setup at 11.5 to 12.4 GB, all from the recognizer, but that was MLX's buffer cache holding freed memory, not use: Turbo on real-07 peaked at 11.3 GB with 2.8 GB of MLX memory in use. With the cache capped at 1 GB (`pins.limit_mlx_cache`, now in the pipeline's recognition and summary stages and in the recap runner), Turbo peaked at 2.9 GB, no slower, with its transcript within run-to-run noise (a cap of 0 was slower). The project owner chose on 2026-12-06 not to rerun step 2: Turbo and full Whisper were rerun capped, through the same pipeline with Who, on the four timed calls and real-12, and `costs.py --capped-asr` takes the recognition stage's peak from those reruns. Times stay step 2's (the capped reruns' were within 10%), and the diarizer and recap peaks stand, since the cap barely moves them: on real-07 the capped Gemma4 E2B and Spark X2.6-4B recaps peaked within 0.17 GB of their uncapped runs, with the same notes.
 - **2026-12-03, Qwen3-ASR joins the speech-to-text options and Apple SpeechAnalyzer doesn't.** Qwen3-ASR passed its own test with no language given ([summary](2026-12-01-qwen3-asr-synthetic.md), #113); Apple SpeechTranscriber failed its own ([summary](2026-12-01-apple-speech-synthetic.md), #112). Qwen3-ASR peaked at 8.16 GB of MLX memory on calls of about 6 minutes, close to the 9 GB limit, so step 2 measures its peak on the one-hour calls before it counts for a 9 GB cell.
 
 ## Results
@@ -143,9 +166,47 @@ These checks used the same inputs and fixes with each model's pin from the small
 
 The 5 stuck calls are real-06, real-07, real-09, real-10 and real-14. Gemma4 E2B finishes everything under 5 GB, but its 5 dropped citations (1 in real-05, 2 in real-11, 2 in real-16) cite line numbers the transcript doesn't have; whether that rules it out of the 5 GB cells is an open question below.
 
+### Step 2: cost on one-hour calls
+
+Times are minutes per hour, from each setup's worst of the four timed calls (real-07, -08, -09, -16, 50 to 58 minutes), scaled to 60 minutes. Peak is the whole-process peak in GB over every stage and call, with the recognizer's from the capped reruns. **Done** is whether the recap finished on all four calls. The check reruns the survivors on real-12 (79 minutes) with their own transcript; it ran only for the setups that survived the uncapped table, which were the Gemma4 E2B ones the owner keeps.
+
+With Who, the 5 GB setups (Turbo Q4):
+
+| Recap | Off | Thinking | Budget | Sampled | Peak (GB) |
+| --- | --- | --- | --- | --- | --- |
+| Gemma4 E2B | 5.7 | 7.0 | n/a | n/a | 4.94 |
+| MiniCPM5 2B | **4.7** | n/a | 9.9 | 13.2 | 3.23 to 3.63 |
+| LFM3-1.7B | not done | n/a | 12.7 | not done | 3.23 |
+
+The 9 GB setups add these, and full Whisper, which adds 2 to 3 minutes per hour and raises the recognizer's peak to 5.72 GB:
+
+| Recap | Off | Budget | Sampled | Peak (GB) |
+| --- | --- | --- | --- | --- |
+| Spark X2.6-4B | 7.2 | 31.2 | not done | 5.20 to 5.87 |
+| Qwen3.5 9B | 8.2 | 13.3 | 52.5 | 7.88 to 8.57 |
+
+With full Whisper and Who: Gemma4 off 8.3 and thinking 9.4, MiniCPM5 off 7.3, budget 12.1 and sampled 15.4, LFM3 budget 14.8, Spark off 10.1, Qwen3.5 9B off 11.1 and budget 16.2.
+
+Sortformer takes 19 to 22 minutes on each timed call (about 23 minutes per hour, at 1.2 to 1.3 GB) where Who takes 7 seconds, so every Sortformer setup takes 28 minutes per hour or more. Only two fit 30 minutes: Turbo with Gemma4 off (29.0) and with MiniCPM5 off (27.9).
+
+**Cells.** Every setup below completes all four calls.
+
+| Cell | Setups that fit |
+| --- | --- |
+| A: 5 GB, 5 min | Turbo + Who + MiniCPM5 off |
+| B: 5 GB, 30 min | Turbo + Who with Gemma4 off and thinking, MiniCPM5 off, budget and sampled, LFM3 budget; Turbo + Sortformer with Gemma4 off and MiniCPM5 off (8) |
+| C: 9 GB, 5 min | Turbo + Who + MiniCPM5 off |
+| D: 9 GB, 30 min | the 8 of cell B, plus Turbo + Who with Spark off and Qwen3.5 9B off and budget, and full Whisper + Who with Gemma4 off and thinking, MiniCPM5 off, budget and sampled, LFM3 budget, Spark off and Qwen3.5 9B off and budget (20) |
+
+- **What doesn't finish.** LFM3-1.7B off and sampled and Spark X2.6-4B sampled fail on at least one call with every transcript. Spark's budget setting finishes but takes 31 minutes per hour.
+- **The check on real-12.** Gemma4 E2B stays at 4.94 to 4.95 GB with Turbo (Turbo's own capped peak there is 4.41 GB) and goes to 6.61 GB with full Whisper, whose capped peak grows with the call. Every Gemma4 setup's time on real-12 is within 1 minute per hour of its worst timed call. The other survivors haven't been checked on real-12. Their recap peaks don't grow much with the call (Qwen3.5 9B peaked at 7.67 GB on every step 1 call, real-12 included), but Gemma4's 4.94 GB is only 0.06 GB under the 5 GB limit.
+- **Qwen3-ASR.** Measured on its own, outside the pipeline, with the cache capped and no language given: 0.6B peaks at 5.85 to 6.16 GB and takes 2.1 to 2.8 minutes per hour; 1.7B peaks at 8.80 to 9.03 GB (over 9 GB on real-12) and takes 4.0 to 5.4 minutes per hour. So 0.6B could serve only 9 GB cells and 1.7B none; neither has a pipeline transcript yet, so neither is in the table. On real-08, 0.6B took the call for Japanese and failed: Japanese needs the optional `nagisa` package. The owner left that cell out, since the app is to ask for the call's language at onboarding.
+
 **Limits.** Until the real-call answer keys exist, quality comes from two short synthetic calls, so a cell's winner may change once real calls are graded. Time and memory are measured on one machine.
 
 ## Runtime and memory
+
+Step 2, per one-hour call: Turbo 3.5 to 4.1 minutes at 3.2 GB capped, full Whisper 5.2 to 6.6 minutes at 5.5 to 5.7 GB capped, Who 7 seconds at 0.5 GB, Sortformer about 23 minutes at 1.2 to 1.3 GB.
 
 Step 1, with Qwen3.5 9B and the chosen fix: 2 h 15 min for the 19 inputs (8,094 s of process time), from 29 s for each Audio8 cell to 26 min for the longest real call; MLX peak 6.97 GB, whole-process peak 7.67 GB. With Gemma4 E2B: 55 min, MLX peak 4.39 GB, process peak 4.99 GB. These are recap-stage times only; steps 2 and 3 time the full pipeline.
 
@@ -155,10 +216,10 @@ Pending.
 
 ## Open questions
 
-- How many of the 16 saved calls are close enough to one hour to time on, and whether to scale shorter calls' times instead.
 - Which thinking budget sizes to try beyond 2,048 tokens.
-- Whether Gemma4 E2B's 5 dropped citations under the chosen fix rule it out of the 5 GB cells, or only count against its quality in step 3. Step 1's rule was set for choosing the fix on Qwen3.5 9B, not for admitting other models.
+- Whether Qwen3-ASR 0.6B, at about 6 GB capped, earns a 9 GB pipeline run; it can't fit 5 GB.
+- Whether to check step 2's new survivors on real-12, since Gemma4 E2B's peak sits 0.06 GB under 5 GB.
 
 ## Where this ran
 
-Step 1: an M2 Pro with 16 GB on macOS 26.6.2, with `mlx` 0.32.4, `mlx-lm` 0.32.2 and `mlx-vlm` 0.8.1 as locked in `experiments/recap-setups/uv.lock`; Qwen3.5 9B at `mlx-community/Qwen3.5-9B-4bit` revision `8b2b98c`. The runs of 2026-12-01 to 2026-12-03 used `feat/split-retry` at the commit that added each fix, ending at `ebd4082` for the chosen fix. Real-call outputs stay in the private dataset.
+Step 1: an M2 Pro with 16 GB on macOS 26.6.2, with `mlx` 0.32.4, `mlx-lm` 0.32.2 and `mlx-vlm` 0.8.1 as locked in `experiments/recap-setups/uv.lock`; Qwen3.5 9B at `mlx-community/Qwen3.5-9B-4bit` revision `8b2b98c`. The runs of 2026-12-01 to 2026-12-03 used `feat/split-retry` at the commit that added each fix, ending at `ebd4082` for the chosen fix. Real-call outputs stay in the private dataset. Step 2: the same machine and packages, with `mlx-whisper` 0.4.2 in the pipeline, from 2026-12-04 to 2026-12-06; the uncapped runs at `50815da` and the capped recognizer reruns at `3545dbe`.

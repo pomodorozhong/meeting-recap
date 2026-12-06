@@ -7,7 +7,7 @@ import json
 import sys
 import time
 
-from pins import SUMMARY_REPO, SUMMARY_REVISION, mlx_peak_bytes, snapshot
+from pins import SUMMARY_REPO, SUMMARY_REVISION, limit_mlx_cache, mlx_peak_bytes, snapshot
 import pipeline
 
 MAX_TOKENS = 4096
@@ -18,6 +18,7 @@ def main(lines_path, out):
 
     with open(lines_path, encoding="utf-8") as handle:
         lines = json.load(handle)
+    cache_limit = limit_mlx_cache()
     model, tokenizer = load(snapshot(SUMMARY_REPO, SUMMARY_REVISION))
     replies = []
 
@@ -33,7 +34,7 @@ def main(lines_path, out):
     parts = pipeline.chunks(lines)
     record = {"model": SUMMARY_REPO, "model_revision": SUMMARY_REVISION, "max_tokens": MAX_TOKENS,
               "decoding": "greedy", "thinking": False, "chunk_characters": pipeline.CHUNK_CHARACTERS,
-              "chunks": len(parts)}
+              "chunks": len(parts), "mlx_cache_limit_bytes": cache_limit}
     try:
         notes = [pipeline.parse_notes(ask("extract", pipeline.extract_prompt(part, i + 1, len(parts))))
                  for i, part in enumerate(parts)]

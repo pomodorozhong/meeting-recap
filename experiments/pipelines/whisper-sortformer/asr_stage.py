@@ -7,7 +7,7 @@ import sys
 import time
 import warnings
 
-from pins import ASR_MODELS, mlx_peak_bytes, snapshot
+from pins import ASR_MODELS, limit_mlx_cache, mlx_peak_bytes, snapshot
 
 
 def read_samples(wav):
@@ -71,6 +71,7 @@ def main(wav, out, language="zh", model="large-v3", pause_mode="whole"):
             json.dump({"model": None, "language": language, "skipped": "digital_silence", "settings": settings,
                        "mlx_peak_bytes": 0, "text": "", "segments": []}, handle)
         return
+    cache_limit = limit_mlx_cache()
     import mlx_whisper
     from scipy.io import wavfile
 
@@ -94,7 +95,8 @@ def main(wav, out, language="zh", model="large-v3", pause_mode="whole"):
     with open(out, "w", encoding="utf-8") as handle:
         json.dump({"model": repo, "model_revision": revision, "language": language, "settings": settings,
                    "spans_samples": spans, "elapsed_seconds": time.time() - started, "mlx_peak_bytes": mlx_peak_bytes(),
-                   "text": " ".join(texts), "segments": segments}, handle, ensure_ascii=False, indent=1)
+                   "mlx_cache_limit_bytes": cache_limit, "text": " ".join(texts), "segments": segments},
+                  handle, ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":

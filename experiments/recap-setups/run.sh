@@ -4,6 +4,10 @@
 # first.
 #
 #   experiments/recap-setups/run.sh REAL AUDIO8 OUT [FIX ...]
+#   experiments/recap-setups/run.sh step2 REAL OUT [--budget 5|9] [--check] [--capped-asr DIR ...]
+#
+# run.sh is the experiment's one entry point (decision 11): `step2` runs step 2 through step2.sh, which says what it
+# takes and writes; anything else runs step 1, as follows.
 #
 # REAL is the folder of the 16 saved real-call pipeline outputs; AUDIO8 is the Audio8 reruns' output folder; OUT is
 # a folder outside the repository. With no FIX, the baseline and each single fix run in turn; name fixes (such as
@@ -12,7 +16,12 @@
 # skipped, so a stopped run can be started again. MODEL=<name> recaps with another pinned candidate (see run.py
 # --model); give it its own OUT.
 set -eu
-usage="usage: $0 REAL AUDIO8 OUT [FIX ...]"
+if [ "${1:-}" = step2 ]; then
+    shift
+    exec "$(cd "$(dirname "$0")" && pwd)/step2.sh" "$@"
+fi
+usage="usage: $0 REAL AUDIO8 OUT [FIX ...]
+       $0 step2 REAL OUT [--budget 5|9] [--check] [--capped-asr DIR ...]"
 case "${1:-}" in -h|--help) echo "$usage"; exit 0 ;; esac
 [ $# -ge 3 ] || { echo "$usage" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)

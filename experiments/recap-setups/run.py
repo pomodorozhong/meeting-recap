@@ -3,6 +3,7 @@
 Plan: docs/experiments/2026-12-01-recap-setups-by-budget.md (step 1). The recap model is Qwen3.5 9B, pinned as in
 the pipeline, with thinking off and greedy decoding; only the fix changes between runs. --model picks one of the
 other pinned candidates instead (still thinking off and greedy), to check a fix on them; give each model its own OUT.
+Step 2 (step2.py) calls recap() with the other SETTINGS as well.
 
     uv run --project experiments/recap-setups experiments/recap-setups/run.py REAL AUDIO8 OUT --fix NAME [--model M]
 
@@ -37,16 +38,48 @@ MODEL_REVISION = "8b2b98c00a6b4d291155e4890773ca8f769aee53"
 MODELS = {
     "qwen3.5-9b": (MODEL_REPO, MODEL_REVISION, "mlx-lm"),
     "gemma4-e2b": ("lmstudio-community/gemma-4-E2B-it-MLX-4bit", "31512dab743c73974a99795270031a6f85072d94", "mlx-lm"),
+    "minicpm5-2b": ("openbmb/MiniCPM5-2B-MLX", "c8c072dbfbc5ce9c8faf3fbff9665b86fdc29c62", "mlx-lm"),
     "lfm3-1.7b": ("LiquidAI/LFM3-1.7B-MLX-4bit", "91f34088d6946482cbcae11b85d4657093618c34", "mlx-vlm"),
     "spark-x2.6-4b": ("mlx-community/Spark-X2.6-4B-OptiQ-4bit", "6d83e911abefcbbb9c7c595e6517264f36db03dd", "mlx-lm"),
 }
 DEFAULT_MODEL = "qwen3.5-9b"
+# MLX's buffer cache counts in the process's footprint; capped as in the pipeline's pins.py, which says why.
+MLX_CACHE_LIMIT_BYTES = 1_000_000_000
 MAX_TOKENS = 4096  # the pipeline's output cap
 CAP_TOKENS = 8192  # cap-8k
 ITEM_LIMIT = 5  # item-limit: at most this many items per section in each chunk's notes
 LOOP_REPEATS = 10  # loop-stop: stop a reply once one evidence timestamp appears this many times in a row
 SPLIT_DEPTH = 2  # split-retry: halve an unreadable chunk at most this many times (down to quarters)
 SECTIONS = ("topics", "decisions", "action_items", "proposals", "open_questions")
+
+# Recap settings, for step 2. "off" is step 1's. The thinking constants and SAMPLING are copied from
+# experiments/small-recap-models/run.py (the test checks the copies match); "budget" adds #114's forced answer.
+SETTINGS = {
+    "off": "thinking off, greedy decoding",
+    "thinking": "thinking on, greedy decoding",
+    "budget": "thinking closed after the budget, then the answer forced to start with { (#114); greedy decoding",
+    "sampled": "thinking on, with the model card's recommended sampling for thinking",
+}
+THINKING_MAX_TOKENS = 16384  # thinking spends tokens before the JSON, as in the recap-stage plan's A2
+THINKING_BUDGET = 2048  # the budget closes the thinking after this many reply tokens, as oMLX's thinking_budget does
+BUDGET_MAX_TOKENS = THINKING_BUDGET + MAX_TOKENS  # the same room for the JSON as with thinking off
+SEED = 0  # the sampled setting's one seed, set before each reply
+SAMPLING = {
+    # Qwen/Qwen3.5-9B model card at c2022362, "thinking mode for general tasks"
+    "qwen3.5-9b": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0, "presence_penalty": 1.5},
+    # MiniCPM5-2B-MLX model card and generation_config.json at c8c072db
+    "minicpm5-2b": {"temperature": 1.0, "top_p": 0.95, "min_p": 0.0},
+    # LFM3-1.7B-MLX-4bit model card's thinking example and generation_config.json at 91f34088
+    "lfm3-1.7b": {"temperature": 0.1, "top_k": 50, "repetition_penalty": 1.1},
+    # Spark-X2.6-4B-OptiQ-4bit generation_config.json at 6d83e911
+    "spark-x2.6-4b": {"temperature": 1.0, "top_p": 0.95},
+}
+THINK_START, THINK_END = "<think>", "</think>"  # all four models in SAMPLING open and close their thinking with them
+THINK_CLOSES = ("</think>", "<channel|>")  # Gemma 4 closes its thinking channel with <channel|>
+THINK_OPENS = ("<think>", "<|channel>")  # and opens it with <|channel>
+FORCED_ANSWER = "{"  # #114: after a forced close, the answer must start as a JSON object
+# The budget acts on <think> ... </think>, so only the models that use those tags can take it.
+BUDGET_MODELS = tuple(SAMPLING)
 
 # The three cells of the Audio8 reruns where Turbo's two long english-audit lines made the recap loop (#115).
 CELLS = {
@@ -136,8 +169,8 @@ def merge_prompt(notes, rules=RULES, schema=SCHEMA):
 
 
 def parse_notes(text):
-    """Read the model's JSON object, tolerating a code fence or text around it."""
-    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    """Read the model's JSON object, tolerating thinking text, a code fence or text around it."""
+    text = answer_part(text)
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end < start:
         raise ValueError("summary model returned no JSON object")
@@ -154,13 +187,39 @@ SECTION_START = re.compile(r'"(' + "|".join(SECTIONS) + r')"\s*:\s*\[')
 ITEM_END = re.compile(r"\]?\s*\},?")
 
 
+def answer_part(text):
+    """The reply after its thinking: anything after the last close tag, with a whole <think> block removed."""
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    for close in THINK_CLOSES:
+        if close in text:
+            text = text.rsplit(close, 1)[1]
+    return text
+
+
+def answer_start(reply, prompt_open=False):
+    """Where the answer begins in a thinking reply: after the last close tag, or None while the thinking is open.
+
+    The thinking is open when the prompt ended inside it (`prompt_open`) or the reply opened it. A reply that never
+    thought, with the thinking neither opened nor closed, is all answer."""
+    ends = [reply.rfind(close) + len(close) for close in THINK_CLOSES if close in reply]
+    if ends:
+        return max(ends)
+    return None if prompt_open or any(opening in reply for opening in THINK_OPENS) else 0
+
+
+def capped_in_thinking(reply, reply_tokens, max_tokens, prompt_open=False):
+    """A thinking reply that reached the cap with its thinking still open: any JSON in it is a draft, not the answer.
+    A reply that never opened its thinking is an answer, so it is left for the parser and salvage."""
+    return reply_tokens >= max_tokens - 1 and answer_start(reply, prompt_open) is None
+
+
 def salvage_notes(text):
     """salvage: (notes, items dropped) from a reply json can't read, keeping each item that reads on its own.
 
     The model writes one item per block: a line that starts with "{" and either ends the item itself or is closed
     by a later "}" line at the same indent. A block that doesn't parse, or is never closed, is dropped and counted.
     Raises ValueError when no section can be found or no item survives."""
-    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    text = answer_part(text)
     marks = list(SECTION_START.finditer(text))
     notes, dropped = {key: [] for key in SECTIONS}, 0
     for i, mark in enumerate(marks):
@@ -401,8 +460,76 @@ def source_digests(folder):
 # ---- the model
 
 
+class ThinkingBudget:
+    """A logits processor that closes the thinking after `budget` reply tokens, as oMLX's ThinkingBudgetProcessor does.
+
+    Copied from experiments/small-recap-models/run.py. Both mlx-lm and mlx-vlm call a processor once per reply token
+    with every token so far, the prompt first. Once the reply reaches the budget without the close tag, it forces
+    `force` one token at a time, then does nothing. If the model closes its thinking itself, it never acts. Here
+    `force` is a newline, the tag, a blank line and FORCED_ANSWER (#114), so a forced close is followed by an answer.
+
+    It only acts while the thinking is open: from the start when the prompt ends inside an open thinking block
+    (`opened`), or else from when the reply writes `open_ids`. A reply that never opens its thinking is left alone,
+    so the close tag is never forced into an answer.
+    """
+
+    def __init__(self, close_ids, force, budget, open_ids=(), opened=True):
+        self.close_ids, self.force, self.budget = list(close_ids), list(force), budget
+        self.open_ids, self.opened = list(open_ids), opened
+        self.prompt_length, self.reply, self.forced, self.done = None, [], 0, False
+
+    def __call__(self, tokens, logits):
+        if self.prompt_length is None:
+            self.prompt_length = len(tokens)
+        else:
+            self.reply.append(int(tokens[-1].item()))
+        if self.done:
+            return logits
+        if not self.opened:
+            self.opened = bool(self.open_ids) and self.reply[-len(self.open_ids):] == self.open_ids
+            if not self.opened:
+                return logits
+        if self.forced == 0 and self.reply[-len(self.close_ids):] == self.close_ids:
+            self.done = True
+            return logits
+        if self.forced == 0 and len(self.reply) < self.budget:
+            return logits
+        if self.forced == len(self.force):
+            self.done = True
+            return logits
+        import mlx.core as mx
+
+        token = self.force[self.forced]
+        self.forced += 1
+        keep = mx.arange(logits.shape[-1]) == token
+        return mx.where(keep, logits, mx.array(-float("inf"), dtype=logits.dtype))
+
+
+def thinking_open(text):
+    """Whether a rendered prompt ends inside an open thinking block, as the thinking-on templates leave it."""
+    return text.rfind(THINK_START) > text.rfind(THINK_END)
+
+
+def forced_close(encode):
+    """The tokens a budget forces: the close tag on its own line, a blank line, then the start of the answer."""
+    return encode("\n" + THINK_END + "\n\n" + FORCED_ANSWER)
+
+
+class ReplyOnly:
+    """Runs a penalty processor on the reply tokens only, leaving out the prompt that comes first."""
+
+    def __init__(self, processor):
+        self.processor, self.prompt_length = processor, None
+
+    def __call__(self, tokens, logits):
+        if self.prompt_length is None:
+            self.prompt_length = len(tokens)
+        return self.processor(tokens[self.prompt_length:], logits)
+
+
 class Model:
-    """One pinned recap model through mlx-lm or mlx-vlm, greedy, thinking off. Tests replace it with a fake."""
+    """One pinned recap model through mlx-lm or mlx-vlm, greedy unless sampled, thinking off unless asked. Tests
+    replace it with a fake."""
 
     def __init__(self, name=DEFAULT_MODEL):
         from huggingface_hub import snapshot_download
@@ -411,6 +538,9 @@ class Model:
         path = snapshot_download(repo_id=self.repo, revision=self.revision)
         if Path(path).name != self.revision:
             raise ValueError(f"{self.repo} snapshot {Path(path).name} does not match the pinned {self.revision}")
+        import mlx.core as mx
+
+        mx.set_cache_limit(MLX_CACHE_LIMIT_BYTES)
         # never trust_remote_code: repository code is not run
         if self.loader == "mlx-lm":
             from mlx_lm import load
@@ -423,23 +553,54 @@ class Model:
             self.model, self.processor = load(path)
             self.tokenizer = getattr(self.processor, "tokenizer", self.processor)
 
-    def render(self, prompt):
+    def render(self, prompt, thinking=False):
         return self.tokenizer.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True,
-                                                  enable_thinking=False, tokenize=False)
+                                                  enable_thinking=thinking, tokenize=False)
 
     def count(self, text):
         return len(self.tokenizer.encode(text, add_special_tokens=False))
 
-    def generate(self, text, max_tokens, stop=None):
-        """Returns (reply, tokens generated, whether `stop` ended it). `stop(reply)` is asked every 16 tokens."""
+    def budget(self, budget, text):
+        encode = lambda piece: self.tokenizer.encode(piece, add_special_tokens=False)
+        return ThinkingBudget(encode(THINK_END), forced_close(encode), budget, open_ids=encode(THINK_START),
+                              opened=thinking_open(text))
+
+    def generate(self, text, max_tokens, stop=None, budget=None, sampling=None):
+        """Returns (reply, tokens generated, whether `stop` ended it). `stop(reply)` is asked every 16 tokens.
+
+        `budget` closes the thinking after that many tokens; `sampling` is a model card's SAMPLING entry, with SEED
+        set before the reply. Without them the reply is greedy, as in step 1."""
+        processors = [self.budget(budget, text)] if budget else []
+        sampling = sampling or {}
+        # The repetition penalty counts the prompt and the reply, as in Transformers, whose settings the cards that
+        # use it give. The presence penalty counts only the reply, as in vLLM and the OpenAI API, whose option it is.
+        repetition = {"repetition_penalty": sampling["repetition_penalty"],
+                      "repetition_context_size": max_tokens} if "repetition_penalty" in sampling else {}
+        if sampling:
+            import mlx.core as mx
+
+            mx.random.seed(SEED)
+        if "presence_penalty" in sampling:  # for either loader, as in experiments/small-recap-models
+            from mlx_lm.sample_utils import make_presence_penalty
+
+            processors.append(ReplyOnly(make_presence_penalty(sampling["presence_penalty"], max_tokens)))
         if self.loader == "mlx-lm":
             from mlx_lm import stream_generate
+            from mlx_lm.sample_utils import make_logits_processors, make_sampler
 
-            stream = stream_generate(self.model, self.tokenizer, prompt=text, max_tokens=max_tokens)
+            processors += make_logits_processors(**repetition) if repetition else []
+            sampler = make_sampler(temp=sampling.get("temperature", 0.0), top_p=sampling.get("top_p", 0.0),
+                                   min_p=sampling.get("min_p", 0.0), top_k=sampling.get("top_k", 0))
+            stream = stream_generate(self.model, self.tokenizer, prompt=text, max_tokens=max_tokens, sampler=sampler,
+                                     logits_processors=processors or None)
         else:
             from mlx_vlm import stream_generate
 
-            stream = stream_generate(self.model, self.processor, text, max_tokens=max_tokens, temperature=0.0)
+            options = {"temperature": sampling.get("temperature", 0.0), **repetition}
+            options.update({key: sampling[key] for key in ("top_p", "top_k", "min_p") if key in sampling})
+            if processors:
+                options["logits_processors"] = processors
+            stream = stream_generate(self.model, self.processor, text, max_tokens=max_tokens, **options)
         reply, generated = "", 0
         for response in stream:
             reply += response.text
@@ -464,33 +625,67 @@ def item_count(notes):
     return sum(len(notes[key]) for key in SECTIONS)
 
 
-def recap(lines, model, fixes, name=DEFAULT_MODEL):
+def check_setting(name, setting):
+    """Refuse a setting the model can't take."""
+    if setting not in SETTINGS:
+        raise ValueError(f"unknown setting {setting}; choose from {', '.join(SETTINGS)}")
+    if setting == "sampled" and name not in SAMPLING:
+        raise ValueError(f"no recommended thinking sampling for {name}")
+    if setting == "budget" and name not in BUDGET_MODELS:
+        raise ValueError(f"{name} doesn't close its thinking with {THINK_END}, so the budget can't close it")
+
+
+def recap(lines, model, fixes, name=DEFAULT_MODEL, setting="off"):
     """Recap one transcript under the fixes. Returns (run record, notes or None when the reply can't be read)."""
-    max_tokens = CAP_TOKENS if "cap-8k" in fixes else MAX_TOKENS
+    check_setting(name, setting)
+    thinking = setting != "off"
+    budget = THINKING_BUDGET if setting == "budget" else None
+    sampling = SAMPLING[name] if setting == "sampled" else None
+    if not thinking:
+        max_tokens = CAP_TOKENS if "cap-8k" in fixes else MAX_TOKENS
+    else:
+        max_tokens = BUDGET_MAX_TOKENS if budget else THINKING_MAX_TOKENS
     rules = RULES_ITEM_LIMIT if "item-limit" in fixes else RULES
     numbered = "line-ids" in fixes
     schema = SCHEMA_LINE_IDS if numbered else SCHEMA
     merge_rules = line_ids(RULES) if numbered else RULES
     rules = line_ids(rules) if numbered else rules
-    stop = (lambda reply: loop_start(reply) is not None) if "loop-stop" in fixes else None
+    def answer_from(reply, prompt_open):  # where the answer starts: the whole reply with thinking off
+        return answer_start(reply, prompt_open) if thinking else 0
+
+    def loop_stop(prompt_open):  # reads the answer only, so a timestamp repeated while thinking never stops it
+        def looped(reply):
+            start = answer_from(reply, prompt_open)
+            return start is not None and loop_start(reply[start:]) is not None
+
+        return looped if "loop-stop" in fixes else None
+
     parts = transcript.chunks(number_lines(lines) if numbered else lines)
     repo, revision, loader = MODELS[name]
     record = {"model": repo, "model_revision": revision, "model_name": name, "loader": loader,
-              "decoding": "greedy", "thinking": False,
+              "setting": setting, "decoding": "sampled" if sampling else "greedy", "thinking": thinking,
+              **({"thinking_budget": budget, "answer_forced": FORCED_ANSWER} if budget else {}),
+              **({"sampling": sampling, "seed": SEED} if sampling else {}),
               "max_tokens": max_tokens, "chunk_characters": transcript.CHUNK_CHARACTERS, "chunks": len(parts),
               "lines": len(lines)}
     model.reset_peak()
     replies, started = [], time.time()
 
     def ask(kind, prompt):
-        text = model.render(prompt)
+        text = model.render(prompt, thinking) if thinking else model.render(prompt)
+        prompt_open = thinking and thinking_open(text)
         begun = time.time()
-        reply, generated, stopped = model.generate(text, max_tokens, stop)
+        options = {"budget": budget, "sampling": sampling} if thinking else {}
+        reply, generated, stopped = model.generate(text, max_tokens, loop_stop(prompt_open), **options)
         entry = {"kind": kind, "prompt_tokens": model.count(text), "reply_tokens": generated,
                  "seconds": time.time() - begun, "reply": reply}
         if stopped:
-            reply = repair_loop(reply)
+            start = answer_from(reply, prompt_open)
+            reply = reply[:start] + repair_loop(reply[start:])
             entry.update(loop_stopped=True, repaired=reply)
+        elif thinking and capped_in_thinking(reply, generated, max_tokens, prompt_open):
+            reply = ""  # a draft inside unclosed thinking is not an answer: read as unreadable
+            entry.update(capped_in_thinking=True)
         replies.append(entry)
         return reply
 
@@ -522,6 +717,7 @@ def recap(lines, model, fixes, name=DEFAULT_MODEL):
         record.update(status="failed", reason=str(error))
         final = None
     record.update(seconds=time.time() - started, mlx_peak_bytes=model.peak_bytes(),
+                  mlx_cache_limit_bytes=MLX_CACHE_LIMIT_BYTES,
                   loops_stopped=sum(bool(r.get("loop_stopped")) for r in replies),
                   splits=sum(r["kind"].startswith("extract-split") for r in replies) // 2,
                   salvaged=sum(bool(r.get("salvaged")) for r in replies),

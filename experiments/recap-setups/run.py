@@ -76,6 +76,7 @@ SAMPLING = {
 }
 THINK_START, THINK_END = "<think>", "</think>"  # all four models in SAMPLING open and close their thinking with them
 THINK_CLOSES = ("</think>", "<channel|>")  # Gemma 4 closes its thinking channel with <channel|>
+THINK_OPENS = ("<think>", "<|channel>")  # and opens it with <|channel>
 FORCED_ANSWER = "{"  # #114: after a forced close, the answer must start as a JSON object
 # The budget acts on <think> ... </think>, so only the models that use those tags can take it.
 BUDGET_MODELS = tuple(SAMPLING)
@@ -195,15 +196,21 @@ def answer_part(text):
     return text
 
 
-def answer_start(reply):
-    """Where the answer begins in a thinking reply: after the last close tag, or None while the thinking is open."""
+def answer_start(reply, prompt_open=False):
+    """Where the answer begins in a thinking reply: after the last close tag, or None while the thinking is open.
+
+    The thinking is open when the prompt ended inside it (`prompt_open`) or the reply opened it. A reply that never
+    thought, with the thinking neither opened nor closed, is all answer."""
     ends = [reply.rfind(close) + len(close) for close in THINK_CLOSES if close in reply]
-    return max(ends) if ends else None
+    if ends:
+        return max(ends)
+    return None if prompt_open or any(opening in reply for opening in THINK_OPENS) else 0
 
 
-def capped_in_thinking(reply, reply_tokens, max_tokens):
-    """A thinking reply that reached the cap without closing its thinking: any JSON in it is a draft, not the answer."""
-    return reply_tokens >= max_tokens - 1 and not any(close in reply for close in THINK_CLOSES)
+def capped_in_thinking(reply, reply_tokens, max_tokens, prompt_open=False):
+    """A thinking reply that reached the cap with its thinking still open: any JSON in it is a draft, not the answer.
+    A reply that never opened its thinking is an answer, so it is left for the parser and salvage."""
+    return reply_tokens >= max_tokens - 1 and answer_start(reply, prompt_open) is None
 
 
 def salvage_notes(text):
@@ -573,12 +580,14 @@ class Model:
             import mlx.core as mx
 
             mx.random.seed(SEED)
+        if "presence_penalty" in sampling:  # for either loader, as in experiments/small-recap-models
+            from mlx_lm.sample_utils import make_presence_penalty
+
+            processors.append(ReplyOnly(make_presence_penalty(sampling["presence_penalty"], max_tokens)))
         if self.loader == "mlx-lm":
             from mlx_lm import stream_generate
-            from mlx_lm.sample_utils import make_logits_processors, make_presence_penalty, make_sampler
+            from mlx_lm.sample_utils import make_logits_processors, make_sampler
 
-            if "presence_penalty" in sampling:
-                processors.append(ReplyOnly(make_presence_penalty(sampling["presence_penalty"], max_tokens)))
             processors += make_logits_processors(**repetition) if repetition else []
             sampler = make_sampler(temp=sampling.get("temperature", 0.0), top_p=sampling.get("top_p", 0.0),
                                    min_p=sampling.get("min_p", 0.0), top_k=sampling.get("top_k", 0))
@@ -641,14 +650,16 @@ def recap(lines, model, fixes, name=DEFAULT_MODEL, setting="off"):
     schema = SCHEMA_LINE_IDS if numbered else SCHEMA
     merge_rules = line_ids(RULES) if numbered else RULES
     rules = line_ids(rules) if numbered else rules
-    def answer_from(reply):  # where the answer starts: the whole reply with thinking off, else after the close
-        return answer_start(reply) if thinking else 0
+    def answer_from(reply, prompt_open):  # where the answer starts: the whole reply with thinking off
+        return answer_start(reply, prompt_open) if thinking else 0
 
-    def looped(reply):  # loop-stop reads the answer only, so a timestamp repeated while thinking never stops it
-        start = answer_from(reply)
-        return start is not None and loop_start(reply[start:]) is not None
+    def loop_stop(prompt_open):  # reads the answer only, so a timestamp repeated while thinking never stops it
+        def looped(reply):
+            start = answer_from(reply, prompt_open)
+            return start is not None and loop_start(reply[start:]) is not None
 
-    stop = looped if "loop-stop" in fixes else None
+        return looped if "loop-stop" in fixes else None
+
     parts = transcript.chunks(number_lines(lines) if numbered else lines)
     repo, revision, loader = MODELS[name]
     record = {"model": repo, "model_revision": revision, "model_name": name, "loader": loader,
@@ -662,16 +673,17 @@ def recap(lines, model, fixes, name=DEFAULT_MODEL, setting="off"):
 
     def ask(kind, prompt):
         text = model.render(prompt, thinking) if thinking else model.render(prompt)
+        prompt_open = thinking and thinking_open(text)
         begun = time.time()
         options = {"budget": budget, "sampling": sampling} if thinking else {}
-        reply, generated, stopped = model.generate(text, max_tokens, stop, **options)
+        reply, generated, stopped = model.generate(text, max_tokens, loop_stop(prompt_open), **options)
         entry = {"kind": kind, "prompt_tokens": model.count(text), "reply_tokens": generated,
                  "seconds": time.time() - begun, "reply": reply}
         if stopped:
-            start = answer_from(reply)
+            start = answer_from(reply, prompt_open)
             reply = reply[:start] + repair_loop(reply[start:])
             entry.update(loop_stopped=True, repaired=reply)
-        elif thinking and capped_in_thinking(reply, generated, max_tokens):
+        elif thinking and capped_in_thinking(reply, generated, max_tokens, prompt_open):
             reply = ""  # a draft inside unclosed thinking is not an answer: read as unreadable
             entry.update(capped_in_thinking=True)
         replies.append(entry)

@@ -26,6 +26,7 @@ run = load("experiments/recap-setups/run.py", "run")
 step2 = load("experiments/recap-setups/step2.py", "step2")
 costs = load("experiments/recap-setups/costs.py", "costs")
 small = load("experiments/small-recap-models/run.py", "small_recap_run_for_step2")
+pins = load("experiments/pipelines/whisper-sortformer/pins.py", "pins_for_step2")
 
 NOTES = {"topics": [{"title": "t", "summary": "s", "evidence": ["L1"]}],
          "decisions": [{"text": "d", "evidence": ["L2"]}],
@@ -80,6 +81,11 @@ class CopiesMatch(unittest.TestCase):
             self.assertEqual(getattr(run, name), getattr(small, name), name)
         self.assertTrue(run.capped_in_thinking("<think>x", 100, 100))
         self.assertFalse(run.capped_in_thinking("<think>x</think>{}", 100, 100))
+        self.assertTrue(run.capped_in_thinking("x", 100, 100, prompt_open=True))
+        self.assertFalse(run.capped_in_thinking("{\"topics\": [", 100, 100))  # never thought: an answer
+
+    def test_cache_limit_matches_the_pipeline(self):
+        self.assertEqual(run.MLX_CACHE_LIMIT_BYTES, pins.MLX_CACHE_LIMIT_BYTES)
 
     def test_budget_forces_the_answer_start(self):
         self.assertEqual(run.forced_close(lambda text: list(text)), list("\n</think>\n\n{"))
@@ -133,6 +139,19 @@ class Settings(unittest.TestCase):
         record, notes = self.recap("minicpm5-2b", "sampled", fixes=("line-ids",))
         self.assertEqual(record["status"], "failed")
         self.assertTrue(record["replies"][0]["capped_in_thinking"])
+
+    def test_reply_that_never_thinks_is_an_answer(self):
+        # capped with no thinking tags: an answer cut at the cap, so salvage reads it instead of blanking it
+        cut = json.dumps(NOTES, indent=1)[:-3] + " CAP"
+        FakeModel.replies = [cut]
+        record, notes = self.recap("gemma4-e2b", "thinking", fixes=("line-ids", "salvage"))
+        self.assertNotIn("capped_in_thinking", record["replies"][0])
+        self.assertEqual((record["status"], record["salvaged"]), ("done", 1))
+        # and loop-stop reads it from the start
+        answer = '{"topics": [{"title": "t", "summary": "s", "evidence": [' + ", ".join(['"L1"'] * 12)
+        FakeModel.replies = [answer]
+        record, notes = self.recap("gemma4-e2b", "thinking", fixes=("loop-stop", "line-ids"))
+        self.assertEqual((record["status"], record["loops_stopped"]), ("done", 1))
 
     def test_loop_stop_reads_only_the_answer(self):
         looping_thought = "<think>" + ", ".join(['"L1"'] * 12) + "</think>"

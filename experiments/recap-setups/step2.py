@@ -34,13 +34,14 @@ MINUTES = (5, 30)  # the plan's two time budgets, for a one-hour call
 # Full Whisper (9.00 GB) and Qwen3-ASR 1.7B (8.16 GB) can't fit 5 GB; Qwen3-ASR joins the 9 GB run later.
 RECOGNIZERS = {5: ("turbo-q4",), 9: ("turbo-q4", "large-v3")}
 DIARIZERS = ("who", "sortformer")
-# Gemma4 E2B closes its thinking with <channel|>, so it can't take the budget, and its card gives no sampling.
+# Gemma4 E2B's card gives no sampling. Plan change of 2026-12-06: Gemma4 takes the budget with its own tags (#135),
+# and every model with sampling also takes it with the budget (#134).
 SETTINGS = {
-    "gemma4-e2b": ("off", "thinking"),
-    "minicpm5-2b": ("off", "budget", "sampled"),
-    "lfm3-1.7b": ("off", "budget", "sampled"),
-    "spark-x2.6-4b": ("off", "budget", "sampled"),
-    "qwen3.5-9b": ("off", "budget", "sampled"),
+    "gemma4-e2b": ("off", "thinking", "budget"),
+    "minicpm5-2b": ("off", "budget", "sampled", "sampled-budget"),
+    "lfm3-1.7b": ("off", "budget", "sampled", "sampled-budget"),
+    "spark-x2.6-4b": ("off", "budget", "sampled", "sampled-budget"),
+    "qwen3.5-9b": ("off", "budget", "sampled", "sampled-budget"),
 }
 # Spark (5.21 GB) and Qwen3.5 9B (7.67 GB) went over 5 GB in step 1.
 MODELS = {5: ("gemma4-e2b", "minicpm5-2b", "lfm3-1.7b"), 9: tuple(SETTINGS)}

@@ -94,7 +94,20 @@ class CopiesMatch(unittest.TestCase):
         for budget in step2.BUDGETS:
             for recognizer, diarizer, model, setting in step2.setups(budget):
                 run.check_setting(model, setting)
-        self.assertEqual(len(step2.setups(5)), 2 * 8)  # Turbo with two diarizers, eight recap settings
+        self.assertEqual(len(step2.setups(5)), 2 * 11)  # Turbo with two diarizers, eleven recap settings
+
+    def test_budget_uses_each_models_tags(self):
+        def model(name):
+            fake = object.__new__(run.Model)
+            fake.name, fake.tokenizer = name, type("T", (), {"encode": lambda self, text, **_: list(text)})()
+            return fake
+
+        gemma = model("gemma4-e2b").budget(run.THINKING_BUDGET, "<|turn>model\n")
+        self.assertEqual((gemma.close_ids, gemma.open_ids, gemma.opened),
+                         (list("<channel|>"), list("<|channel>"), False))
+        self.assertEqual(gemma.force, list("\n<channel|>\n\n{"))
+        qwen = model("qwen3.5-9b").budget(run.THINKING_BUDGET, "<|im_start|>assistant\n<think>\n")
+        self.assertEqual((qwen.close_ids, qwen.opened), (list("</think>"), True))
 
 
 class Settings(unittest.TestCase):
@@ -118,6 +131,10 @@ class Settings(unittest.TestCase):
         self.assertEqual((record["thinking_budget"], record["answer_forced"]), (run.THINKING_BUDGET, "{"))
         self.assertEqual(FakeModel.calls[-1]["max_tokens"], run.BUDGET_MAX_TOKENS)
         self.assertEqual(record["status"], "done")
+        record, _ = self.recap("spark-x2.6-4b", "sampled-budget")  # #134
+        self.assertEqual((record["decoding"], record["thinking_budget"], record["answer_forced"]), ("sampled", 2048, "{"))
+        self.assertEqual(FakeModel.calls[-1]["max_tokens"], run.BUDGET_MAX_TOKENS)
+        self.assertEqual(FakeModel.calls[-1]["sampling"], run.SAMPLING["spark-x2.6-4b"])
         record, _ = self.recap("lfm3-1.7b", "sampled")
         self.assertEqual((record["decoding"], record["sampling"]), ("sampled", run.SAMPLING["lfm3-1.7b"]))
         self.assertEqual(FakeModel.calls[-1]["max_tokens"], run.THINKING_MAX_TOKENS)
@@ -126,7 +143,9 @@ class Settings(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.recap("gemma4-e2b", "sampled")  # its card gives no thinking sampling
         with self.assertRaises(ValueError):
-            self.recap("gemma4-e2b", "budget")  # it closes its thinking with <channel|>
+            self.recap("gemma4-e2b", "sampled-budget")  # nor sampling with the budget
+        record, _ = self.recap("gemma4-e2b", "budget")  # #135: its own tags
+        self.assertEqual(record["thinking_budget"], run.THINKING_BUDGET)
 
     def test_gemma_thinking_channel(self):
         FakeModel.replies = ['<|channel>thought {"draft": 1}<channel|>' + json.dumps(NOTES)]

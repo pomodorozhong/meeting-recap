@@ -59,6 +59,9 @@ SETTINGS = {
     "thinking": "thinking on, greedy decoding",
     "budget": "thinking closed after the budget, then the answer forced to start with { (#114); greedy decoding",
     "sampled": "thinking on, with the model card's recommended sampling for thinking",
+    # #134: sampled thinking that never closes within the cap gets the budget's close and forced answer
+    "sampled-budget": "the model card's sampling for thinking, with the thinking closed after the budget and the "
+                      "answer forced to start with { (#114)",
 }
 THINKING_MAX_TOKENS = 16384  # thinking spends tokens before the JSON, as in the recap-stage plan's A2
 THINKING_BUDGET = 2048  # the budget closes the thinking after this many reply tokens, as oMLX's thinking_budget does
@@ -78,8 +81,16 @@ THINK_START, THINK_END = "<think>", "</think>"  # all four models in SAMPLING op
 THINK_CLOSES = ("</think>", "<channel|>")  # Gemma 4 closes its thinking channel with <channel|>
 THINK_OPENS = ("<think>", "<|channel>")  # and opens it with <|channel>
 FORCED_ANSWER = "{"  # #114: after a forced close, the answer must start as a JSON object
-# The budget acts on <think> ... </think>, so only the models that use those tags can take it.
-BUDGET_MODELS = tuple(SAMPLING)
+# Each model's thinking tags, for the budget: <think> ... </think> unless named here. #135: Gemma 4's chat template
+# opens its thinking channel in the reply with <|channel> (then "thought") and closes it with <channel|>.
+THINKING_TAGS = {"gemma4-e2b": ("<|channel>", "<channel|>")}
+BUDGET_MODELS = tuple(SAMPLING) + tuple(THINKING_TAGS)
+
+
+def thinking_tags(name):
+    """(open tag, close tag) of a model's thinking."""
+    return THINKING_TAGS.get(name, (THINK_START, THINK_END))
+
 
 # The three cells of the Audio8 reruns where Turbo's two long english-audit lines made the recap loop (#115).
 CELLS = {
@@ -505,14 +516,14 @@ class ThinkingBudget:
         return mx.where(keep, logits, mx.array(-float("inf"), dtype=logits.dtype))
 
 
-def thinking_open(text):
+def thinking_open(text, tags=(THINK_START, THINK_END)):
     """Whether a rendered prompt ends inside an open thinking block, as the thinking-on templates leave it."""
-    return text.rfind(THINK_START) > text.rfind(THINK_END)
+    return text.rfind(tags[0]) > text.rfind(tags[1])
 
 
-def forced_close(encode):
+def forced_close(encode, close=THINK_END):
     """The tokens a budget forces: the close tag on its own line, a blank line, then the start of the answer."""
-    return encode("\n" + THINK_END + "\n\n" + FORCED_ANSWER)
+    return encode("\n" + close + "\n\n" + FORCED_ANSWER)
 
 
 class ReplyOnly:
@@ -534,6 +545,7 @@ class Model:
     def __init__(self, name=DEFAULT_MODEL):
         from huggingface_hub import snapshot_download
 
+        self.name = name
         self.repo, self.revision, self.loader = MODELS[name]
         path = snapshot_download(repo_id=self.repo, revision=self.revision)
         if Path(path).name != self.revision:
@@ -562,8 +574,9 @@ class Model:
 
     def budget(self, budget, text):
         encode = lambda piece: self.tokenizer.encode(piece, add_special_tokens=False)
-        return ThinkingBudget(encode(THINK_END), forced_close(encode), budget, open_ids=encode(THINK_START),
-                              opened=thinking_open(text))
+        start, end = thinking_tags(self.name)
+        return ThinkingBudget(encode(end), forced_close(encode, end), budget, open_ids=encode(start),
+                              opened=thinking_open(text, (start, end)))
 
     def generate(self, text, max_tokens, stop=None, budget=None, sampling=None):
         """Returns (reply, tokens generated, whether `stop` ended it). `stop(reply)` is asked every 16 tokens.
@@ -629,18 +642,18 @@ def check_setting(name, setting):
     """Refuse a setting the model can't take."""
     if setting not in SETTINGS:
         raise ValueError(f"unknown setting {setting}; choose from {', '.join(SETTINGS)}")
-    if setting == "sampled" and name not in SAMPLING:
+    if setting in ("sampled", "sampled-budget") and name not in SAMPLING:
         raise ValueError(f"no recommended thinking sampling for {name}")
-    if setting == "budget" and name not in BUDGET_MODELS:
-        raise ValueError(f"{name} doesn't close its thinking with {THINK_END}, so the budget can't close it")
+    if setting in ("budget", "sampled-budget") and name not in BUDGET_MODELS:
+        raise ValueError(f"{name} has no known thinking tags, so the budget can't close its thinking")
 
 
 def recap(lines, model, fixes, name=DEFAULT_MODEL, setting="off"):
     """Recap one transcript under the fixes. Returns (run record, notes or None when the reply can't be read)."""
     check_setting(name, setting)
     thinking = setting != "off"
-    budget = THINKING_BUDGET if setting == "budget" else None
-    sampling = SAMPLING[name] if setting == "sampled" else None
+    budget = THINKING_BUDGET if setting in ("budget", "sampled-budget") else None
+    sampling = SAMPLING[name] if setting in ("sampled", "sampled-budget") else None
     if not thinking:
         max_tokens = CAP_TOKENS if "cap-8k" in fixes else MAX_TOKENS
     else:

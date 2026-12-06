@@ -10,7 +10,7 @@
 | --- | --- |
 | Set up once (needs the network) | `experiments/recap-setups/setup.sh` syncs the environment and downloads every pinned recap model; step 2 also needs the pipeline's setup (`swift build` of `fluidaudiocli` and `who-diarize`, then `recap.py setup --asr all`, as in its README) |
 | Run step 1 | `experiments/recap-setups/run.sh "$REAL" "$AUDIO8" "$OUT"` runs the baseline and each single fix; `run.sh "$REAL" "$AUDIO8" "$OUT" code-merge+loop-stop+split-retry+line-ids+salvage` runs the chosen fix (or any named fixes and combinations) instead. `MODEL=gemma4-e2b` (or `spark-x2.6-4b`, `lfm3-1.7b`) recaps with another pinned model; give it its own `OUT` |
-| Run step 2 | `experiments/recap-setups/step2.sh "$REAL" "$OUT2" --budget 5` times every 5 GB setup on the four timed calls, then `step2.sh "$REAL" "$OUT2" --budget 5 --check` reruns the survivors on the 79-minute call; `--budget 9` does the same for the 9 GB setups |
+| Run step 2 | `experiments/recap-setups/run.sh step2 "$REAL" "$OUT2" --budget 5` times every 5 GB setup on the four timed calls, then `run.sh step2 "$REAL" "$OUT2" --budget 5 --check` reruns the survivors on the 79-minute call; `--budget 9` does the same for the 9 GB setups. With step 2's saved uncapped outputs, add `--capped-asr "$CAPPED"` (repeatable) to both, so the survivors and `costs-<budget>.json` use the capped recognizer peaks |
 | Check saved results without models | `uv run --locked --project experiments/recap-setups python experiments/recap-setups/scores.py "$OUT"` rebuilds step 1's table from the saved `run.json` and `.time` files; `costs.py "$OUT2" --budget 5` rebuilds step 2's, and `--capped-asr "$CAPPED"` (repeatable) takes the recognizer's peak from capped reruns (see Changes to the plan) |
 
 Step 1's fix is recorded under Changes to the plan. Step 3 is added to `experiments/recap-setups/` in a later change.
@@ -93,7 +93,7 @@ As run (changes of 2026-12-03 below): `step2.sh` runs one memory budget at a tim
 
   The settings: **off** is step 1's (thinking off, greedy). **thinking** is thinking on, greedy, up to 16,384 tokens. **budget** closes the thinking after 2,048 tokens and then forces the answer to start with `{` (#114's fix), greedy, up to 6,144 tokens. **sampled** is thinking on with the model card's sampling, seed 0. Gemma4 E2B can't take the budget (it closes its thinking with `<channel|>`, not `</think>`) and its card gives no sampling.
 - **Peak memory** of a stage is the larger of the process's peak footprint and MLX's own peak; a setup's is the highest of its stages.
-- **Survivors:** a setup that completes all four calls and fits a cell of the run's budget goes on, and so does every Gemma4 E2B setup (changes below). `step2.sh --check` reruns the survivors on real-12 (79 minutes) with their own transcripts, and the table reports any whose peak goes over the budget there.
+- **Survivors:** a setup that completes all four calls and fits a cell of the run's budget goes on, and so does every Gemma4 E2B setup (changes below). `run.sh step2 --check` reruns the survivors on real-12 (79 minutes) with their own transcripts, and the table reports any whose peak goes over the budget there.
 
 ### Step 3: measure quality on the setups that remain
 

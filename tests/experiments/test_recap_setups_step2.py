@@ -292,6 +292,15 @@ class Costs(unittest.TestCase):
             self.assertEqual(minicpm["worst_minutes_per_hour"], uncapped["worst_minutes_per_hour"])  # step 2's time
             self.assertTrue(all(c["asr_capped"] for c in minicpm["calls"].values()))
             self.assertEqual(minicpm["fits"], ["5 GB, 5 min", "5 GB, 30 min", "9 GB, 5 min", "9 GB, 30 min"])
+            # the check's survivors take the capped peaks too
+            survivors = []
+            for folders in ([], ["--capped-asr", str(capped)]):
+                printed = io.StringIO()
+                with contextlib.redirect_stdout(printed):
+                    step2.main(["survivors", str(out), "--budget", "5", *folders])
+                survivors.append(printed.getvalue().splitlines())
+            self.assertNotIn("turbo-q4 who minicpm5-2b off", survivors[0])
+            self.assertIn("turbo-q4 who minicpm5-2b off", survivors[1])
 
 
 if __name__ == "__main__":

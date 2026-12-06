@@ -9,7 +9,9 @@ process under /usr/bin/time -l; costs.py turns the saved outputs into the step's
     step2.py recaps --budget GB               the "model setting" pairs a budget's setups use, one per line
     step2.py recap TRANSCRIPT RUN --model M --setting S
                                               recap a pipeline output folder into RUN with step 1's chosen fix
-    step2.py survivors OUT --budget GB        the setups the check reruns on CHECK_CALL, one per line
+    step2.py survivors OUT --budget GB [--capped-asr DIR ...]
+                                              the setups the check reruns on CHECK_CALL, one per line, with the
+                                              recognizer peaks of capped reruns where given (see costs.py)
 
 RUN gets lines.json, notes.json, summary.md and run.json (written last); a RUN with a run.json is skipped.
 """
@@ -121,6 +123,7 @@ def main(argv=None, model_class=run.Model, convert=None):
     p = commands.add_parser("survivors")
     p.add_argument("out", type=Path)
     p.add_argument("--budget", type=int, choices=BUDGETS, required=True)
+    p.add_argument("--capped-asr", type=Path, action="append", default=[], metavar="DIR")
     args = parser.parse_args(argv)
     if args.command == "folder":
         folders = call_folders(args.real)
@@ -141,7 +144,7 @@ def main(argv=None, model_class=run.Model, convert=None):
     else:
         import costs
 
-        table = costs.table(args.out, args.budget)
+        table = costs.table(args.out, args.budget, args.capped_asr)
         print("\n".join(" ".join(s["setup"]) for s in table["setups"] if s["survives"]))
     return 0
 

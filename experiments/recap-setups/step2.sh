@@ -3,7 +3,7 @@
 # hour-long calls. Plan: docs/experiments/2026-12-01-recap-setups-by-budget.md. Run setup.sh and the pipeline's setup
 # (see this folder's README) first.
 #
-#   experiments/recap-setups/step2.sh REAL OUT [--budget 5|9] [--check]
+#   experiments/recap-setups/run.sh step2 REAL OUT [--budget 5|9] [--check] [--capped-asr DIR ...]
 #
 # REAL is the folder of the saved real-call pipeline outputs, one folder per call with its audio.wav, numbered as in
 # step 1; OUT is a folder outside the repository. For each of step2.py's CALLS it runs the pipeline with each
@@ -11,18 +11,21 @@
 # then every recap setting of the budget on the budget's timed transcript, each in its own process under
 # /usr/bin/time -l, into OUT/<call>/recaps/<transcript>/<model>@<setting>/. Then costs.py writes
 # OUT/costs-<budget>.json. --check reruns each setup that survives on step2.py's CHECK_CALL instead, with its own
-# transcript, and rewrites the table. Finished stages and recaps are skipped, so a stopped run can be started again.
+# transcript, and rewrites the table. --capped-asr DIR (repeatable) is passed to costs.py, for both the table and the
+# check's survivors: it takes the recognizer's peak from reruns with MLX's cache capped (see costs.py). Finished
+# stages and recaps are skipped, so a stopped run can be started again. run.sh step2 runs this script.
 set -u
-usage="usage: $0 REAL OUT [--budget 5|9] [--check]"
+usage="usage: run.sh step2 REAL OUT [--budget 5|9] [--check] [--capped-asr DIR ...]"
 case "${1:-}" in -h|--help) echo "$usage"; exit 0 ;; esac
 [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
 real=$1 out=$2
 shift 2
-budget=5 check=false
+budget=5 check=false capped=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --budget) budget=${2:-}; shift 2 ;;
         --check) check=true; shift ;;
+        --capped-asr) [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }; capped+=(--capped-asr "$2"); shift 2 ;;
         *) echo "$usage" >&2; exit 2 ;;
     esac
 done
@@ -77,27 +80,33 @@ folder_of() {
 }
 
 if [ "$check" = false ]; then
-    timed=$("$python" -c "import sys; sys.path.insert(0, '$here'); import step2; print(step2.timed_transcript($budget))")
-    for call in $("$python" -c "import sys; sys.path.insert(0, '$here'); import step2; print(*step2.CALLS)"); do
+    timed=$("$python" -c "import sys; sys.path.insert(0, '$here'); import step2; print(step2.timed_transcript($budget))") \
+        || exit 1
+    calls=$("$python" -c "import sys; sys.path.insert(0, '$here'); import step2; print(*step2.CALLS)") || exit 1
+    stages=$("$python" "$here/step2.py" stages --budget "$budget") || exit 1
+    recaps=$("$python" "$here/step2.py" recaps --budget "$budget") || exit 1
+    [ -n "$timed" ] && [ -n "$calls" ] && [ -n "$stages" ] && [ -n "$recaps" ] \
+        || { echo "step2.py listed nothing to run" >&2; exit 1; }
+    for call in $calls; do
         folder=$(folder_of "$call") || exit 1
         length "$call" "$folder" || exit 1
         while read -r recognizer diarizer; do
             transcribe "$call" "$folder" "$recognizer" "$diarizer" || exit 1
-        done < <("$python" "$here/step2.py" stages --budget "$budget")
+        done <<< "$stages"
         while read -r model setting; do
             recap "$call" "$timed" "$model" "$setting"
-        done < <("$python" "$here/step2.py" recaps --budget "$budget")
+        done <<< "$recaps"
     done
 else
-    call=$("$python" -c "import sys; sys.path.insert(0, '$here'); import step2; print(step2.CHECK_CALL)")
+    call=$("$python" -c "import sys; sys.path.insert(0, '$here'); import step2; print(step2.CHECK_CALL)") || exit 1
     folder=$(folder_of "$call") || exit 1
     length "$call" "$folder" || exit 1
-    survivors=$("$python" "$here/step2.py" survivors "$out" --budget "$budget") || exit 1
+    survivors=$("$python" "$here/step2.py" survivors "$out" --budget "$budget" ${capped[@]+"${capped[@]}"}) || exit 1
     [ -n "$survivors" ] || { echo "no setup survived; nothing to check"; exit 0; }
     while read -r recognizer diarizer model setting; do
         transcribe "$call" "$folder" "$recognizer" "$diarizer" || exit 1
         recap "$call" "$recognizer-$diarizer" "$model" "$setting"
     done <<< "$survivors"
 fi
-"$python" "$here/costs.py" "$out" --budget "$budget" > "$out/costs-$budget.json"
+"$python" "$here/costs.py" "$out" --budget "$budget" ${capped[@]+"${capped[@]}"} > "$out/costs-$budget.json" || exit 1
 echo "== $(date '+%F %T') wrote $out/costs-$budget.json"

@@ -253,6 +253,27 @@ class Costs(unittest.TestCase):
             check = self.setup(costs.table(out, 5), "turbo-q4", "sortformer", "minicpm5-2b", "off")["check"]
             self.assertEqual((check["peak_bytes"], check["over_budget"]), (5_200_000_000, True))
 
+    def test_capped_asr_peak(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, capped = Path(tmp) / "out", Path(tmp) / "capped"
+            self.make(out, recap_seconds=60)
+            for call in step2.CALLS:  # step 2's recognizer peak, mostly MLX's cache
+                write_stages(out / call / "turbo-q4-who", 115, 11 * 10**9)
+            uncapped = self.setup(costs.table(out, 5), "turbo-q4", "who", "minicpm5-2b", "off")
+            self.assertEqual((uncapped["peak_bytes"], uncapped["fits"]), (11 * 10**9, []))
+            # capped reruns under the short name for three calls and the step 2 name for the fourth
+            for i, call in enumerate(step2.CALLS):
+                stages = {"asr": {"status": "completed", "seconds": 999.0, "peak_footprint_bytes": 2 * 10**9,
+                                  "mlx_peak_bytes": 1_500_000_000}}
+                folder = capped / call / ("turbo" if i else "turbo-q4") / "run"
+                folder.mkdir(parents=True)
+                (folder / "stages.json").write_text(json.dumps(stages))
+            minicpm = self.setup(costs.table(out, 5, [capped]), "turbo-q4", "who", "minicpm5-2b", "off")
+            self.assertEqual(minicpm["peak_bytes"], 3 * 10**9)  # now the recap's, above the capped recognizer's 2 GB
+            self.assertEqual(minicpm["worst_minutes_per_hour"], uncapped["worst_minutes_per_hour"])  # step 2's time
+            self.assertTrue(all(c["asr_capped"] for c in minicpm["calls"].values()))
+            self.assertEqual(minicpm["fits"], ["5 GB, 5 min", "5 GB, 30 min", "9 GB, 5 min", "9 GB, 30 min"])
+
 
 if __name__ == "__main__":
     unittest.main()

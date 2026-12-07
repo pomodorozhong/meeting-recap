@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -95,19 +96,33 @@ class CopiesMatch(unittest.TestCase):
             for recognizer, diarizer, model, setting in step2.setups(budget):
                 run.check_setting(model, setting)
         self.assertEqual(len(step2.setups(5)), 2 * 11)  # Turbo with two diarizers, eleven recap settings
+        # 9 GB: Turbo and full Whisper with two diarizers, Qwen3-ASR with Who only, nineteen recap settings each
+        self.assertEqual(len(step2.setups(9)), 5 * 19)
+        self.assertEqual({d for r, d, _, _ in step2.setups(9) if r == "qwen3-asr-0.6b"}, {"who"})
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            step2.main(["stages", "--budget", "9"])
+        self.assertEqual([line for line in out.getvalue().splitlines() if line.startswith("qwen3-asr")],
+                         ["qwen3-asr-0.6b who"])
 
     def test_budget_uses_each_models_tags(self):
-        def model(name):
+        tags = ("<|channel>", "<channel|>", "<think>", "</think>")
+
+        def model(name, whole_tags=True):
+            def encode(self, text, **_):  # a special token per tag, as the real tokenizers give; else one per character
+                pieces = re.split("(" + "|".join(map(re.escape, tags)) + ")", text) if whole_tags else [text]
+                return [p for piece in pieces for p in ([piece] if piece in tags and whole_tags else list(piece))]
+
             fake = object.__new__(run.Model)
-            fake.name, fake.tokenizer = name, type("T", (), {"encode": lambda self, text, **_: list(text)})()
+            fake.name, fake.tokenizer = name, type("T", (), {"encode": encode})()
             return fake
 
         gemma = model("gemma4-e2b").budget(run.THINKING_BUDGET, "<|turn>model\n")
-        self.assertEqual((gemma.close_ids, gemma.open_ids, gemma.opened),
-                         (list("<channel|>"), list("<|channel>"), False))
-        self.assertEqual(gemma.force, list("\n<channel|>\n\n{"))
+        self.assertEqual((gemma.close_ids, gemma.open_ids, gemma.opened), (["<channel|>"], ["<|channel>"], False))
+        self.assertEqual(gemma.force, ["\n", "<channel|>", "\n", "\n", "{"])
         qwen = model("qwen3.5-9b").budget(run.THINKING_BUDGET, "<|im_start|>assistant\n<think>\n")
-        self.assertEqual((qwen.close_ids, qwen.opened), (list("</think>"), True))
+        self.assertEqual((qwen.close_ids, qwen.opened), (["</think>"], True))
+        with self.assertRaises(ValueError):  # a tokenizer that splits Gemma's tags would never see them written
+            model("gemma4-e2b", whole_tags=False).budget(run.THINKING_BUDGET, "<|turn>model\n")
 
 
 class Settings(unittest.TestCase):

@@ -575,6 +575,12 @@ class Model:
     def budget(self, budget, text):
         encode = lambda piece: self.tokenizer.encode(piece, add_special_tokens=False)
         start, end = thinking_tags(self.name)
+        if self.name in THINKING_TAGS:
+            # The model writes its own tags as single special tokens; split into pieces, they would never match.
+            for tag in (start, end):
+                if len(encode(tag)) != 1:
+                    raise ValueError(f"{self.name}'s tokenizer splits {tag} into {len(encode(tag))} tokens, "
+                                     "so the budget couldn't see the model write it")
         return ThinkingBudget(encode(end), forced_close(encode, end), budget, open_ids=encode(start),
                               opened=thinking_open(text, (start, end)))
 

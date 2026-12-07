@@ -396,6 +396,28 @@ class Runs(unittest.TestCase):
         with self.assertRaises(ValueError):
             asr_stage.main(wav, target, "zh", "qwen3-asr-0.6b", pause_mode="split")
 
+    def test_qwen_words_get_the_chunk_punctuation_back(self):
+        import asr_stage
+
+        def segment(text, *texts, start=0.0):
+            return {"start": start, "end": start + 1, "text": text,
+                    "words": [{"word": t, "start": start, "end": start} for t in texts]}
+
+        segments = asr_stage.punctuated([
+            segment("「我们开会，好的。」", "我们", "开会", "好的"),
+            segment(" Hello, OK.", " Hello", " OK", start=1.0),
+            segment("嗯。", start=2.0),  # the aligner gave this chunk no words
+            segment("  ", start=3.0),
+            segment("这样 X 吧。", "这样", "吧")])  # an unplaced word keeps the rest in step
+        self.assertEqual([w["word"] for w in segments[0]["words"]], ["「我们", "开会，", "好的。」"])
+        self.assertEqual([w["word"] for w in segments[1]["words"]], [" Hello,", " OK."])
+        self.assertEqual((segments[2]["words"], segments[2]["aligned"]),
+                         ([{"word": "嗯。", "start": 2.0, "end": 3.0}], False))
+        self.assertEqual((segments[3]["words"], "aligned" in segments[3]), ([], False))
+        self.assertEqual([w["word"] for w in segments[4]["words"]], ["这样", "吧。"])
+        turns = pipeline.attach({"segments": segments[:3]}, segs(("S1", 0.0, 9.0)))
+        self.assertIn("开会，好的。", "".join(t["text"] for t in turns))
+
     def test_qwen_copies_match_experiments_qwen3_asr(self):
         import importlib.util
         import asr_stage

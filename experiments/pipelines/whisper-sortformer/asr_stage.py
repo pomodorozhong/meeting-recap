@@ -79,6 +79,40 @@ def qwen_report(result, language):
             "detected_language": result.language, "segments": segments}
 
 
+def punctuated(segments):
+    """The transcript is built from the words alone, and the aligner drops punctuation, so put each chunk's
+    punctuation back on the word before it, as Whisper's words carry theirs (a mark before the chunk's first word goes
+    on that word). A chunk the aligner gave no words keeps its text as one word over the chunk, marked
+    `"aligned": false`, rather than failing the transcript stage. Changes `segments` in place and returns it."""
+    import unicodedata
+
+    def mark(character):
+        return unicodedata.category(character).startswith("P")
+
+    for segment in segments:
+        text, items = segment["text"], segment["words"]
+        if not items:
+            if text.strip():
+                segment["words"] = [{"word": word(text.strip()), "start": segment["start"], "end": segment["end"]}]
+                segment["aligned"] = False
+            continue
+        cursor, previous = 0, None
+        for item in items:
+            bare = item["word"].strip()
+            found = text.find(bare, cursor) if bare else -1
+            if found >= 0:
+                marks = "".join(c for c in text[cursor:found] if mark(c))
+                if marks and previous is not None:
+                    previous["word"] += marks
+                elif marks:
+                    space = item["word"][:len(item["word"]) - len(item["word"].lstrip())]
+                    item["word"] = space + marks + item["word"].lstrip()
+                cursor = found + len(bare)
+            previous = item
+        previous["word"] += "".join(c for c in text[cursor:] if mark(c))
+    return segments
+
+
 def qwen(samples, model, language):
     """Qwen3-ASR with its aligner on the whole recording, the spoken language declared (no language detection: on a
     real call it once took Mandarin for Japanese). Returns the asr.json fields after the model's."""
@@ -91,8 +125,10 @@ def qwen(samples, model, language):
     started = time.time()
     result = transcribe(np.asarray(samples, dtype=np.float32), model=path, forced_aligner=aligner,
                         return_timestamps=True, return_chunks=True, language=QWEN_LANGUAGES[language])
+    report = qwen_report(result, language)
+    punctuated(report["segments"])
     return {"model": repo, "model_revision": revision, "aligner": "@".join(QWEN_ALIGNER),
-            "elapsed_seconds": time.time() - started, **qwen_report(result, language)}
+            "elapsed_seconds": time.time() - started, **report}
 
 
 def main(wav, out, language="zh", model="large-v3", pause_mode="whole"):

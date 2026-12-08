@@ -81,14 +81,18 @@ def qwen_report(result, language):
 
 def punctuated(segments):
     """The transcript is built from the words alone, and the aligner drops punctuation, so put each chunk's
-    punctuation back on the word before it, as Whisper's words carry theirs (a mark before the first word goes on that
-    word). A chunk the aligner gave no words keeps its text as one word over the chunk, marked `"aligned": false`,
-    rather than failing the transcript stage. Changes `segments` in place and returns it.
+    punctuation back on the words, as Whisper's words carry theirs: a mark between two words goes on the word before
+    it (a mark before the first word goes on that word), and a mark inside a word, as in "don't" or "3.5", stays in it
+    (that word then takes the chunk's spelling). A chunk the aligner gave no words keeps its text as one word over the
+    chunk, marked `"aligned": false`, rather than failing the transcript stage. Changes `segments` in place and
+    returns it.
 
-    The words are matched against all the chunks' text in order, not chunk by chunk: a word timed just before its
-    chunk's start sits in the chunk before (qwen_report goes by start time), so a word is looked for in its own chunk
-    and the next. Matching ignores case and width (NFKC), and a word that matches nowhere is skipped, so the marks
-    around it go on the nearest words that did match."""
+    The words are matched against all the chunks' text in order, ignoring marks, case and width (NFKC). A word timed
+    just before its chunk's start sits in the chunk before (qwen_report goes by start time), so a word may also be
+    found in the next chunk, but only once nothing but marks and spaces is left of its own; otherwise a word the
+    aligner spelled differently could jump ahead and strand the rest of its chunk. A word that matches nowhere is
+    skipped, so the marks around it go on the nearest words that did match. A letter or digit word gets Whisper's
+    leading space where the chunk's text has a space before it or it starts a chunk; a wide (CJK) one never does."""
     import unicodedata
 
     def mark(character):
@@ -98,20 +102,23 @@ def punctuated(segments):
         return "".join(c for c in piece if mark(c))
 
     def fold(character):
-        return unicodedata.normalize("NFKC", character).casefold()
+        return "" if mark(character) else unicodedata.normalize("NFKC", character).casefold()
 
-    text, ends, entries = "", [], []  # entries: (word, chunk index, its span in text if already placed)
+    def bare(item):
+        return "".join(fold(c) for c in item["word"].strip())
+
+    text, starts, ends, entries = "", [], [], []  # entries: (word, chunk index, its span in text if the chunk's own)
     for index, segment in enumerate(segments):
-        start = len(text)
+        starts.append(len(text))
         text += segment["text"]
         ends.append(len(text))
+        segment["words"] = [item for item in segment["words"] if bare(item)]  # a mark-only word: its mark is placed
         if segment["words"]:
             entries.extend((item, index, None) for item in segment["words"])
         elif segment["text"].strip():
-            segment["words"] = [{"word": word(segment["text"].strip()), "start": segment["start"],
-                                 "end": segment["end"]}]
+            segment["words"] = [{"word": segment["text"].strip(), "start": segment["start"], "end": segment["end"]}]
             segment["aligned"] = False
-            entries.append((segment["words"][0], index, (start, len(text))))
+            entries.append((segment["words"][0], index, (starts[-1], len(text))))
     # Fold each character on its own, so a match in the folded text maps back to a span of the original.
     folded, origin, at = "", [], []
     for position, character in enumerate(text):
@@ -120,21 +127,39 @@ def punctuated(segments):
         folded += piece
         origin.extend([position] * len(piece))
     at.append(len(folded))
+
+    def spaced(first, gap_start, gap_end):
+        if not first.isalnum() or unicodedata.east_asian_width(first) in ("W", "F"):
+            return False
+        return (any(c.isspace() for c in text[gap_start:gap_end])
+                or any(gap_start <= start <= gap_end for start in starts))
+
     cursor, last = 0, None
     for item, index, span in entries:
         if span is None:
-            bare = "".join(fold(c) for c in item["word"].strip())
-            limit = at[ends[min(index + 1, len(ends) - 1)]]
-            found = folded.find(bare, at[cursor], limit) if bare else -1
+            own = not any(c.isalnum() for c in text[cursor:ends[index]])
+            limit = at[ends[min(index + 1, len(ends) - 1)] if own else max(ends[index], cursor)]
+            needle = bare(item)
+            found = folded.find(needle, at[cursor], limit)
             if found < 0:
                 continue
-            span = (origin[found], origin[found + len(bare) - 1] + 1)
+            span = (origin[found], origin[found + len(needle) - 1] + 1)
+            core = text[span[0]:span[1]] if marks(text[span[0]:span[1]]) else item["word"].strip()
+        else:  # an unaligned chunk: what is left of its text after the words already placed
+            span = (max(cursor, span[0]), span[1])
+            core = text[span[0]:span[1]].strip()
+            if not core:
+                segments[index]["words"] = []
+                cursor = max(cursor, span[1])
+                continue
+            span = (text.index(core, span[0]), span[1])
         between = marks(text[cursor:span[0]])
+        space = " " if spaced(core[0], cursor, span[0]) else ""
         if last is not None:
             last["word"] += between
-        elif between:
-            space = item["word"][:len(item["word"]) - len(item["word"].lstrip())]
-            item["word"] = space + between + item["word"].lstrip()
+            item["word"] = space + core
+        else:
+            item["word"] = space + between + core
         cursor, last = max(cursor, span[1]), item
     if last is not None:
         last["word"] += marks(text[cursor:])

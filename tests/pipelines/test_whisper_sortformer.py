@@ -452,6 +452,30 @@ class Runs(unittest.TestCase):
         self.assertEqual([w["word"] for w in segments[0]["words"]], [" hello,", " OK.", " fine!"])
         self.assertEqual([w["word"] for w in segments[1]["words"]], ["3", "点，", "开会。"])
 
+    def test_qwen_punctuation_inside_words_and_spacing(self):
+        import asr_stage
+
+        def words(*segments):
+            placed = asr_stage.punctuated([{"start": float(i), "end": i + 1.0, "text": text,
+                                            "words": [{"word": t, "start": 0, "end": 0} for t in texts]}
+                                           for i, (text, *texts) in enumerate(segments)])
+            return [[w["word"] for w in s["words"]] for s in placed]
+
+        # A mark inside a word stays in it, whether the aligner dropped it or split the word there.
+        self.assertEqual(words(("I don't know.", " I", " dont", " know")), [[" I", " don't", " know."]])
+        self.assertEqual(words(("I don't know.", " I", " don", " t", " know")), [[" I", " don'", "t", " know."]])
+        self.assertEqual(words(("版本 3.5 好的。", "版本", " 3", " 5", "好的")), [["版本", " 3.", "5", "好的。"]])
+        self.assertEqual(words(("an e-mail, ok", " an", " e", " mail", " ok")), [[" an", " e-", "mail,", " ok"]])
+        # A Latin word that doesn't start with an ASCII letter still gets its space; a wide word never does.
+        self.assertEqual(words(("thanks Émile.", " thanks", "Émile")), [[" thanks", " Émile."]])
+        self.assertEqual(words(("我们 OK 吧", "我们", " OK", "吧"), ("Next", "Next")), [["我们", " OK", "吧"], [" Next"]])
+        # A word missing from its chunk doesn't jump into the next while its own chunk still has text.
+        self.assertEqual(words(("我们去，", "我们", "吧"), ("走吧。好", "走", "吧", "好")),
+                         [["我们，", "吧"], ["走", "吧。", "好"]])
+        # An unaligned chunk keeps only the text the words before it didn't take, and a mark-only word is dropped.
+        self.assertEqual(words(("好。", "好", "的"), ("的走吧。",)), [["好。", "的"], ["走吧。"]])
+        self.assertEqual(words(("好，走。", "好", "，", "走")), [["好，", "走。"]])
+
     def test_qwen_copies_match_experiments_qwen3_asr(self):
         import importlib.util
         import asr_stage

@@ -484,10 +484,29 @@ class Runs(unittest.TestCase):
         self.assertEqual(words(("我们 OK 吧", "我们", " OK", "吧"), ("Next", "Next")), [["我们", " OK", "吧"], [" Next"]])
         # A word missing from its chunk doesn't jump into the next while its own chunk still has text.
         self.assertEqual(words(("我们去，", "我们", "吧"), ("走吧。好", "走", "吧", "好")),
-                         [["我们，", "吧"], ["走", "吧。", "好"]])
+                         [["我们", "吧，"], ["走", "吧。", "好"]])
+        # A word the aligner misspelled takes the marks after the text it stands for, not the word before it.
+        self.assertEqual(words(("A b, c.", " A", " x", " c")), [[" A", " x,", " c."]])
+        self.assertEqual(words(("A b.", " A", " x")), [[" A", " x."]])
+        self.assertEqual(words(("「b」 c.", "x", " c")), [["「x」", " c."]])
         # An unaligned chunk keeps only the text the words before it didn't take, and a mark-only word is dropped.
         self.assertEqual(words(("好。", "好", "的"), ("的走吧。",)), [["好。", "的"], ["走吧。"]])
         self.assertEqual(words(("好，走。", "好", "，", "走")), [["好，", "走。"]])
+
+    def test_qwen_text_without_chunks_still_gives_words(self):
+        import asr_stage
+        from types import SimpleNamespace
+
+        aligned = SimpleNamespace(text="好的，走吧。", language="Chinese", chunks=None,
+                                  segments=[{"text": "走吧", "start": 1.0, "end": 1.5},
+                                            {"text": "好的", "start": 0.1, "end": 0.5}])
+        self.assertEqual(asr_stage.qwen_report(aligned, "zh")["segments"], [])
+        segments = asr_stage.punctuated([asr_stage.whole_chunk(aligned, 2.0)])
+        self.assertEqual([w["word"] for w in segments[0]["words"]], ["好的，", "走吧。"])
+        segments = asr_stage.punctuated([asr_stage.whole_chunk(SimpleNamespace(text="嗯。", language="Chinese",
+                                                                               segments=[]), 2.0)])
+        self.assertEqual((segments[0]["words"], segments[0]["aligned"]), ([{"word": "嗯。", "start": 0.0, "end": 2.0}],
+                                                                          False))
 
     def test_qwen_copies_match_experiments_qwen3_asr(self):
         import importlib.util

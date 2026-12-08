@@ -90,9 +90,10 @@ def punctuated(segments):
     The words are matched against all the chunks' text in order, ignoring marks, case and width (NFKC). A word timed
     just before its chunk's start sits in the chunk before (qwen_report goes by start time), so a word may also be
     found in the next chunk, but only once nothing but marks and spaces is left of its own; otherwise a word the
-    aligner spelled differently could jump ahead and strand the rest of its chunk. A word that matches nowhere is
-    skipped, so the marks around it go on the nearest words that did match. A letter or digit word gets Whisper's
-    leading space where the chunk's text has a space before it or it starts a chunk; a wide (CJK) one never does."""
+    aligner spelled differently could jump ahead and strand the rest of its chunk. A word that matches nowhere keeps
+    its place among the words, and the marks after the text it stands for go on it: "A b, c." with b aligned as x
+    reads "A x, c.". A letter or digit word gets Whisper's leading space where the chunk's text has a space before it
+    or it starts a chunk; a wide (CJK) one never does."""
     import unicodedata
 
     def mark(character):
@@ -134,7 +135,24 @@ def punctuated(segments):
         return (any(c.isspace() for c in text[gap_start:gap_end])
                 or any(gap_start <= start <= gap_end for start in starts))
 
-    cursor, last = 0, None
+    def place(gap, last, skipped):
+        """Hand out the marks in `gap`, the text between two placed words. Words skipped in between (`skipped`) own
+        the gap's letters, so the marks from its first letter or digit on go on the last of them, and the marks
+        before it on `last`. Returns the marks for `last`."""
+        letters = [i for i, c in enumerate(gap) if c.isalnum()]
+        if not skipped or not letters:
+            return marks(gap)
+        tail = marks(gap[letters[0]:])
+        skipped[-1]["word"] += tail
+        head = marks(gap[:letters[0]])
+        if last is None and head:  # nothing before to take it: open the first skipped word, after its space
+            first = skipped[0]["word"]
+            space = first[:len(first) - len(first.lstrip())]
+            skipped[0]["word"] = space + head + first.lstrip()
+            head = ""
+        return head
+
+    cursor, last, skipped = 0, None, []
     for item, index, span in entries:
         if span is None:
             own = not any(c.isalnum() for c in text[cursor:ends[index]])
@@ -142,6 +160,7 @@ def punctuated(segments):
             needle = bare(item)
             found = folded.find(needle, at[cursor], limit)
             if found < 0:
+                skipped.append(item)
                 continue
             span = (origin[found], origin[found + len(needle) - 1] + 1)
             core = text[span[0]:span[1]] if marks(text[span[0]:span[1]]) else item["word"].strip()
@@ -153,17 +172,28 @@ def punctuated(segments):
                 cursor = max(cursor, span[1])
                 continue
             span = (text.index(core, span[0]), span[1])
-        between = marks(text[cursor:span[0]])
+        between = place(text[cursor:span[0]], last, skipped)
         space = " " if spaced(core[0], cursor, span[0]) else ""
         if last is not None:
             last["word"] += between
             item["word"] = space + core
         else:
             item["word"] = space + between + core
-        cursor, last = max(cursor, span[1]), item
+        cursor, last, skipped = max(cursor, span[1]), item, []
+    rest = place(text[cursor:], last, skipped)
     if last is not None:
-        last["word"] += marks(text[cursor:])
+        last["word"] += rest
     return segments
+
+
+def whole_chunk(result, seconds):
+    """One segment over the whole recording for a result with text but no chunks, holding every aligned word, so the
+    transcript isn't left empty (punctuated turns it into one word if the aligner gave none)."""
+    words = sorted(result.segments or [], key=lambda w: (w["start"], w["end"]))
+    return {"start": 0.0, "end": round(seconds, 3), "text": result.text, "language": result.language,
+            "finish_reason": None, "truncated": None, "generated_tokens": None, "max_new_tokens": None,
+            "words": [{"word": word(w["text"]), "start": round(w["start"], 3), "end": round(w["end"], 3)}
+                      for w in words]}
 
 
 def qwen(samples, model, language):
@@ -179,6 +209,8 @@ def qwen(samples, model, language):
     result = transcribe(np.asarray(samples, dtype=np.float32), model=path, forced_aligner=aligner,
                         return_timestamps=True, return_chunks=True, language=QWEN_LANGUAGES[language])
     report = qwen_report(result, language)
+    if not report["segments"] and (result.text or "").strip():
+        report["segments"] = [whole_chunk(result, len(samples) / 16000)]
     punctuated(report["segments"])
     return {"model": repo, "model_revision": revision, "aligner": "@".join(QWEN_ALIGNER),
             "elapsed_seconds": time.time() - started, **report}

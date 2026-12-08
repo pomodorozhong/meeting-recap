@@ -195,6 +195,8 @@ def prepare(audio, out, resume, diarizer="who", weights_sha256=None, language="z
             raise ValueError("resume with the original digital-pause setting or choose a new output folder")
         if manifest.get("asr_model", "large-v3") != asr_model:
             raise ValueError("resume with the original ASR model or choose a new output folder")
+        if pins.is_qwen(asr_model) and manifest["models"].get("asr_aligner") != "@".join(pins.QWEN_ALIGNER):
+            raise ValueError("resume with the original forced aligner or choose a new output folder")
         if manifest.get("language", "zh") != language:
             raise ValueError("resume with the original ASR language or choose a new output folder")
         if manifest.get("keep_asr_segments", False) != keep_asr_segments:
@@ -208,6 +210,7 @@ def prepare(audio, out, resume, diarizer="who", weights_sha256=None, language="z
         "input_name": audio.name, "input_sha256": digest, "diarizer": diarizer, "language": language,
         "asr_model": asr_model, "split_digital_pauses": split_digital_pauses, "keep_asr_segments": keep_asr_segments,
         "models": {"asr": "@".join(pins.ASR_MODELS[asr_model]),
+                   **({"asr_aligner": "@".join(pins.QWEN_ALIGNER)} if pins.is_qwen(asr_model) else {}),
                    "diarization": DIARIZERS[diarizer], "diarization_weights_sha256": weights_sha256,
                    "summary": f"{pins.SUMMARY_REPO}@{pins.SUMMARY_REVISION}"},
         "machine": {"platform": platform.platform(), "processor": platform.processor()},

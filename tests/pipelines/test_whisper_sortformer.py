@@ -404,6 +404,19 @@ class Runs(unittest.TestCase):
         with self.assertRaises(ValueError):
             asr_stage.main(wav, target, "zh", "qwen3-asr-0.6b", pause_mode="split")
 
+    def test_qwen_run_records_the_aligner_and_resumes_only_with_it(self):
+        out = self.root / "qwen-run"
+        recap.prepare(self.audio, out, False, asr_model="qwen3-asr-0.6b")
+        manifest = json.loads((out / "run.json").read_text())
+        self.assertEqual(manifest["models"]["asr_aligner"], "@".join(recap.pins.QWEN_ALIGNER))
+        recap.prepare(self.audio, out, True, asr_model="qwen3-asr-0.6b")
+        manifest["models"]["asr_aligner"] = "Qwen/Qwen3-ForcedAligner-0.6B@0000000"
+        (out / "run.json").write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "forced aligner"):
+            recap.prepare(self.audio, out, True, asr_model="qwen3-asr-0.6b")
+        recap.prepare(self.audio, self.root / "whisper-run", False)
+        self.assertNotIn("asr_aligner", json.loads((self.root / "whisper-run" / "run.json").read_text())["models"])
+
     def test_qwen_words_get_the_chunk_punctuation_back(self):
         import asr_stage
 

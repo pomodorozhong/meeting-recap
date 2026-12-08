@@ -81,35 +81,63 @@ def qwen_report(result, language):
 
 def punctuated(segments):
     """The transcript is built from the words alone, and the aligner drops punctuation, so put each chunk's
-    punctuation back on the word before it, as Whisper's words carry theirs (a mark before the chunk's first word goes
-    on that word). A chunk the aligner gave no words keeps its text as one word over the chunk, marked
-    `"aligned": false`, rather than failing the transcript stage. Changes `segments` in place and returns it."""
+    punctuation back on the word before it, as Whisper's words carry theirs (a mark before the first word goes on that
+    word). A chunk the aligner gave no words keeps its text as one word over the chunk, marked `"aligned": false`,
+    rather than failing the transcript stage. Changes `segments` in place and returns it.
+
+    The words are matched against all the chunks' text in order, not chunk by chunk: a word timed just before its
+    chunk's start sits in the chunk before (qwen_report goes by start time), so a word is looked for in its own chunk
+    and the next. Matching ignores case and width (NFKC), and a word that matches nowhere is skipped, so the marks
+    around it go on the nearest words that did match."""
     import unicodedata
 
     def mark(character):
         return unicodedata.category(character).startswith("P")
 
-    for segment in segments:
-        text, items = segment["text"], segment["words"]
-        if not items:
-            if text.strip():
-                segment["words"] = [{"word": word(text.strip()), "start": segment["start"], "end": segment["end"]}]
-                segment["aligned"] = False
-            continue
-        cursor, previous = 0, None
-        for item in items:
-            bare = item["word"].strip()
-            found = text.find(bare, cursor) if bare else -1
-            if found >= 0:
-                marks = "".join(c for c in text[cursor:found] if mark(c))
-                if marks and previous is not None:
-                    previous["word"] += marks
-                elif marks:
-                    space = item["word"][:len(item["word"]) - len(item["word"].lstrip())]
-                    item["word"] = space + marks + item["word"].lstrip()
-                cursor = found + len(bare)
-            previous = item
-        previous["word"] += "".join(c for c in text[cursor:] if mark(c))
+    def marks(piece):
+        return "".join(c for c in piece if mark(c))
+
+    def fold(character):
+        return unicodedata.normalize("NFKC", character).casefold()
+
+    text, ends, entries = "", [], []  # entries: (word, chunk index, its span in text if already placed)
+    for index, segment in enumerate(segments):
+        start = len(text)
+        text += segment["text"]
+        ends.append(len(text))
+        if segment["words"]:
+            entries.extend((item, index, None) for item in segment["words"])
+        elif segment["text"].strip():
+            segment["words"] = [{"word": word(segment["text"].strip()), "start": segment["start"],
+                                 "end": segment["end"]}]
+            segment["aligned"] = False
+            entries.append((segment["words"][0], index, (start, len(text))))
+    # Fold each character on its own, so a match in the folded text maps back to a span of the original.
+    folded, origin, at = "", [], []
+    for position, character in enumerate(text):
+        at.append(len(folded))
+        piece = fold(character)
+        folded += piece
+        origin.extend([position] * len(piece))
+    at.append(len(folded))
+    cursor, last = 0, None
+    for item, index, span in entries:
+        if span is None:
+            bare = "".join(fold(c) for c in item["word"].strip())
+            limit = at[ends[min(index + 1, len(ends) - 1)]]
+            found = folded.find(bare, at[cursor], limit) if bare else -1
+            if found < 0:
+                continue
+            span = (origin[found], origin[found + len(bare) - 1] + 1)
+        between = marks(text[cursor:span[0]])
+        if last is not None:
+            last["word"] += between
+        elif between:
+            space = item["word"][:len(item["word"]) - len(item["word"].lstrip())]
+            item["word"] = space + between + item["word"].lstrip()
+        cursor, last = max(cursor, span[1]), item
+    if last is not None:
+        last["word"] += marks(text[cursor:])
     return segments
 
 

@@ -329,8 +329,11 @@ def summary(out, replace=False):
 
 def run(args):
     out = Path(args.out).resolve()
-    if args.split_digital_pauses and args.asr != "large-v3":
+    if args.split_digital_pauses and args.asr == "turbo-q4":
         raise ValueError(TURBO_SPLIT_REFUSAL)
+    if args.split_digital_pauses and args.asr != "large-v3":
+        raise ValueError(f"--split-digital-pauses requires --asr large-v3; it was tested with full Whisper only, "
+                         f"not {args.asr} (decision 27)")
     # Checked before any stage runs, so a changed download fails in seconds rather than after ASR.
     weights = None if args.resume and Run(out).done("diarize") else pins.check_weights(args.diarizer)
     audio, out = prepare(args.audio, args.out, args.resume, args.diarizer, weights, args.language, args.asr,

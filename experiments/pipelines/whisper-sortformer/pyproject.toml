@@ -7,6 +7,7 @@ dependencies = [
     "scipy",
     "mlx-whisper==0.4.2",
     "mlx-lm==0.32.2",
+    "mlx-qwen3-asr==0.4.4",
     "huggingface-hub",
     "opencc-python-reimplemented==0.1.7",
 ]

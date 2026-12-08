@@ -195,6 +195,8 @@ def prepare(audio, out, resume, diarizer="who", weights_sha256=None, language="z
             raise ValueError("resume with the original digital-pause setting or choose a new output folder")
         if manifest.get("asr_model", "large-v3") != asr_model:
             raise ValueError("resume with the original ASR model or choose a new output folder")
+        if pins.is_qwen(asr_model) and manifest["models"].get("asr_aligner") != "@".join(pins.QWEN_ALIGNER):
+            raise ValueError("resume with the original forced aligner or choose a new output folder")
         if manifest.get("language", "zh") != language:
             raise ValueError("resume with the original ASR language or choose a new output folder")
         if manifest.get("keep_asr_segments", False) != keep_asr_segments:
@@ -208,6 +210,7 @@ def prepare(audio, out, resume, diarizer="who", weights_sha256=None, language="z
         "input_name": audio.name, "input_sha256": digest, "diarizer": diarizer, "language": language,
         "asr_model": asr_model, "split_digital_pauses": split_digital_pauses, "keep_asr_segments": keep_asr_segments,
         "models": {"asr": "@".join(pins.ASR_MODELS[asr_model]),
+                   **({"asr_aligner": "@".join(pins.QWEN_ALIGNER)} if pins.is_qwen(asr_model) else {}),
                    "diarization": DIARIZERS[diarizer], "diarization_weights_sha256": weights_sha256,
                    "summary": f"{pins.SUMMARY_REPO}@{pins.SUMMARY_REVISION}"},
         "machine": {"platform": platform.platform(), "processor": platform.processor()},
@@ -329,8 +332,11 @@ def summary(out, replace=False):
 
 def run(args):
     out = Path(args.out).resolve()
-    if args.split_digital_pauses and args.asr != "large-v3":
+    if args.split_digital_pauses and args.asr == "turbo-q4":
         raise ValueError(TURBO_SPLIT_REFUSAL)
+    if args.split_digital_pauses and args.asr != "large-v3":
+        raise ValueError(f"--split-digital-pauses requires --asr large-v3; it was tested with full Whisper only, "
+                         f"not {args.asr} (decision 27)")
     # Checked before any stage runs, so a changed download fails in seconds rather than after ASR.
     weights = None if args.resume and Run(out).done("diarize") else pins.check_weights(args.diarizer)
     audio, out = prepare(args.audio, args.out, args.resume, args.diarizer, weights, args.language, args.asr,
@@ -374,8 +380,12 @@ def summarize(args):
 
 def setup(args):
     selected = list(pins.ASR_MODELS.values()) if args.asr == "all" else [pins.ASR_MODELS[args.asr]]
+    names = list(pins.ASR_MODELS) if args.asr == "all" else [args.asr]
     for repo, revision in [*selected, (pins.SUMMARY_REPO, pins.SUMMARY_REVISION)]:
-        print(f"{repo}@{revision}: {pins.snapshot(repo, revision)}")
+        qwen = any(pins.is_qwen(n) and pins.ASR_MODELS[n] == (repo, revision) for n in names)
+        print(f"{repo}@{revision}: {pins.snapshot(repo, revision, pins.QWEN_PATTERNS if qwen else None)}")
+    if any(pins.is_qwen(n) for n in names):
+        print(f"{'@'.join(pins.QWEN_ALIGNER)}: {pins.snapshot(*pins.QWEN_ALIGNER, pins.QWEN_PATTERNS)}")
     if not pins.FLUIDAUDIO_CLI.exists():
         raise ValueError("build the diarizer first: swift build -c release --product fluidaudiocli")
     with tempfile.TemporaryDirectory() as directory:
@@ -409,7 +419,7 @@ def main(argv=None):
     p.add_argument("audio")
     p.add_argument("out", help="a new folder outside the Git checkout")
     p.add_argument("--resume", action="store_true", help="continue a failed or partial run in OUT")
-    p.add_argument("--asr", choices=pins.ASR_MODELS, default="large-v3", help="pinned MLX Whisper variant")
+    p.add_argument("--asr", choices=pins.ASR_MODELS, default="large-v3", help="pinned MLX Whisper variant, or Qwen3-ASR 0.6B")
     p.add_argument("--split-digital-pauses", action="store_true",
                    help="full Whisper only: split at five seconds of exact zero; keep original timestamps")
     p.add_argument("--language", choices=("zh", "en"), default="zh",

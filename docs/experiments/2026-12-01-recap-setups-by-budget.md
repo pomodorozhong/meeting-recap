@@ -88,10 +88,10 @@ As run (changes of 2026-12-03 below): `step2.sh` runs one memory budget at a tim
 
   | Budget | Recognizers | Diarizers | Recap settings |
   | --- | --- | --- | --- |
-  | 5 GB | Turbo Q4 (4.14 GB) | Who, Sortformer | Gemma4 E2B off and thinking; MiniCPM5 2B and LFM3-1.7B off, budget and sampled |
-  | 9 GB | Turbo Q4, full Whisper; Qwen3-ASR when its runner takes one recording | Who, Sortformer | the 5 GB settings, plus Spark X2.6-4B and Qwen3.5 9B off, budget and sampled |
+  | 5 GB | Turbo Q4 (4.14 GB) | Who, Sortformer | Gemma4 E2B off, thinking and budget; MiniCPM5 2B and LFM3-1.7B off, budget, sampled and sampled-budget |
+  | 9 GB | Turbo Q4, full Whisper; Qwen3-ASR 0.6B with Who only | Who, Sortformer | the 5 GB settings, plus Spark X2.6-4B and Qwen3.5 9B off, budget, sampled and sampled-budget |
 
-  The settings: **off** is step 1's (thinking off, greedy). **thinking** is thinking on, greedy, up to 16,384 tokens. **budget** closes the thinking after 2,048 tokens and then forces the answer to start with `{` (#114's fix), greedy, up to 6,144 tokens. **sampled** is thinking on with the model card's sampling, seed 0. Gemma4 E2B can't take the budget (it closes its thinking with `<channel|>`, not `</think>`) and its card gives no sampling.
+  The settings: **off** is step 1's (thinking off, greedy). **thinking** is thinking on, greedy, up to 16,384 tokens. **budget** closes the thinking after 2,048 tokens and then forces the answer to start with `{` (#114's fix), greedy, up to 6,144 tokens. **sampled** is thinking on with the model card's sampling, seed 0. **sampled-budget** (added 2026-12-06) is sampled with the budget's close and forced `{`. Gemma4 E2B takes the budget with its own tags (from 2026-12-06) and its card gives no sampling.
 - **Peak memory** of a stage is the larger of the process's peak footprint and MLX's own peak; a setup's is the highest of its stages.
 - **Survivors:** a setup that completes all four calls and fits a cell of the run's budget goes on, and so does every Gemma4 E2B setup (changes below). `run.sh step2 --check` reruns the survivors on real-12 (79 minutes) with their own transcripts, and the table reports any whose peak goes over the budget there.
 
@@ -126,6 +126,8 @@ One table of every setup: total time, time per stage, peak memory, completion, a
   - **The recap settings:** off, thinking (Gemma4 E2B only), the budget with #114's forced answer, and sampled, per model as in step 2 above. Thinking budgets other than 2,048 tokens stay an open question.
   - **Gemma4 E2B stays in whatever it measures.** Its 5 dropped citations in step 1 count against its quality in step 3, not against its place in the search, and the project owner keeps it in step 3 even if its peak goes over 5 GB.
 - **2026-12-05, MLX's buffer cache is capped at 1 GB, and step 2 takes the capped recognizer peaks.** The uncapped runs put every setup at 11.5 to 12.4 GB, all from the recognizer, but that was MLX's buffer cache holding freed memory, not use: Turbo on real-07 peaked at 11.3 GB with 2.8 GB of MLX memory in use. With the cache capped at 1 GB (`pins.limit_mlx_cache`, now in the pipeline's recognition and summary stages and in the recap runner), Turbo peaked at 2.9 GB, no slower, with its transcript within run-to-run noise (a cap of 0 was slower). The project owner chose on 2026-12-06 not to rerun step 2: Turbo and full Whisper were rerun capped, through the same pipeline with Who, on the four timed calls and real-12, and `costs.py --capped-asr` takes the recognition stage's peak from those reruns. Times stay step 2's (the capped reruns' were within 10%), and the diarizer and recap peaks stand, since the cap barely moves them: on real-07 the capped Gemma4 E2B and Spark X2.6-4B recaps peaked within 0.17 GB of their uncapped runs, with the same notes.
+- **2026-12-06, after step 2's results were seen: two more recap settings, and the check on real-12 with the capped peaks.** The project owner asked to fill as many of step 2's empty cells as can be run. LFM3-1.7B and Spark X2.6-4B with their card's sampling never closed their thinking within 16,384 tokens on any timed call, so "sampled-budget" adds the budget's close and forced `{` (#114) to the card's sampling, for every model with sampling (#134). Gemma4 E2B now takes the budget with its own tags, `<|channel>` and `<channel|>` (#135). Both run on the four timed calls with the timed transcript, as the other settings did, into the same step 2 outputs; the earlier recaps aren't rerun. Qwen3-ASR 0.6B joins the 9 GB run as a pipeline recognizer (`--asr qwen3-asr-0.6b`, with the call's language declared, since with no language it took real-08 for Japanese), with Who only: Sortformer alone takes about 23 minutes per hour (#136). Its recognition stage runs with the cache capped from the start. Then the check on real-12 runs for every setup that survives with the capped recognizer peaks (`--capped-asr`), which the first check couldn't do (#133). The new recaps run at the code of this change, which also includes #131's review fixes (a thinking reply that never opens its thinking is read as an answer); the earlier recaps ran before those fixes.
+- **2026-12-07, after #137's review: the Qwen3-ASR transcripts lacked punctuation.** The transcript is built from the aligned words, and Qwen3-ASR's aligner drops punctuation, so step 2's Qwen3-ASR transcripts reached the recaps with almost none (0 or 1 mark per call, against 1,139 to 2,162 in the recognizer's own text). The pipeline now puts each chunk's punctuation back on the word before it, and keeps a chunk the aligner gives no words as one word over the chunk instead of failing. The timed table stands, since every recap setting is timed on the Turbo + Who transcript, but the check on real-12 recapped the 13 Qwen3-ASR survivors from their own unpunctuated transcript, so that check was rerun on a punctuated one on 2026-12-08 (results below), and step 3 grades only punctuated Qwen3-ASR transcripts. A second review fix on 2026-12-08 matches the words across chunk edges (a word timed just before its chunk sat in the chunk before and took that chunk's last mark) and ignores case and width. On the five saved Qwen3-ASR transcripts it moves a mark on 0 to 14 words per call, out of 7,205 to 14,299, and every mark is placed either way, so nothing was rerun for it. A third review fix on 2026-12-08 keeps a mark inside a word in that word ("twenty-four" had come out as "twentyfour- cells", and "don't" as "I' dont"), gives a Latin word Whisper's leading space only where the recognizer's text has one or the word starts a chunk (so "Émile" gets one and an English term inside Mandarin text no longer does), lets a word look in the next chunk only once its own chunk has no text left, and drops a mark-only aligner word. With it, every saved Qwen3-ASR transcript's words spell the recognizer's text exactly, ignoring spaces, where four of the five real calls didn't before. On those five calls it changes 109 to 253 words per call out of 7,205 to 14,299: all but 0 to 12 per call only lose a space before an English term. The timed table and the real-12 check stand: recognition time and peak don't depend on this step, every timed recap used the Turbo + Who transcript, and the check reports only time, peak and completion. Step 3's Qwen3-ASR transcripts and recaps of the three synthetic calls whose words changed beyond spacing (english-audit, english-handoff and english-training, 5 words in all) are to be rerun before they are graded. A fourth review fix on 2026-12-08 puts the marks after a word the aligner spelled differently on that word rather than on the word before it ("A b, c." with b aligned as x had read "A, x c."), and gives a result with text but no chunks one chunk over the recording instead of no words. It changes no word on the five saved Qwen3-ASR transcripts, where every word matches the recognizer's text, so nothing is rerun for it.
 - **2026-12-03, Qwen3-ASR joins the speech-to-text options and Apple SpeechAnalyzer doesn't.** Qwen3-ASR passed its own test with no language given ([summary](2026-12-01-qwen3-asr-synthetic.md), #113); Apple SpeechTranscriber failed its own ([summary](2026-12-01-apple-speech-synthetic.md), #112). Qwen3-ASR peaked at 8.16 GB of MLX memory on calls of about 6 minutes, close to the 9 GB limit, so step 2 measures its peak on the one-hour calls before it counts for a 9 GB cell.
 
 ## Results
@@ -168,45 +170,55 @@ The 5 stuck calls are real-06, real-07, real-09, real-10 and real-14. Gemma4 E2B
 
 ### Step 2: cost on one-hour calls
 
-Times are minutes per hour, from each setup's worst of the four timed calls (real-07, -08, -09, -16, 50 to 58 minutes), scaled to 60 minutes. Peak is the whole-process peak in GB over every stage and call, with the recognizer's from the capped reruns. **Done** is whether the recap finished on all four calls. The check reruns the survivors on real-12 (79 minutes) with their own transcript; it ran only for the setups that survived the uncapped table, which were the Gemma4 E2B ones the owner keeps.
+Times are minutes per hour, from each setup's worst of the four timed calls (real-07, -08, -09, -16, 50 to 58 minutes), scaled to 60 minutes. Peak is the whole-process peak in GB over every stage and call, with the recognizer's from the capped reruns. **Done** is whether the recap finished on all four calls. The check reruns every survivor on real-12 (79 minutes) with its own transcript and the capped recognizer peaks. The sampled-budget setting, Gemma4 E2B's budget and Qwen3-ASR ran on 2026-12-06 and 2026-12-07 (changes of 2026-12-06), and Qwen3-ASR's check on real-12 was rerun with punctuation on 2026-12-08.
 
 With Who, the 5 GB setups (Turbo Q4):
 
-| Recap | Off | Thinking | Budget | Sampled | Peak (GB) |
-| --- | --- | --- | --- | --- | --- |
-| Gemma4 E2B | 5.7 | 7.0 | n/a | n/a | 4.94 |
-| MiniCPM5 2B | **4.7** | n/a | 9.9 | 13.2 | 3.23 to 3.63 |
-| LFM3-1.7B | not done | n/a | 12.7 | not done | 3.23 |
+| Recap | Off | Thinking | Budget | Sampled | Sampled-budget | Peak (GB) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gemma4 E2B | 5.7 | 7.0 | 7.3 | n/a | n/a | 4.94 |
+| MiniCPM5 2B | **4.7** | n/a | 9.9 | 13.2 | 8.1 | 3.23 to 3.63 |
+| LFM3-1.7B | not done | n/a | 12.7 | not done | 12.2 | 3.23 |
 
 The 9 GB setups add these, and full Whisper, which adds 2 to 3 minutes per hour and raises the recognizer's peak to 5.72 GB:
 
-| Recap | Off | Budget | Sampled | Peak (GB) |
-| --- | --- | --- | --- | --- |
-| Spark X2.6-4B | 7.2 | 31.2 | not done | 5.20 to 5.87 |
-| Qwen3.5 9B | 8.2 | 13.3 | 52.5 | 7.88 to 8.57 |
+| Recap | Off | Budget | Sampled | Sampled-budget | Peak (GB) |
+| --- | --- | --- | --- | --- | --- |
+| Spark X2.6-4B | 7.2 | 31.2 | not done | 50.9 | 5.20 to 5.87 |
+| Qwen3.5 9B | 8.2 | 13.3 | 52.5 | 16.5 | 7.88 to 8.57 |
 
-With full Whisper and Who: Gemma4 off 8.3 and thinking 9.4, MiniCPM5 off 7.3, budget 12.1 and sampled 15.4, LFM3 budget 14.8, Spark off 10.1, Qwen3.5 9B off 11.1 and budget 16.2.
+With full Whisper and Who: Gemma4 off 8.3, thinking 9.4 and budget 9.6, MiniCPM5 off 7.3, budget 12.1, sampled 15.4 and sampled-budget 10.2, LFM3 budget 14.8 and sampled-budget 15.1, Spark off 10.1 and sampled-budget 53.8, Qwen3.5 9B off 11.1, budget 16.2 and sampled-budget 18.6.
 
-Sortformer takes 19 to 22 minutes on each timed call (about 23 minutes per hour, at 1.2 to 1.3 GB) where Who takes 7 seconds, so every Sortformer setup takes 28 minutes per hour or more. Only two fit 30 minutes: Turbo with Gemma4 off (29.0) and with MiniCPM5 off (27.9).
+With Qwen3-ASR 0.6B and Who (9 GB only), whose recognizer takes 2.1 to 2.4 minutes per hour at 5.77 to 5.84 GB:
+
+| Recap | Off | Thinking | Budget | Sampled | Sampled-budget | Peak (GB) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gemma4 E2B | **4.2** | 5.9 | 6.1 | n/a | n/a | 5.84 |
+| MiniCPM5 2B | **3.1** | n/a | 8.6 | 11.3 | 6.7 | 5.84 |
+| LFM3-1.7B | not done | n/a | 10.7 | not done | 10.9 | 5.84 |
+| Spark X2.6-4B | 6.0 | n/a | 30.1 | not done | 49.6 | 5.84 to 5.87 |
+| Qwen3.5 9B | 7.0 | n/a | 12.0 | 50.5 | 15.1 | 7.88 to 8.57 |
+
+Sortformer takes 19 to 22 minutes on each timed call (about 23 minutes per hour, at 1.2 to 1.3 GB) where Who takes 7 seconds, so every Sortformer setup takes 28 minutes per hour or more. Only two fit 30 minutes: Turbo with Gemma4 off (29.0) and with MiniCPM5 off (27.9). The new settings add none: the closest are Gemma4 budget (30.4) and MiniCPM5 sampled-budget (31.4).
 
 **Cells.** Every setup below completes all four calls.
 
 | Cell | Setups that fit |
 | --- | --- |
 | A: 5 GB, 5 min | Turbo + Who + MiniCPM5 off |
-| B: 5 GB, 30 min | Turbo + Who with Gemma4 off and thinking, MiniCPM5 off, budget and sampled, LFM3 budget; Turbo + Sortformer with Gemma4 off and MiniCPM5 off (8) |
-| C: 9 GB, 5 min | Turbo + Who + MiniCPM5 off |
-| D: 9 GB, 30 min | the 8 of cell B, plus Turbo + Who with Spark off and Qwen3.5 9B off and budget, and full Whisper + Who with Gemma4 off and thinking, MiniCPM5 off, budget and sampled, LFM3 budget, Spark off and Qwen3.5 9B off and budget (20) |
+| B: 5 GB, 30 min | Turbo + Who with Gemma4 off, thinking and budget, MiniCPM5 off, budget, sampled and sampled-budget, LFM3 budget and sampled-budget; Turbo + Sortformer with Gemma4 off and MiniCPM5 off (11) |
+| C: 9 GB, 5 min | Turbo + Who + MiniCPM5 off; Qwen3-ASR + Who with Gemma4 off and MiniCPM5 off (3) |
+| D: 9 GB, 30 min | the 11 of cell B, plus Turbo + Who with Spark off and Qwen3.5 9B off, budget and sampled-budget; then full Whisper + Who and Qwen3-ASR + Who, each with Gemma4 off, thinking and budget, MiniCPM5 off, budget, sampled and sampled-budget, LFM3 budget and sampled-budget, Spark off, and Qwen3.5 9B off, budget and sampled-budget (13 each; 41 in all) |
 
-- **What doesn't finish.** LFM3-1.7B off and sampled and Spark X2.6-4B sampled fail on at least one call with every transcript. Spark's budget setting finishes but takes 31 minutes per hour.
-- **The check on real-12.** Gemma4 E2B stays at 4.94 to 4.95 GB with Turbo (Turbo's own capped peak there is 4.41 GB) and goes to 6.61 GB with full Whisper, whose capped peak grows with the call. Every Gemma4 setup's time on real-12 is within 1 minute per hour of its worst timed call. The other survivors haven't been checked on real-12. Their recap peaks don't grow much with the call (Qwen3.5 9B peaked at 7.67 GB on every step 1 call, real-12 included), but Gemma4's 4.94 GB is only 0.06 GB under the 5 GB limit.
-- **Qwen3-ASR.** Measured on its own, outside the pipeline, with the cache capped and no language given: 0.6B peaks at 5.85 to 6.16 GB and takes 2.1 to 2.8 minutes per hour; 1.7B peaks at 8.80 to 9.03 GB (over 9 GB on real-12) and takes 4.0 to 5.4 minutes per hour. So 0.6B could serve only 9 GB cells and 1.7B none; neither has a pipeline transcript yet, so neither is in the table. On real-08, 0.6B took the call for Japanese and failed: Japanese needs the optional `nagisa` package. The owner left that cell out, since the app is to ask for the call's language at onboarding.
+- **What doesn't finish.** LFM3-1.7B off and sampled and Spark X2.6-4B sampled fail on at least one call with every transcript. Sampled-budget makes both finish, but Spark's takes about 50 minutes per hour; Spark's budget setting finishes but takes 31. For MiniCPM5 and Qwen3.5 9B, sampled-budget is faster than sampled (8.1 against 13.2, and 16.5 against 52.5 with Turbo).
+- **The check on real-12.** Every one of the 41 survivors stayed under its budget on real-12, and 40 finished it. Qwen3-ASR + Who + MiniCPM5 sampled-budget returned no readable item there, though it finished all four timed calls; cells are set by the timed calls and the check only reports, so it stays in cell D, flagged for step 3. The highest 5 GB peak is Turbo + Gemma4 budget at 4.96 GB, 0.04 GB under the limit; Turbo's capped peak there, 4.41 GB, sets every MiniCPM5 and LFM3 setup's. Full Whisper's capped peak grows to 6.61 GB on real-12, Qwen3-ASR's stays at 5.79 GB, and Qwen3.5 9B's setups reach 8.20 GB. The three 5-minute setups stay under 5 minutes per hour (Turbo + MiniCPM5 off 4.6, Qwen3-ASR + Gemma4 off 4.9, Qwen3-ASR + MiniCPM5 off 3.8). Most times are within 2 minutes per hour of the setup's worst timed call; the sampled settings vary more (MiniCPM5 sampled 13.7 to 19.4 against 11.3 to 15.4), all still under 30. MiniCPM5 off finishes real-12 with almost nothing in it, 1 to 4 items with every transcript against 37 to 205 for the other settings, so its place in the 5-minute cells rests on step 3's grades.
+- **Qwen3-ASR.** In the pipeline with the call's language declared, 0.6B finished all four timed calls and real-12, real-08 included (with no language it took that call for Japanese). Its recognition is faster than Turbo's (2.1 to 2.4 minutes per hour against 3.5 to 4.1) but its peak is higher (5.77 to 5.84 GB against Turbo's 3.2 GB capped, 4.41 GB on real-12), so it serves only the 9 GB cells, where it puts two more setups in the 5 minute cell. Its transcript accuracy isn't measured here; step 3 grades the recaps. On its own, 1.7B peaked at 8.80 to 9.03 GB (over 9 GB on real-12), so it fits no cell and wasn't run. Its real-12 check first ran on a transcript without punctuation (changes of 2026-12-07); the figures above are from the rerun with punctuation, which left every cell as it was.
 
 **Limits.** Until the real-call answer keys exist, quality comes from two short synthetic calls, so a cell's winner may change once real calls are graded. Time and memory are measured on one machine.
 
 ## Runtime and memory
 
-Step 2, per one-hour call: Turbo 3.5 to 4.1 minutes at 3.2 GB capped, full Whisper 5.2 to 6.6 minutes at 5.5 to 5.7 GB capped, Who 7 seconds at 0.5 GB, Sortformer about 23 minutes at 1.2 to 1.3 GB.
+Step 2, per one-hour call: Turbo 3.5 to 4.1 minutes at 3.2 GB capped, full Whisper 5.2 to 6.6 minutes at 5.5 to 5.7 GB capped, Qwen3-ASR 0.6B 2.1 to 2.4 minutes at 5.8 GB, Who 7 seconds at 0.5 GB, Sortformer about 23 minutes at 1.2 to 1.3 GB.
 
 Step 1, with Qwen3.5 9B and the chosen fix: 2 h 15 min for the 19 inputs (8,094 s of process time), from 29 s for each Audio8 cell to 26 min for the longest real call; MLX peak 6.97 GB, whole-process peak 7.67 GB. With Gemma4 E2B: 55 min, MLX peak 4.39 GB, process peak 4.99 GB. These are recap-stage times only; steps 2 and 3 time the full pipeline.
 
@@ -217,9 +229,7 @@ Pending.
 ## Open questions
 
 - Which thinking budget sizes to try beyond 2,048 tokens.
-- Whether Qwen3-ASR 0.6B, at about 6 GB capped, earns a 9 GB pipeline run; it can't fit 5 GB.
-- Whether to check step 2's new survivors on real-12, since Gemma4 E2B's peak sits 0.06 GB under 5 GB.
 
 ## Where this ran
 
-Step 1: an M2 Pro with 16 GB on macOS 26.6.2, with `mlx` 0.32.4, `mlx-lm` 0.32.2 and `mlx-vlm` 0.8.1 as locked in `experiments/recap-setups/uv.lock`; Qwen3.5 9B at `mlx-community/Qwen3.5-9B-4bit` revision `8b2b98c`. The runs of 2026-12-01 to 2026-12-03 used `feat/split-retry` at the commit that added each fix, ending at `ebd4082` for the chosen fix. Real-call outputs stay in the private dataset. Step 2: the same machine and packages, with `mlx-whisper` 0.4.2 in the pipeline, from 2026-12-04 to 2026-12-06; the uncapped runs at `50815da` and the capped recognizer reruns at `3545dbe`.
+Step 1: an M2 Pro with 16 GB on macOS 26.6.2, with `mlx` 0.32.4, `mlx-lm` 0.32.2 and `mlx-vlm` 0.8.1 as locked in `experiments/recap-setups/uv.lock`; Qwen3.5 9B at `mlx-community/Qwen3.5-9B-4bit` revision `8b2b98c`. The runs of 2026-12-01 to 2026-12-03 used `feat/split-retry` at the commit that added each fix, ending at `ebd4082` for the chosen fix. Real-call outputs stay in the private dataset. Step 2: the same machine and packages, with `mlx-whisper` 0.4.2 in the pipeline, from 2026-12-04 to 2026-12-06; the uncapped runs at `50815da` and the capped recognizer reruns at `3545dbe`. The sampled-budget and Gemma4 budget recaps, the Qwen3-ASR transcripts and the check on real-12 ran on 2026-12-06 and 2026-12-07 at `6e1f1c8`, with `mlx-qwen3-asr` 0.4.4. The Qwen3-ASR transcript of real-12 and its 13 recaps were rerun with punctuation on 2026-12-08 at `b5fc223`.

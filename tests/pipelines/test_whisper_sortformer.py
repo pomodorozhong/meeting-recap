@@ -358,15 +358,180 @@ class Runs(unittest.TestCase):
         offset = (len(samples) - 4001) / 16000
         self.assertAlmostEqual(data["segments"][1]["words"][0]["start"], offset + 0.1)
         self.assertAlmostEqual(data["segments"][1]["end"], offset + 0.2)
+
         args = ("run", str(self.audio), str(self.out), "--no-summary")
         turbo = ("run", str(self.audio), str(self.root / "turbo-out"), "--no-summary")
         self.assertEqual(self.main(*turbo, "--asr", "turbo-q4", "--split-digital-pauses"), 1)
         self.assertIn("Turbo invents a different fragment", recap.TURBO_SPLIT_REFUSAL)
         self.assertFalse((self.root / "turbo-out").exists())
+        from types import SimpleNamespace
+
+        qwen = SimpleNamespace(out=str(self.root / "qwen-out"), split_digital_pauses=True, asr="qwen3-asr-0.6b")
+        with self.assertRaises(ValueError) as refused:
+            recap.run(qwen)
+        self.assertIn("not qwen3-asr-0.6b", str(refused.exception))
+        self.assertNotIn("Turbo", str(refused.exception))
+        self.assertFalse((self.root / "qwen-out").exists())
         with self.assertRaisesRegex(ValueError, "full Whisper only"):
             asr_stage.main(wav, self.root / "turbo.json", "zh", "turbo-q4", pause_mode="split")
         self.assertEqual(self.main(*args, "--split-digital-pauses"), 0)
         self.assertEqual(self.main(*args, "--resume"), 1)
+
+    def test_qwen_writes_whisper_shaped_asr_with_the_language_declared(self):
+        import asr_stage
+        import numpy as np
+        from scipy.io import wavfile
+        from types import SimpleNamespace
+
+        wav = self.root / "speech.wav"
+        wavfile.write(wav, 16000, np.full(16000, 0.01, dtype="float32"))
+        result = SimpleNamespace(text="hi there", language="Chinese", chunks=[
+            {"start": 0.0, "end": 0.9, "text": "我们 OK", "language": "Chinese", "finish_reason": "stop",
+             "truncated": False, "generated_tokens": 3, "max_new_tokens": 64}],
+            segments=[{"text": "OK", "start": 0.5, "end": 0.7}, {"text": "我们", "start": 0.1, "end": 0.4}])
+        transcribe = mock.Mock(return_value=result)
+        fake = SimpleNamespace(ForcedAligner=mock.Mock(), transcribe=transcribe)
+        with mock.patch.dict(sys.modules, {"mlx_qwen3_asr": fake}), \
+             mock.patch.object(asr_stage, "snapshot", return_value="model"), \
+             mock.patch.object(asr_stage, "mlx_peak_bytes", return_value=1), \
+             mock.patch.object(asr_stage, "limit_mlx_cache", return_value=5):
+            target = self.root / "asr.json"
+            asr_stage.main(wav, target, "zh", "qwen3-asr-0.6b")
+        data = json.loads(target.read_text())
+        self.assertEqual(transcribe.call_args.kwargs["language"], "Chinese")
+        self.assertEqual((data["model"], data["language"], data["mlx_cache_limit_bytes"]), ("Qwen/Qwen3-ASR-0.6B", "zh", 5))
+        self.assertEqual([w["word"] for w in data["segments"][0]["words"]], ["我们", " OK"])
+        with self.assertRaises(ValueError):
+            asr_stage.main(wav, target, "zh", "qwen3-asr-0.6b", pause_mode="split")
+
+    def test_qwen_run_records_the_aligner_and_resumes_only_with_it(self):
+        out = self.root / "qwen-run"
+        recap.prepare(self.audio, out, False, asr_model="qwen3-asr-0.6b")
+        manifest = json.loads((out / "run.json").read_text())
+        self.assertEqual(manifest["models"]["asr_aligner"], "@".join(recap.pins.QWEN_ALIGNER))
+        recap.prepare(self.audio, out, True, asr_model="qwen3-asr-0.6b")
+        manifest["models"]["asr_aligner"] = "Qwen/Qwen3-ForcedAligner-0.6B@0000000"
+        (out / "run.json").write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "forced aligner"):
+            recap.prepare(self.audio, out, True, asr_model="qwen3-asr-0.6b")
+        recap.prepare(self.audio, self.root / "whisper-run", False)
+        self.assertNotIn("asr_aligner", json.loads((self.root / "whisper-run" / "run.json").read_text())["models"])
+
+    def test_qwen_words_get_the_chunk_punctuation_back(self):
+        import asr_stage
+
+        def segment(text, *texts, start=0.0):
+            return {"start": start, "end": start + 1, "text": text,
+                    "words": [{"word": t, "start": start, "end": start} for t in texts]}
+
+        segments = asr_stage.punctuated([
+            segment("「我们开会，好的。」", "我们", "开会", "好的"),
+            segment(" Hello, OK.", " Hello", " OK", start=1.0),
+            segment("嗯。", start=2.0),  # the aligner gave this chunk no words
+            segment("  ", start=3.0),
+            segment("这样 X 吧。", "这样", "吧")])  # an unplaced word keeps the rest in step
+        self.assertEqual([w["word"] for w in segments[0]["words"]], ["「我们", "开会，", "好的。」"])
+        self.assertEqual([w["word"] for w in segments[1]["words"]], [" Hello,", " OK."])
+        self.assertEqual((segments[2]["words"], segments[2]["aligned"]),
+                         ([{"word": "嗯。", "start": 2.0, "end": 3.0}], False))
+        self.assertEqual((segments[3]["words"], "aligned" in segments[3]), ([], False))
+        self.assertEqual([w["word"] for w in segments[4]["words"]], ["这样", "吧。"])
+        turns = pipeline.attach({"segments": segments[:3]}, segs(("S1", 0.0, 9.0)))
+        self.assertIn("开会，好的。", "".join(t["text"] for t in turns))
+
+    def test_qwen_punctuation_survives_chunk_edges_and_case(self):
+        import asr_stage
+        from types import SimpleNamespace
+
+        def chunk(start, text):
+            return {"start": start, "end": start + 2, "text": text, "language": "Chinese", "finish_reason": "stop",
+                    "truncated": False, "generated_tokens": 1, "max_new_tokens": 9}
+
+        # 好的 is timed just before its chunk starts, so qwen_report puts it in the chunk before.
+        result = SimpleNamespace(text="", language="Chinese", chunks=[chunk(0.0, "我们开会。"), chunk(2.0, "好的，走吧。")],
+                                 segments=[{"text": "我们", "start": 0.1, "end": 0.5},
+                                           {"text": "开会", "start": 0.6, "end": 1.5},
+                                           {"text": "好的", "start": 1.95, "end": 2.3},
+                                           {"text": "走吧", "start": 2.5, "end": 3.0}])
+        segments = asr_stage.punctuated(asr_stage.qwen_report(result, "zh")["segments"])
+        self.assertEqual([[w["word"] for w in s["words"]] for s in segments], [["我们", "开会。", "好的，"], ["走吧。"]])
+
+        def segment(text, *texts):
+            return {"start": 0.0, "end": 1.0, "text": text, "words": [{"word": t, "start": 0, "end": 0} for t in texts]}
+
+        # The aligner's case and width can differ from the chunk's; an unmatched word leaves the others in place.
+        segments = asr_stage.punctuated([segment("Hello, ok. Ｆine!", " hello", " OK", " fine"),
+                                         segment("三点，开会。", "3", "点", "开会")])
+        self.assertEqual([w["word"] for w in segments[0]["words"]], [" hello,", " OK.", " fine!"])
+        self.assertEqual([w["word"] for w in segments[1]["words"]], ["3", "点，", "开会。"])
+
+    def test_qwen_punctuation_inside_words_and_spacing(self):
+        import asr_stage
+
+        def words(*segments):
+            placed = asr_stage.punctuated([{"start": float(i), "end": i + 1.0, "text": text,
+                                            "words": [{"word": t, "start": 0, "end": 0} for t in texts]}
+                                           for i, (text, *texts) in enumerate(segments)])
+            return [[w["word"] for w in s["words"]] for s in placed]
+
+        # A mark inside a word stays in it, whether the aligner dropped it or split the word there.
+        self.assertEqual(words(("I don't know.", " I", " dont", " know")), [[" I", " don't", " know."]])
+        self.assertEqual(words(("I don't know.", " I", " don", " t", " know")), [[" I", " don'", "t", " know."]])
+        self.assertEqual(words(("版本 3.5 好的。", "版本", " 3", " 5", "好的")), [["版本", " 3.", "5", "好的。"]])
+        self.assertEqual(words(("an e-mail, ok", " an", " e", " mail", " ok")), [[" an", " e-", "mail,", " ok"]])
+        # A Latin word that doesn't start with an ASCII letter still gets its space; a wide word never does.
+        self.assertEqual(words(("thanks Émile.", " thanks", "Émile")), [[" thanks", " Émile."]])
+        self.assertEqual(words(("我们 OK 吧", "我们", " OK", "吧"), ("Next", "Next")), [["我们", " OK", "吧"], [" Next"]])
+        # A word missing from its chunk doesn't jump into the next while its own chunk still has text.
+        self.assertEqual(words(("我们去，", "我们", "吧"), ("走吧。好", "走", "吧", "好")),
+                         [["我们", "吧，"], ["走", "吧。", "好"]])
+        # A word the aligner misspelled takes the marks after the text it stands for, not the word before it.
+        self.assertEqual(words(("A b, c.", " A", " x", " c")), [[" A", " x,", " c."]])
+        self.assertEqual(words(("A b.", " A", " x")), [[" A", " x."]])
+        self.assertEqual(words(("「b」 c.", "x", " c")), [["「x」", " c."]])
+        # An unaligned chunk keeps only the text the words before it didn't take, and a mark-only word is dropped.
+        self.assertEqual(words(("好。", "好", "的"), ("的走吧。",)), [["好。", "的"], ["走吧。"]])
+        self.assertEqual(words(("好，走。", "好", "，", "走")), [["好，", "走。"]])
+
+    def test_qwen_text_without_chunks_still_gives_words(self):
+        import asr_stage
+        from types import SimpleNamespace
+
+        aligned = SimpleNamespace(text="好的，走吧。", language="Chinese", chunks=None,
+                                  segments=[{"text": "走吧", "start": 1.0, "end": 1.5},
+                                            {"text": "好的", "start": 0.1, "end": 0.5}])
+        self.assertEqual(asr_stage.qwen_report(aligned, "zh")["segments"], [])
+        segments = asr_stage.punctuated([asr_stage.whole_chunk(aligned, 2.0)])
+        self.assertEqual([w["word"] for w in segments[0]["words"]], ["好的，", "走吧。"])
+        segments = asr_stage.punctuated([asr_stage.whole_chunk(SimpleNamespace(text="嗯。", language="Chinese",
+                                                                               segments=[]), 2.0)])
+        self.assertEqual((segments[0]["words"], segments[0]["aligned"]), ([{"word": "嗯。", "start": 0.0, "end": 2.0}],
+                                                                          False))
+
+    def test_qwen_copies_match_experiments_qwen3_asr(self):
+        import importlib.util
+        import asr_stage
+        from types import SimpleNamespace
+
+        spec = importlib.util.spec_from_file_location("qwen3_asr_for_pipeline", ROOT / "experiments/qwen3-asr/run.py")
+        original = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(original)
+        result = SimpleNamespace(text="t", language="English", chunks=[
+            {"start": 0.0, "end": 2.0, "text": " a b", "language": "English", "finish_reason": "stop",
+             "truncated": False, "generated_tokens": 2, "max_new_tokens": 9},
+            {"start": 2.0, "end": 3.0, "text": " c", "language": "English", "finish_reason": "length",
+             "truncated": True, "generated_tokens": 9, "max_new_tokens": 9}],
+            segments=[{"text": "c", "start": 2.1, "end": 2.5}, {"text": "a", "start": 0.0, "end": 0.5},
+                      {"text": "，", "start": 0.6, "end": 0.6}, {"text": "b", "start": 1.0, "end": 1.5}])
+        expected = original.report(result, "declared", "en")
+        del expected["settings"]
+        self.assertEqual(asr_stage.qwen_report(result, "en"), expected)
+        self.assertEqual(asr_stage.QWEN_LANGUAGES, original.LANGUAGES)
+        self.assertEqual(asr_stage.QWEN_SETTINGS, original.SETTINGS)
+        self.assertEqual(asr_stage.ASR_MODELS["qwen3-asr-0.6b"],
+                         (original.MODELS["0.6b"]["repository"], original.MODELS["0.6b"]["revision"]))
+        self.assertEqual(asr_stage.QWEN_ALIGNER, (original.ALIGNER["repository"], original.ALIGNER["revision"]))
+        self.assertEqual(asr_stage.QWEN_PATTERNS, original.PATTERNS)
 
     def test_resume_refuses_a_different_recording(self):
         self.failing = {"asr"}

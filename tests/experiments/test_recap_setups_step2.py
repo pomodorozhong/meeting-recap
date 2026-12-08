@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -94,7 +95,34 @@ class CopiesMatch(unittest.TestCase):
         for budget in step2.BUDGETS:
             for recognizer, diarizer, model, setting in step2.setups(budget):
                 run.check_setting(model, setting)
-        self.assertEqual(len(step2.setups(5)), 2 * 8)  # Turbo with two diarizers, eight recap settings
+        self.assertEqual(len(step2.setups(5)), 2 * 11)  # Turbo with two diarizers, eleven recap settings
+        # 9 GB: Turbo and full Whisper with two diarizers, Qwen3-ASR with Who only, nineteen recap settings each
+        self.assertEqual(len(step2.setups(9)), 5 * 19)
+        self.assertEqual({d for r, d, _, _ in step2.setups(9) if r == "qwen3-asr-0.6b"}, {"who"})
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            step2.main(["stages", "--budget", "9"])
+        self.assertEqual([line for line in out.getvalue().splitlines() if line.startswith("qwen3-asr")],
+                         ["qwen3-asr-0.6b who"])
+
+    def test_budget_uses_each_models_tags(self):
+        tags = ("<|channel>", "<channel|>", "<think>", "</think>")
+
+        def model(name, whole_tags=True):
+            def encode(self, text, **_):  # a special token per tag, as the real tokenizers give; else one per character
+                pieces = re.split("(" + "|".join(map(re.escape, tags)) + ")", text) if whole_tags else [text]
+                return [p for piece in pieces for p in ([piece] if piece in tags and whole_tags else list(piece))]
+
+            fake = object.__new__(run.Model)
+            fake.name, fake.tokenizer = name, type("T", (), {"encode": encode})()
+            return fake
+
+        gemma = model("gemma4-e2b").budget(run.THINKING_BUDGET, "<|turn>model\n")
+        self.assertEqual((gemma.close_ids, gemma.open_ids, gemma.opened), (["<channel|>"], ["<|channel>"], False))
+        self.assertEqual(gemma.force, ["\n", "<channel|>", "\n", "\n", "{"])
+        qwen = model("qwen3.5-9b").budget(run.THINKING_BUDGET, "<|im_start|>assistant\n<think>\n")
+        self.assertEqual((qwen.close_ids, qwen.opened), (["</think>"], True))
+        with self.assertRaises(ValueError):  # a tokenizer that splits Gemma's tags would never see them written
+            model("gemma4-e2b", whole_tags=False).budget(run.THINKING_BUDGET, "<|turn>model\n")
 
 
 class Settings(unittest.TestCase):
@@ -118,6 +146,10 @@ class Settings(unittest.TestCase):
         self.assertEqual((record["thinking_budget"], record["answer_forced"]), (run.THINKING_BUDGET, "{"))
         self.assertEqual(FakeModel.calls[-1]["max_tokens"], run.BUDGET_MAX_TOKENS)
         self.assertEqual(record["status"], "done")
+        record, _ = self.recap("spark-x2.6-4b", "sampled-budget")  # #134
+        self.assertEqual((record["decoding"], record["thinking_budget"], record["answer_forced"]), ("sampled", 2048, "{"))
+        self.assertEqual(FakeModel.calls[-1]["max_tokens"], run.BUDGET_MAX_TOKENS)
+        self.assertEqual(FakeModel.calls[-1]["sampling"], run.SAMPLING["spark-x2.6-4b"])
         record, _ = self.recap("lfm3-1.7b", "sampled")
         self.assertEqual((record["decoding"], record["sampling"]), ("sampled", run.SAMPLING["lfm3-1.7b"]))
         self.assertEqual(FakeModel.calls[-1]["max_tokens"], run.THINKING_MAX_TOKENS)
@@ -126,13 +158,26 @@ class Settings(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.recap("gemma4-e2b", "sampled")  # its card gives no thinking sampling
         with self.assertRaises(ValueError):
-            self.recap("gemma4-e2b", "budget")  # it closes its thinking with <channel|>
+            self.recap("gemma4-e2b", "sampled-budget")  # nor sampling with the budget
+        record, _ = self.recap("gemma4-e2b", "budget")  # #135: its own tags
+        self.assertEqual(record["thinking_budget"], run.THINKING_BUDGET)
 
     def test_gemma_thinking_channel(self):
         FakeModel.replies = ['<|channel>thought {"draft": 1}<channel|>' + json.dumps(NOTES)]
         record, notes = self.recap("gemma4-e2b", "thinking")
         self.assertEqual(record["status"], "done")
         self.assertEqual(notes["topics"][0]["title"], "t")
+
+    def test_gemma_prompt_open_in_its_own_tags(self):
+        class OpenChannel(FakeModel):  # a template that opens Gemma's thinking channel in the prompt
+            def render(self, prompt, thinking=False):
+                return super().render(prompt, thinking) + ("<|channel>thought\n" if thinking else "")
+
+        FakeModel.replies = ["CAP " + json.dumps(NOTES)]
+        record, _ = run.recap(["[00:00:00] Speaker A: 第一句。"], OpenChannel("gemma4-e2b"), ["line-ids"], "gemma4-e2b",
+                             "thinking")
+        self.assertEqual(record["status"], "failed")
+        self.assertTrue(record["replies"][0]["capped_in_thinking"])
 
     def test_capped_thinking_is_unreadable(self):
         FakeModel.replies = ["<think>CAP " + json.dumps(NOTES)]

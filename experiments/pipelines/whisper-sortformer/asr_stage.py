@@ -1,4 +1,5 @@
 """ASR stage: Whisper Large v3 through MLX, explicit spoken language, word timestamps, WhisperKit-shaped JSON.
+Qwen3-ASR (#136) runs through mlx-qwen3-asr with its forced aligner instead, and writes the same shape.
 
 Runs in its own process so the model's memory is released before the next stage.
 """
@@ -7,7 +8,13 @@ import sys
 import time
 import warnings
 
-from pins import ASR_MODELS, limit_mlx_cache, mlx_peak_bytes, snapshot
+from pins import ASR_MODELS, QWEN_ALIGNER, QWEN_PATTERNS, is_qwen, limit_mlx_cache, mlx_peak_bytes, snapshot
+
+# Copied from experiments/qwen3-asr/run.py (tests/pipelines checks the copies match).
+QWEN_LANGUAGES = {"zh": "Chinese", "en": "English"}
+QWEN_SETTINGS = {"dtype": "float16", "context": "", "decoding": "greedy (the package's only mode)",
+                 "chunking": "the package's own, about 30 s at low-energy points",
+                 "max_new_tokens": "the package's duration-aware cap"}
 
 
 def read_samples(wav):
@@ -47,6 +54,168 @@ def speech_spans(samples, rate):
             for a, b in groups]
 
 
+def word(text):
+    """The aligner drops punctuation and spaces; give Latin words Whisper's leading space so attached text reads."""
+    return " " + text if text[:1].isascii() and text[:1].isalnum() else text
+
+
+def qwen_report(result, language):
+    """Copied from experiments/qwen3-asr/run.py's report(): the text, and one segment per chunk holding the aligned
+    words that start inside it, in the Whisper stage's shape."""
+    chunks = result.chunks or []
+    words = sorted(result.segments or [], key=lambda w: (w["start"], w["end"]))
+    segments = []
+    for index, chunk in enumerate(chunks):
+        end = chunks[index + 1]["start"] if index + 1 < len(chunks) else float("inf")
+        inside = [w for w in words if chunk["start"] <= w["start"] < end or (index == 0 and w["start"] < chunk["start"])]
+        segments.append({"start": round(chunk["start"], 3), "end": round(chunk["end"], 3), "text": chunk["text"],
+                         "language": chunk["language"], "finish_reason": chunk["finish_reason"],
+                         "truncated": chunk["truncated"], "generated_tokens": chunk["generated_tokens"],
+                         "max_new_tokens": chunk["max_new_tokens"],
+                         "words": [{"word": word(w["text"]), "start": round(w["start"], 3),
+                                    "end": round(w["end"], 3)} for w in inside]})
+    joiner = " " if language == "en" else ""
+    return {"text": joiner.join(c["text"].strip() for c in chunks) if chunks else result.text,
+            "detected_language": result.language, "segments": segments}
+
+
+def punctuated(segments):
+    """The transcript is built from the words alone, and the aligner drops punctuation, so put each chunk's
+    punctuation back on the words, as Whisper's words carry theirs: a mark between two words goes on the word before
+    it (a mark before the first word goes on that word), and a mark inside a word, as in "don't" or "3.5", stays in it
+    (that word then takes the chunk's spelling). A chunk the aligner gave no words keeps its text as one word over the
+    chunk, marked `"aligned": false`, rather than failing the transcript stage. Changes `segments` in place and
+    returns it.
+
+    The words are matched against all the chunks' text in order, ignoring marks, case and width (NFKC). A word timed
+    just before its chunk's start sits in the chunk before (qwen_report goes by start time), so a word may also be
+    found in the next chunk, but only once nothing but marks and spaces is left of its own; otherwise a word the
+    aligner spelled differently could jump ahead and strand the rest of its chunk. A word that matches nowhere keeps
+    its place among the words, and the marks after the text it stands for go on it: "A b, c." with b aligned as x
+    reads "A x, c.". A letter or digit word gets Whisper's leading space where the chunk's text has a space before it
+    or it starts a chunk; a wide (CJK) one never does."""
+    import unicodedata
+
+    def mark(character):
+        return unicodedata.category(character).startswith("P")
+
+    def marks(piece):
+        return "".join(c for c in piece if mark(c))
+
+    def fold(character):
+        return "" if mark(character) else unicodedata.normalize("NFKC", character).casefold()
+
+    def bare(item):
+        return "".join(fold(c) for c in item["word"].strip())
+
+    text, starts, ends, entries = "", [], [], []  # entries: (word, chunk index, its span in text if the chunk's own)
+    for index, segment in enumerate(segments):
+        starts.append(len(text))
+        text += segment["text"]
+        ends.append(len(text))
+        segment["words"] = [item for item in segment["words"] if bare(item)]  # a mark-only word: its mark is placed
+        if segment["words"]:
+            entries.extend((item, index, None) for item in segment["words"])
+        elif segment["text"].strip():
+            segment["words"] = [{"word": segment["text"].strip(), "start": segment["start"], "end": segment["end"]}]
+            segment["aligned"] = False
+            entries.append((segment["words"][0], index, (starts[-1], len(text))))
+    # Fold each character on its own, so a match in the folded text maps back to a span of the original.
+    folded, origin, at = "", [], []
+    for position, character in enumerate(text):
+        at.append(len(folded))
+        piece = fold(character)
+        folded += piece
+        origin.extend([position] * len(piece))
+    at.append(len(folded))
+
+    def spaced(first, gap_start, gap_end):
+        if not first.isalnum() or unicodedata.east_asian_width(first) in ("W", "F"):
+            return False
+        return (any(c.isspace() for c in text[gap_start:gap_end])
+                or any(gap_start <= start <= gap_end for start in starts))
+
+    def place(gap, last, skipped):
+        """Hand out the marks in `gap`, the text between two placed words. Words skipped in between (`skipped`) own
+        the gap's letters, so the marks from its first letter or digit on go on the last of them, and the marks
+        before it on `last`. Returns the marks for `last`."""
+        letters = [i for i, c in enumerate(gap) if c.isalnum()]
+        if not skipped or not letters:
+            return marks(gap)
+        tail = marks(gap[letters[0]:])
+        skipped[-1]["word"] += tail
+        head = marks(gap[:letters[0]])
+        if last is None and head:  # nothing before to take it: open the first skipped word, after its space
+            first = skipped[0]["word"]
+            space = first[:len(first) - len(first.lstrip())]
+            skipped[0]["word"] = space + head + first.lstrip()
+            head = ""
+        return head
+
+    cursor, last, skipped = 0, None, []
+    for item, index, span in entries:
+        if span is None:
+            own = not any(c.isalnum() for c in text[cursor:ends[index]])
+            limit = at[ends[min(index + 1, len(ends) - 1)] if own else max(ends[index], cursor)]
+            needle = bare(item)
+            found = folded.find(needle, at[cursor], limit)
+            if found < 0:
+                skipped.append(item)
+                continue
+            span = (origin[found], origin[found + len(needle) - 1] + 1)
+            core = text[span[0]:span[1]] if marks(text[span[0]:span[1]]) else item["word"].strip()
+        else:  # an unaligned chunk: what is left of its text after the words already placed
+            span = (max(cursor, span[0]), span[1])
+            core = text[span[0]:span[1]].strip()
+            if not core:
+                segments[index]["words"] = []
+                cursor = max(cursor, span[1])
+                continue
+            span = (text.index(core, span[0]), span[1])
+        between = place(text[cursor:span[0]], last, skipped)
+        space = " " if spaced(core[0], cursor, span[0]) else ""
+        if last is not None:
+            last["word"] += between
+            item["word"] = space + core
+        else:
+            item["word"] = space + between + core
+        cursor, last, skipped = max(cursor, span[1]), item, []
+    rest = place(text[cursor:], last, skipped)
+    if last is not None:
+        last["word"] += rest
+    return segments
+
+
+def whole_chunk(result, seconds):
+    """One segment over the whole recording for a result with text but no chunks, holding every aligned word, so the
+    transcript isn't left empty (punctuated turns it into one word if the aligner gave none)."""
+    words = sorted(result.segments or [], key=lambda w: (w["start"], w["end"]))
+    return {"start": 0.0, "end": round(seconds, 3), "text": result.text, "language": result.language,
+            "finish_reason": None, "truncated": None, "generated_tokens": None, "max_new_tokens": None,
+            "words": [{"word": word(w["text"]), "start": round(w["start"], 3), "end": round(w["end"], 3)}
+                      for w in words]}
+
+
+def qwen(samples, model, language):
+    """Qwen3-ASR with its aligner on the whole recording, the spoken language declared (no language detection: on a
+    real call it once took Mandarin for Japanese). Returns the asr.json fields after the model's."""
+    import numpy as np
+    from mlx_qwen3_asr import ForcedAligner, transcribe
+
+    repo, revision = ASR_MODELS[model]
+    path = snapshot(repo, revision, QWEN_PATTERNS)
+    aligner = ForcedAligner(snapshot(*QWEN_ALIGNER, QWEN_PATTERNS))
+    started = time.time()
+    result = transcribe(np.asarray(samples, dtype=np.float32), model=path, forced_aligner=aligner,
+                        return_timestamps=True, return_chunks=True, language=QWEN_LANGUAGES[language])
+    report = qwen_report(result, language)
+    if not report["segments"] and (result.text or "").strip():
+        report["segments"] = [whole_chunk(result, len(samples) / 16000)]
+    punctuated(report["segments"])
+    return {"model": repo, "model_revision": revision, "aligner": "@".join(QWEN_ALIGNER),
+            "elapsed_seconds": time.time() - started, **report}
+
+
 def main(wav, out, language="zh", model="large-v3", pause_mode="whole"):
     from pathlib import Path
     import tempfile
@@ -72,6 +241,14 @@ def main(wav, out, language="zh", model="large-v3", pause_mode="whole"):
                        "mlx_peak_bytes": 0, "text": "", "segments": []}, handle)
         return
     cache_limit = limit_mlx_cache()
+    if is_qwen(model):
+        record = qwen(samples, model, language)
+        record.update(language=language, settings={**QWEN_SETTINGS, "language": QWEN_LANGUAGES[language],
+                                                  "digital_pauses": pause_mode},
+                      spans_samples=spans, mlx_peak_bytes=mlx_peak_bytes(), mlx_cache_limit_bytes=cache_limit)
+        with open(out, "w", encoding="utf-8") as handle:
+            json.dump(record, handle, ensure_ascii=False, indent=1)
+        return
     import mlx_whisper
     from scipy.io import wavfile
 

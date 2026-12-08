@@ -1,53 +1,32 @@
-"""Summary stage: Qwen3.5 9B through mlx-lm. One prompt per transcript chunk, then one merge prompt if needed.
+"""Summary stage: step 1's recap (recap_model.py) with the pinned model and setting (pins.RECAP_*), decision 28.
 
-Reads the named transcript lines (JSON list) and writes every prompt's reply with timings; the final
-reply holds the notes. Runs in its own process so the model's memory is released when it ends.
+Reads the named transcript lines (JSON list) and writes the recap's record: every reply with its timing, the notes
+with each cited line mapped to its timestamp and checked, and MLX's peak. Exits 1 when no reply could be read, after
+writing the record, so the failure can be read. Runs in its own process so the model's memory is released when it
+ends.
 """
 import json
 import sys
-import time
 
-from pins import SUMMARY_REPO, SUMMARY_REVISION, limit_mlx_cache, mlx_peak_bytes, snapshot
-import pipeline
-
-MAX_TOKENS = 4096
+from pins import RECAP_FIX, RECAP_MODEL, RECAP_SETTING
+import recap_model
 
 
-def main(lines_path, out):
-    from mlx_lm import generate, load
-
+def main(lines_path, out, model_class=recap_model.Model):
     with open(lines_path, encoding="utf-8") as handle:
         lines = json.load(handle)
-    cache_limit = limit_mlx_cache()
-    model, tokenizer = load(snapshot(SUMMARY_REPO, SUMMARY_REVISION))
-    replies = []
-
-    def ask(kind, prompt):
-        text = tokenizer.apply_chat_template([{"role": "user", "content": prompt}], add_generation_prompt=True,
-                                             enable_thinking=False, tokenize=False)
-        started = time.time()
-        reply = generate(model, tokenizer, prompt=text, max_tokens=MAX_TOKENS)  # greedy decoding
-        replies.append({"kind": kind, "prompt_tokens": len(tokenizer.encode(text)),
-                        "seconds": time.time() - started, "reply": reply})
-        return reply
-
-    parts = pipeline.chunks(lines)
-    record = {"model": SUMMARY_REPO, "model_revision": SUMMARY_REVISION, "max_tokens": MAX_TOKENS,
-              "decoding": "greedy", "thinking": False, "chunk_characters": pipeline.CHUNK_CHARACTERS,
-              "chunks": len(parts), "mlx_cache_limit_bytes": cache_limit}
-    try:
-        notes = [pipeline.parse_notes(ask("extract", pipeline.extract_prompt(part, i + 1, len(parts))))
-                 for i, part in enumerate(parts)]
-        if len(parts) > 1:
-            ask("merge", pipeline.merge_prompt(notes))
-    except ValueError as error:  # keep the unreadable reply so the failure can be read
-        record["failed"] = str(error)
-        raise
-    finally:
-        with open(out, "w", encoding="utf-8") as handle:
-            json.dump({**record, "mlx_peak_bytes": mlx_peak_bytes(), "replies": replies},
-                      handle, ensure_ascii=False, indent=1)
+    fixes = recap_model.parse_fix(RECAP_FIX)
+    record, notes = recap_model.recap(lines, model_class(RECAP_MODEL), fixes, RECAP_MODEL, RECAP_SETTING)
+    record.update(fix=RECAP_FIX, notes=notes)
+    with open(out, "w", encoding="utf-8") as handle:
+        json.dump(record, handle, ensure_ascii=False, indent=1)
+    if notes is None:
+        raise ValueError(record["reason"])
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    try:
+        main(*sys.argv[1:3])
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
+        sys.exit(1)

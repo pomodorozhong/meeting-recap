@@ -58,9 +58,9 @@ class MatchesThePipeline(unittest.TestCase):
         self.assertEqual(common.exact_lines(source, str.upper), expected)
 
     def test_control_uses_the_stage_model_and_cap(self):
-        self.assertIn(f'MODEL_REPO = "{pins.SUMMARY_REPO}"', control_source)
-        self.assertIn(f'MODEL_REVISION = "{pins.SUMMARY_REVISION}"', control_source)
-        stage = (ROOT / "experiments/pipelines/whisper-sortformer/summary_stage.py").read_text()
+        self.assertIn(f'MODEL_REPO = "{pins.QWEN_RECAP_REPO}"', control_source)
+        self.assertIn(f'MODEL_REVISION = "{pins.QWEN_RECAP_REVISION}"', control_source)
+        stage = (ROOT / "experiments/pipelines/whisper-sortformer/recap_model.py").read_text()  # its output cap
         self.assertIn(f"MAX_TOKENS = {common.MAX_TOKENS}", stage)
 
 

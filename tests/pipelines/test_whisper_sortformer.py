@@ -160,7 +160,9 @@ class Runs(unittest.TestCase):
             target.write_text(json.dumps({**ASR, "language": args[2], "variant": args[3], "mlx_peak_bytes": 1}))
         else:
             reply = json.dumps(NOTES, ensure_ascii=False)
-            target.write_text(json.dumps({"mlx_peak_bytes": 2, "replies": [{"reply": reply}]}))
+            target.write_text(json.dumps({"status": "done", "notes": NOTES, "mlx_peak_bytes": 2,
+                                          "evidence": {"evidence_dropped": 0, "items_without_evidence": 0},
+                                          "replies": [{"reply": reply}]}))
         return {"wall_seconds": 0.1}
 
     def fake_diarize(self, out, diarizer="who"):
@@ -193,7 +195,7 @@ class Runs(unittest.TestCase):
         self.assertIn("**[00:00:00] Speaker A:** 我們週五 demo", (self.out / "transcript.md").read_text())
         self.assertIn("**[00:00:02] Speaker B:** 好的", (self.out / "transcript.md").read_text())
         self.assertIn("- **Demo**: 週五 demo (00:00:00)", (self.out / "summary.md").read_text())
-        self.assertTrue(all(s["status"] == "completed" for k, s in self.stages().items() if k != "total"))
+        self.assertTrue(all(s["status"] == "completed" for k, s in self.stages().items() if k not in ("total", "peaks")))
         self.assertIn("wall_seconds", self.stages()["convert"])
         saved = json.loads((self.out / "summary.json").read_text())
         self.assertEqual(saved["checks"], {"evidence_dropped": 0, "items_without_evidence": 0})
@@ -233,29 +235,91 @@ class Runs(unittest.TestCase):
         self.assertFalse((self.out / "summary.md").exists())
         self.assertEqual(self.stages()["summary"]["status"], "failed")
 
-    def test_an_unreadable_reply_is_saved_before_the_summary_stage_fails(self):
+    def test_the_summary_stage_runs_the_pinned_recap_and_saves_an_unreadable_reply(self):
         import summary_stage
 
-        class Tokenizer:
-            def apply_chat_template(self, messages, **options):
-                return messages[0]["content"]
+        class Model:
+            replies = []
 
-            def encode(self, text):
-                return text.split()
+            def __init__(self, name):
+                self.name, self.prompts = name, []
+                Model.instance = self
 
-        fake = mock.Mock(load=lambda path: (None, Tokenizer()), generate=lambda *a, **k: "no notes here")
+            def render(self, prompt, thinking=False):
+                return ("T|" if thinking else "N|") + prompt
+
+            def count(self, text):
+                return len(text)
+
+            def generate(self, text, max_tokens, stop=None, budget=None, sampling=None):
+                self.prompts.append((text, max_tokens, sampling))
+                return Model.replies.pop(0), 10, False
+
+            def reset_peak(self):
+                pass
+
+            def peak_bytes(self):
+                return 3
+
         self.out.mkdir()
         lines, partial = self.out / "lines.json", self.out / "partial.json"
-        lines.write_text(json.dumps(["[00:00:00] A: hello"]))
-        with mock.patch.dict(sys.modules, {"mlx_lm": fake}), \
-             mock.patch.object(summary_stage, "snapshot", lambda *a: "model"), \
-             mock.patch.object(summary_stage, "mlx_peak_bytes", lambda: 3), \
-             mock.patch.object(summary_stage, "limit_mlx_cache", lambda: 4):
-            with self.assertRaisesRegex(ValueError, "no JSON object"):
-                summary_stage.main(lines, partial)
+        lines.write_text(json.dumps(["[00:00:00] A: hello", "[00:00:04] B: 好"]))
+        Model.replies = ['{"decisions": [{"text": "x", "evidence": ["L2", "L9"]}]}']
+        summary_stage.main(lines, partial, model_class=Model)
         saved = json.loads(partial.read_text())
-        self.assertEqual(saved["failed"], "summary model returned no JSON object")
-        self.assertEqual([r["reply"] for r in saved["replies"]], ["no notes here"])
+        self.assertEqual((Model.instance.name, saved["setting"], saved["fix"]),
+                         (recap.pins.RECAP_MODEL, recap.pins.RECAP_SETTING, recap.pins.RECAP_FIX))
+        self.assertTrue(Model.instance.prompts[0][0].startswith("T|"))  # sampled thinks
+        self.assertIn("L1 [00:00:00] A: hello", Model.instance.prompts[0][0])  # line-ids
+        self.assertEqual(saved["notes"]["decisions"], [{"text": "x", "evidence": ["00:00:04"]}])
+        self.assertEqual(saved["evidence"], {"evidence_dropped": 1, "items_without_evidence": 0})
+
+        Model.replies = ["no notes here"] * 2  # the two lines, then the first half after split-retry
+        with self.assertRaisesRegex(ValueError, "no readable item"):
+            summary_stage.main(lines, partial, model_class=Model)
+        saved = json.loads(partial.read_text())
+        self.assertEqual((saved["status"], saved["notes"]), ("failed", None))
+        self.assertEqual([r["reply"] for r in saved["replies"]], ["no notes here"] * 2)
+
+    def test_record_mixes_both_tracks_and_runs_the_pipeline(self):
+        recording = self.root.resolve() / "recording"
+
+        def recorder(argv, preexec_fn=None):
+            self.assertEqual(argv[:4], ["swift", str(recap.RECORDER), "--out", str(recording)])
+            self.assertEqual(argv[4:], ["--app", "Teams", "--mic", "MacBook"])
+            recording.mkdir()
+            for name, source in (("system.m4a", "sine=f=440:d=2"), ("mic.m4a", "sine=f=880:d=2")):
+                layout = ["-ac", "2"] if name == "system.m4a" else []
+                subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", source, *layout,
+                                "-ar", "48000", "-c:a", "alac", str(recording / name)], check=True)
+            return subprocess.CompletedProcess(argv, 0)
+
+        real_run = subprocess.run
+        with mock.patch.object(recap.subprocess, "run",
+                               side_effect=lambda argv, **k: recorder(argv, **k) if argv[1:2] == [str(recap.RECORDER)]
+                               else real_run(argv, **k)):
+            self.assertEqual(self.main("record", str(recording), str(self.out), "--app", "Teams", "--mic", "MacBook"),
+                             0)
+        info = real_run(["ffprobe", "-v", "error", "-show_entries", "stream=sample_rate,channels", "-of", "csv=p=0",
+                         str(recording / "mixed.wav")], capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(info, "16000,1")
+        self.assertEqual(json.loads((self.out / "run.json").read_text())["input_name"], "mixed.wav")
+        self.assertTrue((self.out / "summary.md").exists())
+        peaks = self.stages()["peaks"]
+        self.assertEqual(peaks["stages"]["summary"], 2)
+        self.assertTrue(peaks["within_limit"])
+
+    def test_record_refuses_a_used_output_folder_before_recording(self):
+        self.out.mkdir()
+        (self.out / "keep.txt").write_text("mine")
+        with mock.patch.object(recap.subprocess, "run", side_effect=AssertionError("recorded")):
+            self.assertEqual(self.main("record", str(self.root / "recording"), str(self.out)), 1)
+
+    def test_a_stage_over_the_memory_limit_is_marked(self):
+        check = recap.peaks({"asr": {"peak_bytes": 4_410_000_000}, "summary": {"peak_bytes": 5_100_000_000},
+                             "attach": {}})
+        self.assertEqual((check["highest_stage"], check["within_limit"]), ("summary", False))
+        self.assertEqual(recap.peak_bytes({"peak_footprint_bytes": 2, "mlx_peak_bytes": 7}), 7)
 
     def test_who_is_the_default_diarizer(self):
         self.assertEqual(self.main("run", str(self.audio), str(self.out), "--no-summary"), 0)
@@ -305,12 +369,12 @@ class Runs(unittest.TestCase):
 
     def test_fast_english_call_records_the_model_and_refuses_mixed_resume(self):
         args = ("run", str(self.audio), str(self.out), "--diarizer", "who", "--language", "en", "--no-summary")
-        self.assertEqual(self.main(*args, "--asr", "turbo-q4"), 0)
+        self.assertEqual(self.main(*args), 0)  # Turbo Q4 is the default (decision 28)
         saved = json.loads((self.out / "run.json").read_text())
         self.assertEqual(saved["models"]["asr"], "@".join(recap.pins.ASR_MODELS["turbo-q4"]))
         self.assertEqual(json.loads((self.out / "asr.json").read_text())["variant"], "turbo-q4")
-        self.assertEqual(self.main(*args, "--resume"), 1)
-        self.assertEqual(self.main(*args, "--resume", "--asr", "turbo-q4"), 0)
+        self.assertEqual(self.main(*args, "--resume", "--asr", "large-v3"), 1)
+        self.assertEqual(self.main(*args, "--resume"), 0)
 
     def test_all_zero_input_skips_both_language_models_but_quiet_signal_does_not(self):
         import asr_stage
@@ -359,7 +423,7 @@ class Runs(unittest.TestCase):
         self.assertAlmostEqual(data["segments"][1]["words"][0]["start"], offset + 0.1)
         self.assertAlmostEqual(data["segments"][1]["end"], offset + 0.2)
 
-        args = ("run", str(self.audio), str(self.out), "--no-summary")
+        args = ("run", str(self.audio), str(self.out), "--no-summary", "--asr", "large-v3")
         turbo = ("run", str(self.audio), str(self.root / "turbo-out"), "--no-summary")
         self.assertEqual(self.main(*turbo, "--asr", "turbo-q4", "--split-digital-pauses"), 1)
         self.assertIn("Turbo invents a different fragment", recap.TURBO_SPLIT_REFUSAL)

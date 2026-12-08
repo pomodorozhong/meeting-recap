@@ -86,7 +86,7 @@ class MatchesThePipeline(unittest.TestCase):
         self.assertEqual((run.CHUNK_CHARACTERS, run.MAX_GAP_SECONDS), (pipeline.CHUNK_CHARACTERS, pipeline.MAX_GAP_SECONDS))
 
     def test_baseline_is_the_pipeline_model(self):
-        self.assertEqual(run.MODELS["qwen3.5-9b"][:2], (pins.SUMMARY_REPO, pins.SUMMARY_REVISION))
+        self.assertEqual(run.MODELS["qwen3.5-9b"][:2], (pins.QWEN_RECAP_REPO, pins.QWEN_RECAP_REVISION))
 
     def test_exact_lines_match_the_collection_runs_exact_arm(self):
         source = collection_transcript()

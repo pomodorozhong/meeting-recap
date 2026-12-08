@@ -4,6 +4,7 @@
   setup                      download the pinned models (needs the network once)
   run AUDIO OUT [--resume]   run every stage into a new output folder, offline
                              (Desert Ant Labs Who labels speakers; --diarizer sortformer uses Sortformer)
+  record RECORDING OUT       record a call (system audio and microphone) until Ctrl-C, mix the two tracks, then run
   render OUT                 rebuild transcript.md after editing OUT/speakers.json
   summarize OUT [--replace]  rerun the recap with the current speaker names
 """
@@ -16,6 +17,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -25,6 +27,7 @@ import pins
 import pipeline
 
 HERE = Path(__file__).resolve().parent
+RECORDER = HERE.parents[1] / "capture" / "record.swift"
 STAGES = ("convert", "asr", "diarize", "attach", "transcript", "summary")
 DIARIZERS = {"sortformer": f"FluidAudio Sortformer, fluidaudiocli@{pins.FLUIDAUDIO_REVISION}",
              "who": f"{pins.WHO_WEIGHTS}, desert-ant-core@{pins.WHO_SDK_REVISION}"}
@@ -33,6 +36,8 @@ DIARIZERS = {"sortformer": f"FluidAudio Sortformer, fluidaudiocli@{pins.FLUIDAUD
 TURBO_SPLIT_REFUSAL = ("--split-digital-pauses requires --asr large-v3: Turbo invents a different fragment at the "
                        "stretch before a digital pause (decision 27)")
 RAW_DIARIZATION = {"sortformer": "sortformer.raw.json", "who": "who.raw.json"}
+# Set on 2026-12-08 by the project owner: each stage's peak memory stays under 5 GB (decision 28).
+STAGE_LIMIT_BYTES = 5 * 10**9
 
 
 class StageError(Exception):
@@ -137,6 +142,20 @@ def python_stage(out, name, script, *args):
     return measured(out, name, [sys.executable, str(HERE / script), *map(str, args)], env)
 
 
+def peak_bytes(record):
+    """A stage's peak: the larger of its process's peak footprint and MLX's own peak, since the footprint can miss
+    memory the GPU holds; 0 for a stage run inside recap.py."""
+    return max(record.get("peak_footprint_bytes") or 0, record.get("mlx_peak_bytes") or 0)
+
+
+def peaks(stages):
+    """The memory check written to stages.json: each stage's peak, the highest, and whether all stay under the limit."""
+    found = {name: record["peak_bytes"] for name, record in stages.items() if record.get("peak_bytes")}
+    highest = max(found, key=found.get, default=None)
+    return {"stages": found, "highest_stage": highest, "highest_bytes": found.get(highest, 0),
+            "limit_bytes": STAGE_LIMIT_BYTES, "within_limit": all(b < STAGE_LIMIT_BYTES for b in found.values())}
+
+
 class Run:
     """One output folder: its manifest (run.json) and stage records (stages.json)."""
 
@@ -169,6 +188,8 @@ class Run:
             raise StageError(f"stage {name} failed: {error}") from None
         record.update(status="completed", seconds=round(time.monotonic() - started, 2), **stats,
                       outputs={f: sha256(self.out / f) for f in outputs})
+        if peak_bytes(record):
+            record["peak_bytes"] = peak_bytes(record)
         write_atomic(self.stages_path, self.stages)
         print(f"[{name}] completed in {record['seconds']:.1f} s", flush=True)
 
@@ -213,6 +234,7 @@ def prepare(audio, out, resume, diarizer="who", weights_sha256=None, language="z
                    **({"asr_aligner": "@".join(pins.QWEN_ALIGNER)} if pins.is_qwen(asr_model) else {}),
                    "diarization": DIARIZERS[diarizer], "diarization_weights_sha256": weights_sha256,
                    "summary": f"{pins.SUMMARY_REPO}@{pins.SUMMARY_REVISION}"},
+        "summary_setting": pins.RECAP_SETTING, "summary_fix": pins.RECAP_FIX,
         "machine": {"platform": platform.platform(), "processor": platform.processor()},
         "environment": environment()})
     return audio, out
@@ -301,6 +323,17 @@ def transcript(out):
     write_atomic(out / "transcript.md", pipeline.transcript_markdown(named(out), duration(out)))
 
 
+def record_recap(out):
+    """Make run.json name the recap about to run: a folder started before decision 28 names Qwen3.5 9B."""
+    manifest = read_json(out / "run.json")
+    current = {"summary": f"{pins.SUMMARY_REPO}@{pins.SUMMARY_REVISION}", "summary_setting": pins.RECAP_SETTING,
+               "summary_fix": pins.RECAP_FIX}
+    if (manifest["models"].get("summary"), manifest.get("summary_setting"), manifest.get("summary_fix")) != tuple(
+            current.values()):
+        manifest["models"]["summary"] = current.pop("summary")
+        write_atomic(out / "run.json", {**manifest, **current})
+
+
 def summary(out, replace=False):
     if not replace and (out / "summary.md").exists():
         raise StageError("summary.md already exists; pass --replace to write a new one")
@@ -315,12 +348,12 @@ def summary(out, replace=False):
             return {"skipped": "digital_silence", "mlx_peak_bytes": 0}
         raise StageError("the transcript is empty; there is nothing to summarize")
     write_atomic(out / ".summary-input.json", lines)
+    record_recap(out)
     partial = out / ".summary.partial.json"
     stats = python_stage(out, "summary", "summary_stage.py", out / ".summary-input.json", partial)
     raw = read_json(partial)
-    notes = pipeline.parse_notes(raw["replies"][-1]["reply"])
-    raw["checks"] = pipeline.check_evidence(notes, lines)
-    raw["notes"] = notes
+    notes = raw["notes"]  # cited lines already mapped to timestamps and checked against the transcript
+    raw["checks"] = raw.pop("evidence")
     raw["speakers_sha256"] = sha256(out / "speakers.json")
     stats["mlx_peak_bytes"] = raw["mlx_peak_bytes"]
     write_atomic(out / "summary.json", raw)
@@ -328,6 +361,52 @@ def summary(out, replace=False):
     partial.unlink()
     (out / ".summary-input.json").unlink()
     return stats
+
+
+def check_out(out):
+    """Refuse an output folder inside the checkout or already holding files, before anything is recorded."""
+    out = Path(out).resolve()
+    if HERE.parents[2] in out.parents or out == HERE.parents[2]:
+        raise ValueError("the output folder must be outside the Git checkout; recordings and transcripts stay private")
+    if out.exists() and any(out.iterdir()):
+        raise ValueError(f"{out} already exists and is not empty; choose a new folder")
+
+
+def mix(recording):
+    """The recorder's two tracks as one 16 kHz mono file for the pipeline: system audio downmixed, plus the mic.
+
+    The recorder writes both on one timeline and pads them to the same length, so they add sample for sample. The mix
+    is 32-bit float and not normalized, so neither side is turned down and loud overlaps don't clip."""
+    recording = Path(recording)
+    partial, mixed = recording / ".mixed.partial.wav", recording / "mixed.wav"
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(recording / "system.m4a"),
+                    "-i", str(recording / "mic.m4a"), "-filter_complex",
+                    "[0:a]aformat=channel_layouts=mono[system];[system][1:a]amix=inputs=2:duration=longest:normalize=0",
+                    "-ar", "16000", "-c:a", "pcm_f32le", str(partial)], check=True)
+    os.replace(partial, mixed)
+    return mixed
+
+
+def record(args):
+    """Record with experiments/capture/record.swift until Ctrl-C, mix its tracks, then run every stage on the mix."""
+    recording = Path(args.recording).resolve()
+    check_out(args.out)
+    if args.split_digital_pauses:
+        raise ValueError("record takes no --split-digital-pauses; run the pipeline on RECORDING/mixed.wav for it")
+    pins.check_weights(args.diarizer)  # fail before the call, not after it
+    argv = ["swift", str(RECORDER), "--out", str(recording), *[a for app in args.app for a in ("--app", app)],
+            *(["--mic", args.mic] if args.mic else [])]
+    # Ctrl-C stops the recorder, which then finishes its files; this process waits for it instead of stopping too.
+    previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        code = subprocess.run(argv, preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)).returncode
+    finally:
+        signal.signal(signal.SIGINT, previous)
+    if code != 0:
+        raise StageError(f"the recorder exited with code {code}; see {recording / 'timing.json'}")
+    print(f"[record] saved; mixing the two tracks into {recording / 'mixed.wav'}", flush=True)
+    args.audio, args.resume = str(mix(recording)), False
+    run(args)
 
 
 def run(args):
@@ -358,7 +437,12 @@ def run(args):
         record.stage(name, action, outputs)
     record.stages["total"] = {"seconds": round(time.monotonic() - started, 2),
                               "note": "this invocation only; stages skipped by --resume add nothing"}
+    record.stages["peaks"] = peaks({k: v for k, v in record.stages.items() if k in STAGES})
     write_atomic(record.stages_path, record.stages)
+    check = record.stages["peaks"]
+    if check["highest_stage"]:
+        print(f"peak memory: {check['highest_bytes'] / 10**9:.2f} GB in {check['highest_stage']}, "
+              f"{'within' if check['within_limit'] else 'OVER'} the {STAGE_LIMIT_BYTES / 10**9:g} GB stage limit")
     print(f"done: {out / 'transcript.md'}" + ("" if args.no_summary else f" and {out / 'summary.md'}"))
 
 
@@ -407,19 +491,10 @@ def setup(args):
     print("setup complete; `run` now works offline")
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    commands = parser.add_subparsers(dest="command", required=True)
-    p = commands.add_parser("setup", help="download pinned models")
-    # Who's weights are always downloaded now that Who is the default; the flag stays so older commands still work.
-    p.add_argument("--who", action="store_true", help=argparse.SUPPRESS)
-    p.add_argument("--asr", choices=[*pins.ASR_MODELS, "all"], default="large-v3", help="ASR snapshots to cache")
-    p.set_defaults(func=setup)
-    p = commands.add_parser("run", help="run every stage")
-    p.add_argument("audio")
-    p.add_argument("out", help="a new folder outside the Git checkout")
-    p.add_argument("--resume", action="store_true", help="continue a failed or partial run in OUT")
-    p.add_argument("--asr", choices=pins.ASR_MODELS, default="large-v3", help="pinned MLX Whisper variant, or Qwen3-ASR 0.6B")
+def run_options(p):
+    """The options `run` and `record` share."""
+    p.add_argument("--asr", choices=pins.ASR_MODELS, default="turbo-q4",
+                   help="Whisper Large v3 Turbo Q4 (default, decision 28), full Whisper (large-v3) or Qwen3-ASR 0.6B")
     p.add_argument("--split-digital-pauses", action="store_true",
                    help="full Whisper only: split at five seconds of exact zero; keep original timestamps")
     p.add_argument("--language", choices=("zh", "en"), default="zh",
@@ -430,7 +505,30 @@ def main(argv=None):
     p.add_argument("--diarizer", choices=sorted(DIARIZERS), default="who",
                    help="who (default, decision 27) or sortformer: much slower; use it when Who shows fewer "
                         "speakers than spoke")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    p = commands.add_parser("setup", help="download pinned models")
+    # Who's weights are always downloaded now that Who is the default; the flag stays so older commands still work.
+    p.add_argument("--who", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--asr", choices=[*pins.ASR_MODELS, "all"], default="turbo-q4", help="ASR snapshots to cache")
+    p.set_defaults(func=setup)
+    p = commands.add_parser("run", help="run every stage")
+    p.add_argument("audio")
+    p.add_argument("out", help="a new folder outside the Git checkout")
+    p.add_argument("--resume", action="store_true", help="continue a failed or partial run in OUT")
+    run_options(p)
     p.set_defaults(func=run)
+    p = commands.add_parser("record", help="record a call until Ctrl-C, then run every stage on it")
+    p.add_argument("recording", help="a new folder outside the Git checkout for the recorder's files")
+    p.add_argument("out", help="a new folder outside the Git checkout")
+    p.add_argument("--app", action="append", default=[],
+                   help="record system audio only from apps whose name contains this (repeatable)")
+    p.add_argument("--mic", help="record the input device whose name contains this")
+    run_options(p)
+    p.set_defaults(func=record)
     p = commands.add_parser("render", help="rebuild transcript.md from speakers.json")
     p.add_argument("out")
     p.set_defaults(func=render)

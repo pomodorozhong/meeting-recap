@@ -692,7 +692,7 @@ def recap(lines, model, fixes, name=DEFAULT_MODEL, setting="off"):
 
     def ask(kind, prompt):
         text = model.render(prompt, thinking) if thinking else model.render(prompt)
-        prompt_open = thinking and thinking_open(text)
+        prompt_open = thinking and thinking_open(text, thinking_tags(name))  # the model's own tags, as the budget's
         begun = time.time()
         options = {"budget": budget, "sampling": sampling} if thinking else {}
         reply, generated, stopped = model.generate(text, max_tokens, loop_stop(prompt_open), **options)

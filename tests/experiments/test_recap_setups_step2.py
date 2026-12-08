@@ -168,6 +168,17 @@ class Settings(unittest.TestCase):
         self.assertEqual(record["status"], "done")
         self.assertEqual(notes["topics"][0]["title"], "t")
 
+    def test_gemma_prompt_open_in_its_own_tags(self):
+        class OpenChannel(FakeModel):  # a template that opens Gemma's thinking channel in the prompt
+            def render(self, prompt, thinking=False):
+                return super().render(prompt, thinking) + ("<|channel>thought\n" if thinking else "")
+
+        FakeModel.replies = ["CAP " + json.dumps(NOTES)]
+        record, _ = run.recap(["[00:00:00] Speaker A: 第一句。"], OpenChannel("gemma4-e2b"), ["line-ids"], "gemma4-e2b",
+                             "thinking")
+        self.assertEqual(record["status"], "failed")
+        self.assertTrue(record["replies"][0]["capped_in_thinking"])
+
     def test_capped_thinking_is_unreadable(self):
         FakeModel.replies = ["<think>CAP " + json.dumps(NOTES)]
         record, notes = self.recap("minicpm5-2b", "sampled", fixes=("line-ids",))

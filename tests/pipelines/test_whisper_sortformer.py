@@ -64,6 +64,11 @@ class Attach(unittest.TestCase):
         with self.assertRaises(ValueError):
             pipeline.attach({"segments": [{"text": "你好", "start": 0, "end": 1, "words": []}]}, [])
 
+    def test_punctuation_without_word_times_is_skipped(self):
+        stray = {"segments": [{"text": ".", "start": 4196.04, "end": 4195.68, "words": []},
+                              {"text": "，", "start": 5, "end": 5, "words": []}]}
+        self.assertEqual(pipeline.attach(stray, []), [])
+
     def test_sortformer_output_becomes_sorted_segments(self):
         raw = {"segments": [{"speaker": "Speaker 1", "startTimeSeconds": 2, "endTimeSeconds": 3},
                             {"speaker": "Speaker 0", "startTimeSeconds": 0, "endTimeSeconds": 1}]}

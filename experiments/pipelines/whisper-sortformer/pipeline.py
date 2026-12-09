@@ -54,11 +54,13 @@ def label_at(segments, start, end):
 
 
 def words(asr):
-    """Yield (segment index, start, end, text) per word, refusing a segment that has text but no word timing."""
+    """Yield (segment index, start, end, text) per word, refusing a segment that has text but no word timing.
+
+    A segment of punctuation alone, such as Turbo's stray ".", has nothing to place and is skipped."""
     for index, segment in enumerate(asr["segments"]):
         items = segment.get("words")
         if not items:
-            if clean(segment.get("text", "")).strip():
+            if any(c.isalnum() for c in clean(segment.get("text", ""))):
                 raise ValueError(f"transcript segment {index} has text but no word timestamps")
             continue
         for word in items:

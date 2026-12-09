@@ -54,6 +54,65 @@ def speech_spans(samples, rate):
             for a, b in groups]
 
 
+MEL_BLOCK_FRAMES = 30000  # five minutes of 10 ms frames
+
+
+def log_mel_blocks(path, n_mels=80, padding=0, block_frames=MEL_BLOCK_FRAMES):
+    """mlx_whisper's log_mel_spectrogram of an audio file, computed a few minutes of frames at a time. The library
+    takes the STFT of the whole recording at once, which held about 4.5 GB more than the model on a 154-minute call
+    and put Turbo's stage over 5 GB on calls over about 100 minutes. This reads the same 16-bit samples its
+    load_audio decodes with ffmpeg (from a temporary file, memory-mapped, rather than a pipe) and repeats its steps
+    block by block (reflect padding, frames of 400 every 160, Hann window, rfft, power, mel filters, log10), then its
+    clamp to 8 below the whole spectrogram's maximum, so the result is the library's, bit for bit (tested)."""
+    import os
+    import subprocess
+    import tempfile
+
+    import mlx.core as mx
+    import numpy as np
+    from mlx_whisper.audio import HOP_LENGTH, N_FFT, SAMPLE_RATE, hanning, mel_filters
+
+    with tempfile.TemporaryDirectory() as tmp:
+        raw = os.path.join(tmp, "audio.s16le")
+        subprocess.run(["ffmpeg", "-nostdin", "-i", str(path), "-threads", "0", "-f", "s16le", "-ac", "1",
+                        "-acodec", "pcm_s16le", "-ar", str(SAMPLE_RATE), "-y", raw], capture_output=True, check=True)
+        size = os.path.getsize(raw) // 2
+        audio = np.memmap(raw, dtype=np.int16, mode="r", shape=(size,)) if size else np.zeros(0, np.int16)
+        edge = N_FFT // 2
+        padded = size + padding  # the library pads zeros on the right, then reflects 200 samples at each end
+        frames = (padded + 2 * edge - N_FFT + HOP_LENGTH) // HOP_LENGTH - 1  # it drops the last frame
+        window, filters = hanning(N_FFT), mel_filters(n_mels)
+
+        def samples(first, last):
+            """Samples first to last of the reflect-padded recording, as the float32 the library computes."""
+            index = np.arange(first, last) - edge
+            index = np.where(index < 0, -index, index)
+            index = np.where(index >= padded, 2 * (padded - 1) - index, index)
+            values = np.zeros(len(index), np.int16)
+            inside = index < size
+            values[inside] = audio[index[inside]]
+            return mx.array(values).astype(mx.float32) / 32768.0
+
+        blocks, peak = [], None
+        for start in range(0, frames, block_frames):
+            count = min(block_frames, frames - start)
+            x = samples(start * HOP_LENGTH, (start + count - 1) * HOP_LENGTH + N_FFT)
+            x = mx.as_strided(x, shape=[count, N_FFT], strides=[HOP_LENGTH, 1])
+            power = mx.fft.rfft(x * window).abs().square()
+            # MLX's matrix product rounds differently on some row counts (a 7-row block, a 511-row one), so every
+            # product gets a full block of rows, and the zero rows are dropped.
+            power = mx.pad(power, [(0, block_frames - count), (0, 0)])
+            block = mx.maximum((power @ filters.T)[:count], 1e-10).log10()
+            mx.eval(block)
+            top = block.max()
+            peak = top if peak is None else mx.maximum(peak, top)
+            blocks.append(block)
+        del audio
+    log_spec = mx.concatenate(blocks)
+    del blocks
+    return (mx.maximum(log_spec, peak - 8.0) + 4.0) / 4.0
+
+
 def word(text):
     """The aligner drops punctuation and spaces; give Latin words Whisper's leading space so attached text reads."""
     return " " + text if text[:1].isascii() and text[:1].isalnum() else text
@@ -251,6 +310,10 @@ def main(wav, out, language="zh", model="large-v3", pause_mode="whole"):
         return
     import mlx_whisper
     from scipy.io import wavfile
+
+    library = sys.modules.get("mlx_whisper.transcribe")
+    if library is not None:  # the spectrogram in blocks, so the stage's peak doesn't grow with the call's length
+        library.log_mel_spectrogram = log_mel_blocks
 
     repo, revision = ASR_MODELS[model]
     path = snapshot(repo, revision)

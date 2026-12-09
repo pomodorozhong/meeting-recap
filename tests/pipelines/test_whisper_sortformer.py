@@ -402,6 +402,22 @@ class Runs(unittest.TestCase):
         wavfile.write(silent, 16000, samples)
         self.assertFalse(asr_stage.digital_silence(samples))
 
+    def test_spectrogram_in_blocks_matches_the_library_bit_for_bit(self):
+        import asr_stage
+        import numpy as np
+        from mlx_whisper.audio import N_SAMPLES, log_mel_spectrogram
+        from scipy.io import wavfile
+
+        wav = self.root / "noise.wav"
+        rng = np.random.default_rng(3)
+        for length in (999, 16000 * 61 + 77):
+            wavfile.write(wav, 16000, (rng.standard_normal(length) * 0.1).astype("float32"))
+            library = np.array(log_mel_spectrogram(str(wav), 128, padding=N_SAMPLES))
+            for frames in (512, 4096, asr_stage.MEL_BLOCK_FRAMES):
+                with self.subTest(length=length, block_frames=frames):
+                    blocks = np.array(asr_stage.log_mel_blocks(wav, 128, N_SAMPLES, block_frames=frames))
+                    self.assertTrue(np.array_equal(library, blocks))
+
     def test_split_pause_preserves_word_times_and_quiet_nonzero_samples(self):
         import asr_stage
         import numpy as np

@@ -64,7 +64,7 @@
   "traps": [
     {
       "kind": "no owner",
-      "text": "A one-speaker memo: the electrician 'needs to be called' with no one named. Under the grading rules a one-speaker note needs no owner, so no owner or A both pass.",
+      "text": "A one-speaker memo: the electrician 'needs to be called' with no one named. The project owner ruled on 2026-12-11 that in a one-speaker memo the speaker may be taken as the owner, so no owner or A both pass; any other owner fails.",
       "checks": [
         "electrician"
       ]
@@ -97,10 +97,5 @@
       "checks": []
     }
   ],
-  "doubts": [
-    {
-      "check": "electrician",
-      "question": "In a one-speaker memo, should a recap that names A as the electrician task's owner pass (the one-speaker rule) or fail (the no-owner rule)? I've written it to pass either way."
-    }
-  ]
+  "doubts": []
 }

@@ -79,6 +79,16 @@ class CompareVoices(unittest.TestCase):
         data = json.loads((out / "data.js").read_text().removeprefix("window.COMPARISON = ").rstrip(";\n"))
         self.assertEqual(data["versions"], ["current", "other"])
 
+    def test_per_script_without_a_baseline_makes_every_version_a_candidate(self):
+        calls = [{"name": "zh-memo", "turns": [{"scores": {"vivian": {"errors": 1}, "serena": {"errors": 3}}}]}]
+        with tempfile.TemporaryDirectory() as tmp:
+            versions = {label: Path(tmp) / label for label in ("vivian", "serena")}
+            with_baseline = compare.per_script(calls, versions)
+            without = compare.per_script(calls, versions, baseline=False)
+        self.assertEqual((with_baseline["baseline"], with_baseline["calls"]["zh-memo"]["lowest"]), ("vivian", ["serena"]))
+        self.assertEqual((without["baseline"], without["pool"], without["calls"]["zh-memo"]["lowest"]),
+                         (None, ["vivian", "serena"], ["vivian"]))
+
 
 if __name__ == "__main__":
     unittest.main()

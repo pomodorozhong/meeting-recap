@@ -89,6 +89,22 @@ class Audio8Voices(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "handoff has f5-news-female but no pick"):
                 generate_audio8.read_picks(path)
 
+    def test_a_v2_picks_file_covers_the_new_scripts_only(self):
+        data = json.loads(generate_audio8.PICKS_PATH.read_text(encoding="utf-8"))
+        f5 = [name for name, path in generate_audio8.SCRIPTS_V2.items()
+              if "f5-news-female" in {s["voice"] for s in json.loads(path.read_text())["speakers"].values()}]
+        data.update(collection="v2", picks={name: {"voice": "serena"} for name in f5})
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "picks.json"
+            path.write_text(json.dumps(data))
+            picks = generate_audio8.read_picks(path)
+            self.assertEqual(sorted(picks["scripts"]), sorted(f5))
+            self.assertEqual(picks["names"], list(generate_audio8.SCRIPTS_V2))
+            data["picks"]["handoff"] = {"voice": "serena"}
+            path.write_text(json.dumps(data))
+            with self.assertRaisesRegex(SystemExit, "handoff is not a v2 collection script"):
+                generate_audio8.read_picks(path)
+
     def test_a_pick_stops_when_its_reference_audio_differs(self):
         import numpy as np
         import soundfile as sf

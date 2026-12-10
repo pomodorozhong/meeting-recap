@@ -25,7 +25,7 @@ from pathlib import Path
 import re
 
 from check_voice import MODEL, REVISION
-from collection import SCRIPTS
+from collection import SCRIPT_PATHS
 from score_transcripts import edit_distance, normalizers
 
 TERM = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[.+#-][A-Za-z0-9]+)*")
@@ -112,7 +112,7 @@ def check(folder):
     model = snapshot_download(repo_id=MODEL, revision=REVISION, allow_patterns=["config.json", "weights.npz"])
     normalize = scorers()
     turns = []
-    for name, script_path in SCRIPTS.items():
+    for name, script_path in SCRIPT_PATHS.items():
         if not (folder / name / "manifest.json").is_file():
             continue
         script = json.loads(script_path.read_text(encoding="utf-8"))

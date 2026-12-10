@@ -1,0 +1,64 @@
+{
+  "description": "Fictional one-person workshop inspection memo with corrected readings, a silent break and an unresolved repair.",
+  "language": "en",
+  "speakers": {
+    "A": {
+      "voice": "ryan"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "A",
+      "text": "This is the Wednesday equipment inspection for the workshop. I'll go machine by machine."
+    },
+    {
+      "speaker": "A",
+      "text": "It's about ten in the morning and the workshop is empty, so I can switch everything on and test it properly."
+    },
+    {
+      "speaker": "A",
+      "text": "The drill press chuck wobbles badly. It's out of service until it's repaired, and I'll tag it today so nobody uses it."
+    },
+    {
+      "speaker": "A",
+      "text": "The extractor fan is louder than last month and the airflow feels weak. I'll book a technician by Friday."
+    },
+    {
+      "speaker": "A",
+      "text": "The band saw blade guard is in place, and the emergency stop cuts the power straight away. No problems there."
+    },
+    {
+      "speaker": "A",
+      "text": "The lathe sounds normal. The floor markings around it are worn, but they're still clearly visible."
+    },
+    {
+      "speaker": "A",
+      "text": "Compressor pressure reads six point eight bar. Let me look again."
+    },
+    {
+      "speaker": "A",
+      "text": "No, I misread it. It's six point two bar, which is within range.",
+      "gap_seconds": 8.0
+    },
+    {
+      "speaker": "A",
+      "text": "The compressor valve is still leaking. The replacement part is on order, but the supplier hasn't given a delivery date, so that repair stays open."
+    },
+    {
+      "speaker": "A",
+      "text": "The first aid kit is fully stocked. I checked the eye wash bottles as well, and they're fine until next year."
+    },
+    {
+      "speaker": "A",
+      "text": "Fire extinguishers: I count eight. Wait, there's one behind the back door. That's nine, and all of them are in date."
+    },
+    {
+      "speaker": "A",
+      "text": "To recap: the drill press is out of service, the fan needs a technician, the compressor runs at six point two bar, and the valve repair is still open."
+    },
+    {
+      "speaker": "A",
+      "text": "That's the end of the inspection."
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "description": "Fictional two-person support handoff with a corrected count, a rejected blanket credit, a monitoring task and a request with no deadline.",
+  "language": "en",
+  "speakers": {
+    "A": {
+      "voice": "emotivoice-1066"
+    },
+    "B": {
+      "voice": "aiden"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "B",
+      "text": "Hi, I'm here. Go ahead whenever you're ready."
+    },
+    {
+      "speaker": "A",
+      "text": "Before I go, the Harbor Foods escalation. They received duplicate invoices for last month, seventy three of them."
+    },
+    {
+      "speaker": "B",
+      "text": "Seventy three? That's a lot."
+    },
+    {
+      "speaker": "B",
+      "text": "How did they even notice?"
+    },
+    {
+      "speaker": "A",
+      "text": "Their accounts clerk spotted two invoices with the same number and then checked the rest of the month."
+    },
+    {
+      "speaker": "A",
+      "text": "Sorry, I swapped the digits. Thirty seven invoices were duplicated. Still too many."
+    },
+    {
+      "speaker": "B",
+      "text": "Someone suggested we just put a blanket credit on their account."
+    },
+    {
+      "speaker": "A",
+      "text": "Their finance team said no to that. A lump credit would mess up their books. Each duplicate invoice gets its own credit note instead."
+    },
+    {
+      "speaker": "B",
+      "text": "That makes sense. Do they know where things stand?"
+    },
+    {
+      "speaker": "A",
+      "text": "Their contact was frustrated on the phone this morning, but calmer once she heard we were on it."
+    },
+    {
+      "speaker": "A",
+      "text": "Not since this morning. Could you email their finance contact a status update before six?"
+    },
+    {
+      "speaker": "B",
+      "text": "Yes, I'll send it before six today."
+    },
+    {
+      "speaker": "A",
+      "text": "I'll ask the billing team to find the root cause. They haven't looked at it yet."
+    },
+    {
+      "speaker": "B",
+      "text": "Tonight's invoice run could produce more duplicates. I'll watch it and flag anything new."
+    },
+    {
+      "speaker": "A",
+      "text": "Thanks. They also asked whether we'd waive this month's service fee."
+    },
+    {
+      "speaker": "B",
+      "text": "Are we going to?"
+    },
+    {
+      "speaker": "A",
+      "text": "That's the account manager's call, and nobody has decided yet. That's everything from me."
+    },
+    {
+      "speaker": "B",
+      "text": "So, credit notes per invoice, my status email before six, I watch tonight's run, and the fee question sits with the account manager."
+    },
+    {
+      "speaker": "A",
+      "text": "Exactly. Thanks for taking it over. Have a quiet evening."
+    }
+  ]
+}

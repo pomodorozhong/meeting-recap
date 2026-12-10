@@ -1,0 +1,92 @@
+{
+  "description": "Fictional three-person go/no-go meeting in mixed Mandarin and English, with a moved launch, a feature shipped off, an implied owner and a blog post nobody takes.",
+  "speakers": {
+    "A": {
+      "voice": "emotivoice-1066"
+    },
+    "B": {
+      "voice": "aiden"
+    },
+    "C": {
+      "voice": "dylan"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "B",
+      "text": "Hi，大家都在了嗎？我這邊 OK。"
+    },
+    {
+      "speaker": "A",
+      "text": "OK，我們來做 launch 的 go/no-go。原本的 plan 是這個 Thursday launch。"
+    },
+    {
+      "speaker": "C",
+      "text": "Engineering 這邊有一個 concern。Payment 有一個 edge case，refund 的時候 amount 會算錯。"
+    },
+    {
+      "speaker": "A",
+      "text": "那這個 bug 一定要先 fix 掉，不然不能 launch。"
+    },
+    {
+      "speaker": "C",
+      "text": "OK，Monday 前會好。"
+    },
+    {
+      "speaker": "A",
+      "text": "那 launch 就 move 到 next Tuesday，這個 Thursday 不 launch 了。"
+    },
+    {
+      "speaker": "B",
+      "text": "Next Tuesday 可以，marketing 這邊 timing 沒問題。而且 beta 的 conversion rate 是 4.8%，數字很漂亮。"
+    },
+    {
+      "speaker": "A",
+      "text": "Support team 那邊的 FAQ 已經 ready 了，launch 那天 traffic 應該接得住。"
+    },
+    {
+      "speaker": "A",
+      "text": "好。Referral feature 呢？原本要一起 ship。"
+    },
+    {
+      "speaker": "C",
+      "text": "Referral 還沒有 fully tested，我建議先放在 feature flag 後面，default off。"
+    },
+    {
+      "speaker": "A",
+      "text": "Agree。Referral 照樣 ship，但是 default off。"
+    },
+    {
+      "speaker": "B",
+      "text": "Default off 的話，marketing 就先不要提 referral，等 turn on 再宣傳。"
+    },
+    {
+      "speaker": "B",
+      "text": "Launch 當天早上，我會發 press email 給 media list。"
+    },
+    {
+      "speaker": "A",
+      "text": "還有 launch 的 blog post 也要有人寫，launch 之前要 ready。"
+    },
+    {
+      "speaker": "B",
+      "text": "對，blog 很重要，SEO 也需要。"
+    },
+    {
+      "speaker": "C",
+      "text": "Asia 的 pricing 我們決定了嗎？"
+    },
+    {
+      "speaker": "C",
+      "text": "我是覺得 pricing 跟 local currency 有關，finance 那邊好像也還在算。"
+    },
+    {
+      "speaker": "A",
+      "text": "還沒，pricing 還要再討論，先 park。OK，今天結論是 go，next Tuesday launch。"
+    },
+    {
+      "speaker": "B",
+      "text": "OK，next Tuesday 見。Press email 我會先準備好。"
+    }
+  ]
+}

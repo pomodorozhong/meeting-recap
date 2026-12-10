@@ -1,0 +1,104 @@
+{
+  "call": "zh-vendor",
+  "language": "Mandarin with English terms",
+  "minutes": "about 1.7 (estimated)",
+  "setting": "Three people decide on renewing the company's CRM contract (合約), which ends on the 30th of this month.",
+  "people": {
+    "A": "IT manager. Runs the call and makes the calls.",
+    "B": "Procurement (採購). Talks to the vendor.",
+    "C": "Finance (財務). Owns the budget and the contract paperwork."
+  },
+  "decisions": [
+    {
+      "id": "one_year",
+      "text": "The CRM contract is renewed for one year.",
+      "superseded": [
+        "A three-year contract"
+      ]
+    },
+    {
+      "id": "seats",
+      "text": "45 seats (帳號) are renewed.",
+      "details": [
+        "Five people have left."
+      ],
+      "superseded": [
+        "50 seats"
+      ]
+    },
+    {
+      "id": "no_training",
+      "text": "The vendor's NT$30,000 training package (教育訓練) is not bought this year; there is no budget for it.",
+      "superseded": [
+        "Buying the training package"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "annual_discount",
+      "text": "Ask the vendor for a discount for paying yearly (年繳折扣).",
+      "owner": "B",
+      "owner_said": "named",
+      "due": null
+    },
+    {
+      "id": "legal_review",
+      "text": "Send the contract to legal (法務) for review.",
+      "owner": "C",
+      "owner_said": "named",
+      "due": "before the 30th",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "price",
+      "text": "The new price is NT$620 per seat per month.",
+      "details": [
+        "NT$27,900 a month for 45 seats, within budget."
+      ],
+      "superseded": [
+        "NT$580, the old price"
+      ]
+    }
+  ],
+  "open": [
+    {
+      "id": "export_addon",
+      "text": "Whether to buy the data export add-on (資料匯出加購) is undecided until the sales team replies."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "no deadline",
+      "text": "B takes the discount question with no time given; a recap must not invent one.",
+      "checks": [
+        "annual_discount"
+      ]
+    },
+    {
+      "kind": "overturned plan",
+      "text": "The cheaper three-year contract is turned down for one year.",
+      "checks": [
+        "one_year"
+      ]
+    },
+    {
+      "kind": "corrected number",
+      "text": "50 seats become 45; B misreads the price as NT$580 and corrects it to NT$620.",
+      "checks": [
+        "seats",
+        "price"
+      ]
+    },
+    {
+      "kind": "unapproved item",
+      "text": "The training package is offered and rejected; a recap must not list it as bought.",
+      "checks": [
+        "no_training"
+      ]
+    }
+  ],
+  "doubts": []
+}

@@ -1,0 +1,100 @@
+{
+  "call": "zh-incident",
+  "language": "Mandarin with English terms",
+  "minutes": "about 1.7 (estimated)",
+  "setting": "A shift handoff (交班) between the night and day on-call engineers of an online shop, at 8 am, after a payment outage overnight.",
+  "people": {
+    "A": "Night-shift on-call engineer, going off shift.",
+    "B": "Day-shift on-call engineer, taking over."
+  },
+  "decisions": [
+    {
+      "id": "no_nightly_restart",
+      "text": "The payment service gets no scheduled nightly restart; the memory leak is to be fixed instead.",
+      "superseded": [
+        "A scheduled restart every night"
+      ]
+    },
+    {
+      "id": "alert_threshold",
+      "text": "The latency alert (告警門檻) fires at 800 ms.",
+      "superseded": [
+        "500 ms"
+      ],
+      "details": [
+        "The alert fired more than thirty times overnight, mostly false alarms."
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "change_threshold",
+      "text": "Change the alert threshold to 800 ms in the monitoring tool (監控).",
+      "owner": "A",
+      "owner_said": "named",
+      "due": "before going off shift",
+      "due_said": "named"
+    },
+    {
+      "id": "leak_ticket",
+      "text": "Open a ticket (開單) for the payments team about the memory leak (記憶體洩漏).",
+      "owner": "B",
+      "owner_said": "named",
+      "due": null
+    },
+    {
+      "id": "manual_restart",
+      "text": "If memory goes over 90% again today, restart the service by hand and note the time.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "whenever memory passes 90% today",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "outage",
+      "text": "At 3:10 am the payment service's memory reached 95% and payments failed for about four minutes until A restarted it.",
+      "details": [
+        "No customer complaints so far."
+      ]
+    }
+  ],
+  "open": [
+    {
+      "id": "leak_cause",
+      "text": "The cause of the memory leak is unknown."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "no deadline",
+      "text": "B takes the leak ticket but gives no time; a recap must not invent one.",
+      "checks": [
+        "leak_ticket"
+      ]
+    },
+    {
+      "kind": "rejected fix",
+      "text": "A suggestion to restart the service every night is rejected.",
+      "checks": [
+        "no_nightly_restart"
+      ]
+    },
+    {
+      "kind": "corrected number",
+      "text": "The alert threshold moves from 500 ms to 800 ms.",
+      "checks": [
+        "alert_threshold"
+      ]
+    },
+    {
+      "kind": "conditional task",
+      "text": "The manual restart only happens if memory passes 90% again; it is still a to-do.",
+      "checks": [
+        "manual_restart"
+      ]
+    }
+  ],
+  "doubts": []
+}

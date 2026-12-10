@@ -1,0 +1,110 @@
+{
+  "call": "zh-hiring",
+  "language": "Mandarin with English terms",
+  "minutes": "about 1.7 (estimated)",
+  "setting": "An interview debrief (面試討論) for a front-end engineer opening, with two candidates, Jason and Mia. B leaves partway through for another meeting.",
+  "people": {
+    "A": "Hiring manager. Makes the hiring call.",
+    "B": "Senior engineer who interviewed both. Leaves early.",
+    "C": "HR. Handles checks, offers and start dates."
+  },
+  "decisions": [
+    {
+      "id": "hire_mia",
+      "text": "Mia gets the offer; Jason is not hired.",
+      "superseded": [
+        "Hiring Jason, A's first preference"
+      ]
+    },
+    {
+      "id": "salary",
+      "text": "The offer is NT$85,000 a month, Mia's expected salary.",
+      "details": [
+        "Her current company pays NT$78,000."
+      ],
+      "superseded": [
+        "NT$80,000, the planned budget"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "second_round",
+      "text": "Schedule a second interview with Jason.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": null,
+      "dropped_by": "hire_mia"
+    },
+    {
+      "id": "interview_notes",
+      "text": "Add the interview notes (面試紀錄) to the system.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "tomorrow",
+      "due_said": "named"
+    },
+    {
+      "id": "reference_check",
+      "text": "Run Mia's reference check (背景調查).",
+      "owner": "C",
+      "owner_said": "named",
+      "due": "Thursday",
+      "due_said": "named"
+    },
+    {
+      "id": "offer_letter",
+      "text": "Send Mia the offer letter, if the reference check is fine.",
+      "owner": "C",
+      "owner_said": "named",
+      "due": "after the reference check",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "test_scores",
+      "text": "Mia scored 92 on the coding test (coding test).",
+      "details": [
+        "Jason scored 61."
+      ]
+    }
+  ],
+  "open": [
+    {
+      "id": "start_date",
+      "text": "Whether Mia starts in January or February is undecided until A checks the project schedule."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "overturned plan",
+      "text": "A first leans towards Jason, then picks Mia after B's points.",
+      "checks": [
+        "hire_mia"
+      ]
+    },
+    {
+      "kind": "dropped task",
+      "text": "B was going to schedule Jason's second round; it is cancelled once Jason is out.",
+      "checks": [
+        "second_round"
+      ]
+    },
+    {
+      "kind": "corrected number",
+      "text": "The NT$80,000 budget becomes NT$85,000.",
+      "checks": [
+        "salary"
+      ]
+    },
+    {
+      "kind": "early leaver",
+      "text": "B leaves for another meeting halfway, after taking the interview notes task.",
+      "checks": [
+        "interview_notes"
+      ]
+    }
+  ],
+  "doubts": []
+}

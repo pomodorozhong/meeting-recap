@@ -1,0 +1,101 @@
+{
+  "description": "Fictional three-person sprint planning with a feature moved out, a reassignment by interruption, a moved release date and release notes nobody takes.",
+  "speakers": {
+    "A": {
+      "voice": "f5-news-female"
+    },
+    "B": {
+      "voice": "dylan"
+    },
+    "C": {
+      "voice": "emotivoice-1066"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "B",
+      "text": "大家早，我這邊網路有點慢，如果斷掉我再重新進來。"
+    },
+    {
+      "speaker": "A",
+      "text": "好，sprint planning 開始。這個 sprint 原本排了 dark mode、登入閃退，還有推播。"
+    },
+    {
+      "speaker": "B",
+      "text": "dark mode 我估了一下，至少要八天，這個 sprint 放不下。"
+    },
+    {
+      "speaker": "A",
+      "text": "那 dark mode 移到下個 sprint。這個 sprint 先專心處理閃退跟推播。"
+    },
+    {
+      "speaker": "C",
+      "text": "閃退的數據我看了，iOS 15 的 crash rate 是百分之二點三，其他版本都很低。"
+    },
+    {
+      "speaker": "B",
+      "text": "閃退我來修，禮拜三之前修好。"
+    },
+    {
+      "speaker": "A",
+      "text": "嗯，閃退的使用者抱怨最多，先處理這個。"
+    },
+    {
+      "speaker": "A",
+      "text": "好。推播的 API 原本是 B 要做的，可是"
+    },
+    {
+      "speaker": "C",
+      "text": "推播 API 我來吧，B 修閃退已經很滿了，而且後端本來就是我在顧。",
+      "gap_seconds": -0.4
+    },
+    {
+      "speaker": "A",
+      "text": "也好，推播 API 改給 C。禮拜四可以嗎？"
+    },
+    {
+      "speaker": "C",
+      "text": "禮拜四沒問題。"
+    },
+    {
+      "speaker": "A",
+      "text": "上架日期，我們原本講二十號禮拜五。"
+    },
+    {
+      "speaker": "B",
+      "text": "二十號太趕了。Apple 審核最近要兩三天，禮拜五送審可能會卡到週末。"
+    },
+    {
+      "speaker": "A",
+      "text": "那改成二十四號禮拜二上架，二十號就不要了。"
+    },
+    {
+      "speaker": "C",
+      "text": "二十四號可以。"
+    },
+    {
+      "speaker": "B",
+      "text": "上次送審也是卡了三天，這樣比較保險。"
+    },
+    {
+      "speaker": "A",
+      "text": "另外，版本說明也要有人寫，上架前要好。"
+    },
+    {
+      "speaker": "B",
+      "text": "嗯，那個要寫。對了，iOS 15 下一版還要不要支援？"
+    },
+    {
+      "speaker": "C",
+      "text": "我覺得可以考慮拿掉，但要看還有多少用戶在用。"
+    },
+    {
+      "speaker": "A",
+      "text": "這個現在沒辦法決定，先記下來，之後再談。今天先這樣。"
+    },
+    {
+      "speaker": "C",
+      "text": "好，謝謝大家，我先去忙了。"
+    }
+  ]
+}

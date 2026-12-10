@@ -1,0 +1,85 @@
+{
+  "call": "zh-clinic",
+  "language": "Mandarin with English terms",
+  "minutes": "about 1.5 (estimated)",
+  "setting": "A clinic manager and a receptionist (櫃檯) reschedule appointments on Monday the 9th, because Dr. Lin (林醫師) will be at a conference next week. Dates are mostly said as 'next Wednesday' or 'this Saturday' and pinned to numbers once.",
+  "people": {
+    "A": "Clinic manager. Decides the schedule.",
+    "B": "Receptionist. Handles bookings and calls patients."
+  },
+  "decisions": [
+    {
+      "id": "closed_days",
+      "text": "No substitute doctor (代診); Dr. Lin's clinic is closed next Wednesday and Thursday, the 18th and 19th."
+    },
+    {
+      "id": "new_day",
+      "text": "The affected patients move to next Friday afternoon, the 20th.",
+      "superseded": [
+        "This Saturday"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "call_patients",
+      "text": "Phone the nine affected patients about the new day.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "this Wednesday (the 11th)",
+      "due_said": "named"
+    },
+    {
+      "id": "close_booking",
+      "text": "Close the 18th and 19th in the online booking system (網路預約系統).",
+      "owner": "A",
+      "owner_said": "named",
+      "due": "today",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "patients",
+      "text": "Nine patients are booked on those two days.",
+      "details": [
+        "One of them booked in person this morning."
+      ],
+      "superseded": [
+        "Eight patients"
+      ]
+    }
+  ],
+  "open": [
+    {
+      "id": "cancel_fee",
+      "text": "Whether patients who can't come on the 20th pay a cancellation fee (取消費) is undecided."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "relative date",
+      "text": "'Next Wednesday and Thursday' is the 18th and 19th; 'next Friday' is the 20th; 'this Wednesday' is the 11th. A recap may give either form, but not a wrong day.",
+      "checks": [
+        "closed_days",
+        "new_day",
+        "call_patients"
+      ]
+    },
+    {
+      "kind": "corrected date",
+      "text": "B suggests this Saturday; the clinic is closed on Saturdays, so it becomes next Friday.",
+      "checks": [
+        "new_day"
+      ]
+    },
+    {
+      "kind": "corrected number",
+      "text": "Eight patients become nine after a walk-in booking.",
+      "checks": [
+        "patients"
+      ]
+    }
+  ],
+  "doubts": []
+}

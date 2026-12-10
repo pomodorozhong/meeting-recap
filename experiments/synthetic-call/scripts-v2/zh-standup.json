@@ -1,0 +1,120 @@
+{
+  "description": "Fictional four-person IT operations standup with a corrected expiry date, a cut laptop order, a moved restore test and two chores nobody takes.",
+  "speakers": {
+    "A": {
+      "voice": "f5-news-female"
+    },
+    "B": {
+      "voice": "dylan"
+    },
+    "C": {
+      "voice": "emotivoice-1012"
+    },
+    "D": {
+      "voice": "ryan"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "A",
+      "text": "早，我們開始週會。今天項目不少，先從 VPN 開始。"
+    },
+    {
+      "speaker": "B",
+      "text": "VPN 的憑證本來以為月底才到期，我剛剛查了一下，其實下週日就到期了。"
+    },
+    {
+      "speaker": "A",
+      "text": "那很趕。B，你週五前把憑證換好，可以嗎？"
+    },
+    {
+      "speaker": "B",
+      "text": "可以，週五前我處理好。"
+    },
+    {
+      "speaker": "A",
+      "text": "好。備份那邊呢？"
+    },
+    {
+      "speaker": "B",
+      "text": "上週的完整備份是 1.8 TB，跑了六個小時，沒有錯誤。"
+    },
+    {
+      "speaker": "A",
+      "text": "那還原測試也要排一下，之前說下週二。"
+    },
+    {
+      "speaker": "B",
+      "text": "下週二我整天在外面上課，改成下週三做。"
+    },
+    {
+      "speaker": "A",
+      "text": "好，下週三。C，新人的部分呢？"
+    },
+    {
+      "speaker": "C",
+      "text": "新的設計師下週一報到。她的帳號跟筆電，我會在她報到前準備好。"
+    },
+    {
+      "speaker": "A",
+      "text": "講到筆電，這個月原本要訂十二台。"
+    },
+    {
+      "speaker": "C",
+      "text": "對，十二台的報價已經拿到了。"
+    },
+    {
+      "speaker": "A",
+      "text": "財務說這季預算比較緊，先訂十台就好。"
+    },
+    {
+      "speaker": "C",
+      "text": "了解，那就十台。"
+    },
+    {
+      "speaker": "A",
+      "text": "還有，二樓共用電腦的印表機一直印出空白頁，驅動程式要有人更新一下。"
+    },
+    {
+      "speaker": "D",
+      "text": "說到二樓，我先講一下 switch 的事。",
+      "gap_seconds": 1.5
+    },
+    {
+      "speaker": "D",
+      "text": "二樓的 switch 韌體太舊了，我週四晚上大家下班後更新，那時候網路會斷大概半小時。"
+    },
+    {
+      "speaker": "A",
+      "text": "好，週四晚上。另外，之前有人提說這季要換工單系統。"
+    },
+    {
+      "speaker": "B",
+      "text": "我覺得這季先不要，大家才剛習慣現在這套。"
+    },
+    {
+      "speaker": "A",
+      "text": "同意，這季維持現在的工單系統，換系統的事下一季再討論。"
+    },
+    {
+      "speaker": "C",
+      "text": "對了，設計軟體的授權費，有人要去跟財務確認一下，今年預算有沒有編進去。"
+    },
+    {
+      "speaker": "A",
+      "text": "嗯，這個蠻重要的，不然續約的時候會卡住。"
+    },
+    {
+      "speaker": "D",
+      "text": "最後是訪客網路，要不要拆成獨立的網段，我還沒有結論。"
+    },
+    {
+      "speaker": "A",
+      "text": "那等新的 switch 到了再決定。好，今天就到這裡。"
+    },
+    {
+      "speaker": "B",
+      "text": "好，謝謝大家。"
+    }
+  ]
+}

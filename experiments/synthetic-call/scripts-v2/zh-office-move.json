@@ -1,0 +1,97 @@
+{
+  "description": "Fictional two-person office move plan with a moved date, a corrected desk count, a dropped storage quote and a chore nobody takes.",
+  "speakers": {
+    "A": {
+      "voice": "emotivoice-1093"
+    },
+    "B": {
+      "voice": "f5-news-female"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "B",
+      "text": "我把九樓的平面圖印出來了，你看一下。"
+    },
+    {
+      "speaker": "A",
+      "text": "我們來排一下搬到九樓的事。原本是訂七號星期六搬。"
+    },
+    {
+      "speaker": "B",
+      "text": "我問過搬家公司了，七號他們全滿，最快是十四號。"
+    },
+    {
+      "speaker": "A",
+      "text": "那就改成十四號星期六。搬家公司我來訂，這禮拜五之前訂好。"
+    },
+    {
+      "speaker": "B",
+      "text": "好。九樓的平面圖我看過，可以放三十張桌子。"
+    },
+    {
+      "speaker": "A",
+      "text": "三十張嗎？我記得比較少。"
+    },
+    {
+      "speaker": "B",
+      "text": "等一下，我再看一次。不好意思，是二十八張，有兩個位置剛好是柱子。"
+    },
+    {
+      "speaker": "A",
+      "text": "二十八張，那剛好夠。紙箱呢？"
+    },
+    {
+      "speaker": "B",
+      "text": "我去問各組要幾個紙箱，下禮拜三之前統計給你。"
+    },
+    {
+      "speaker": "A",
+      "text": "紙箱的話，記得多準備一些，上次搬家最後一天都不夠用。"
+    },
+    {
+      "speaker": "A",
+      "text": "好。舊的櫃子跟椅子，我本來想租個倉儲先放。"
+    },
+    {
+      "speaker": "B",
+      "text": "那我去問倉儲的報價。"
+    },
+    {
+      "speaker": "A",
+      "text": "先等一下，管理室剛回我，九樓有自己的儲藏室。所以不用租倉儲了，報價也不用問了。"
+    },
+    {
+      "speaker": "B",
+      "text": "太好了。網路的部分，業者說新的線路十二號禮拜四來裝，就是搬家前兩天。"
+    },
+    {
+      "speaker": "A",
+      "text": "那時間來得及。對了，九樓的冷氣很吵。"
+    },
+    {
+      "speaker": "B",
+      "text": "對，上次去看的時候一直有怪聲，要找人來看一下。"
+    },
+    {
+      "speaker": "B",
+      "text": "夏天快到了，九樓的冷氣如果有問題會很麻煩。"
+    },
+    {
+      "speaker": "A",
+      "text": "嗯，是要找人來看一下。最後是貨車的問題。"
+    },
+    {
+      "speaker": "B",
+      "text": "搬家那天貨車能不能停在大門口，我問了大樓管理室，他們還沒回。"
+    },
+    {
+      "speaker": "A",
+      "text": "好，那這個先放著，等他們回覆。今天先這樣。"
+    },
+    {
+      "speaker": "B",
+      "text": "好，那我先去問各組紙箱的數量。"
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "description": "Fictional four-person year-end party plan with a dropped venue, a side task in passing, prizes nobody takes and a late joiner.",
+  "speakers": {
+    "A": {
+      "voice": "f5-news-female"
+    },
+    "B": {
+      "voice": "dylan"
+    },
+    "C": {
+      "voice": "emotivoice-1012"
+    },
+    "D": {
+      "voice": "aiden"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "B",
+      "text": "大家好，我先把去年尾牙的照片關掉，螢幕分享給大家。"
+    },
+    {
+      "speaker": "A",
+      "text": "尾牙的事今天要定下來。我們原本想訂飯店的宴會廳。"
+    },
+    {
+      "speaker": "C",
+      "text": "飯店的報價每個人兩千二，超過預算了。我們的預算是每人一千五。"
+    },
+    {
+      "speaker": "B",
+      "text": "我找到一間餐廳，每人一千四，十八號禮拜五晚上還有位子。"
+    },
+    {
+      "speaker": "A",
+      "text": "那飯店就不要了，改訂這間餐廳，十八號禮拜五晚上。"
+    },
+    {
+      "speaker": "C",
+      "text": "這間餐廳去年聖誕節部門聚餐也有去過，菜不錯。"
+    },
+    {
+      "speaker": "B",
+      "text": "人數大概多少？"
+    },
+    {
+      "speaker": "A",
+      "text": "報名的是一百二十個人，十個人一桌，所以是十二桌。"
+    },
+    {
+      "speaker": "B",
+      "text": "一百二十個人，那間餐廳的包廂剛好放得下。"
+    },
+    {
+      "speaker": "B",
+      "text": "好，我這禮拜五之前去訂，順便問他們有沒有投影機。"
+    },
+    {
+      "speaker": "C",
+      "text": "訂金也要這禮拜五前付，我會先把錢撥給你。"
+    },
+    {
+      "speaker": "A",
+      "text": "抽獎的獎品也要有人負責，下禮拜五之前要決定。"
+    },
+    {
+      "speaker": "C",
+      "text": "嗯，獎品要早點定，不然好的都買不到。"
+    },
+    {
+      "speaker": "A",
+      "text": "去年的獎品大家反應很好，今年可以參考一下。"
+    },
+    {
+      "speaker": "D",
+      "text": "不好意思，我剛剛在開另一個會，現在才進來。"
+    },
+    {
+      "speaker": "A",
+      "text": "沒關係。地點定在餐廳，十八號禮拜五晚上。"
+    },
+    {
+      "speaker": "D",
+      "text": "好。我們部門有三個人吃素，其他部門可能也有。我禮拜三之前把大家的飲食需求整理好給 B。"
+    },
+    {
+      "speaker": "B",
+      "text": "好，收到之後我再跟餐廳說。"
+    },
+    {
+      "speaker": "C",
+      "text": "還有，員工可以帶家人嗎？"
+    },
+    {
+      "speaker": "A",
+      "text": "這個我還要跟老闆確認，先不決定。今天先這樣。"
+    },
+    {
+      "speaker": "B",
+      "text": "好，我禮拜五前把訂位的確認信轉給大家。"
+    }
+  ]
+}

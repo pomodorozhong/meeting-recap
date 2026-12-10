@@ -1,0 +1,67 @@
+{
+  "description": "Fictional one-person site-visit memo with corrected measurements, a kept floor, a 12-second pause and an electrician with no owner or deadline.",
+  "speakers": {
+    "A": {
+      "voice": "emotivoice-1066"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "A",
+      "text": "現在是禮拜二下午，剛看完新門市，先錄一下重點。"
+    },
+    {
+      "speaker": "A",
+      "text": "今天天氣很熱，門市裡面沒有開冷氣，所以待不太久。"
+    },
+    {
+      "speaker": "A",
+      "text": "空間的部分，我原本以為是三十五坪，剛剛實際量了，是三十二坪。"
+    },
+    {
+      "speaker": "A",
+      "text": "天花板的燈我數到十二盞。不對，後面倉庫還有兩盞，所以總共十四盞。"
+    },
+    {
+      "speaker": "A",
+      "text": "地板本來想全部換掉，但看了之後狀況還不錯，決定保留原本的地板，不換了。"
+    },
+    {
+      "speaker": "A",
+      "text": "牆面的狀況還可以，只有靠窗那邊有一點水漬，應該是以前漏水留下來的。"
+    },
+    {
+      "speaker": "A",
+      "text": "電線的部分，有幾個插座會冒火花，要找水電師傅來看一下。"
+    },
+    {
+      "speaker": "A",
+      "text": "好，剛剛店長來跟我講事情，我們繼續。",
+      "gap_seconds": 12.0
+    },
+    {
+      "speaker": "A",
+      "text": "剛剛店長說隔壁的店上個月也在裝修，所以施工的時間要跟管委會報備，這個統包應該知道。"
+    },
+    {
+      "speaker": "A",
+      "text": "統包的報價要重新算，因為坪數變了。我禮拜五之前跟他們要新的報價。"
+    },
+    {
+      "speaker": "A",
+      "text": "現場的照片，我今天晚上上傳到共用資料夾。"
+    },
+    {
+      "speaker": "A",
+      "text": "還有後門，能不能改成逃生門，我不確定法規怎麼規定，這個還要再查。"
+    },
+    {
+      "speaker": "A",
+      "text": "整體來說，比我想像的好，預算應該不會超太多。"
+    },
+    {
+      "speaker": "A",
+      "text": "大概就這樣，先錄到這裡。"
+    }
+  ]
+}

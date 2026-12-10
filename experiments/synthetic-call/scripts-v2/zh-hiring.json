@@ -1,0 +1,93 @@
+{
+  "description": "Fictional three-person interview debrief with an overturned preference, a cancelled second round, a raised salary and an early leaver.",
+  "speakers": {
+    "A": {
+      "voice": "dylan"
+    },
+    "B": {
+      "voice": "f5-news-female"
+    },
+    "C": {
+      "voice": "emotivoice-1093"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "C",
+      "text": "兩位的面試紀錄我都印出來了，大家手上應該都有。"
+    },
+    {
+      "speaker": "A",
+      "text": "我們來討論兩位前端的候選人。我原本比較傾向 Jason，他的經驗比較多。"
+    },
+    {
+      "speaker": "B",
+      "text": "Jason 的經驗是多，但他的 coding test 只有六十一分。Mia 考了九十二分，而且 code review 的問題她回答得很清楚。"
+    },
+    {
+      "speaker": "A",
+      "text": "Code review 這個部分對我們團隊很重要，因為我們每個 PR 都要互相看。"
+    },
+    {
+      "speaker": "C",
+      "text": "Mia 的期望薪資是八萬五。"
+    },
+    {
+      "speaker": "A",
+      "text": "這樣聽起來 Mia 比較適合。那就發 offer 給 Mia，Jason 不錄取。"
+    },
+    {
+      "speaker": "C",
+      "text": "Jason 的面試表現其實也不錯，只是分數差太多了。"
+    },
+    {
+      "speaker": "B",
+      "text": "同意。我本來要幫 Jason 排第二輪面試，那就不用排了。"
+    },
+    {
+      "speaker": "A",
+      "text": "對，第二輪取消。薪資的部分，我們預算原本抓八萬。"
+    },
+    {
+      "speaker": "C",
+      "text": "八萬她可能不會接，她現在的公司就給七萬八了。"
+    },
+    {
+      "speaker": "A",
+      "text": "那就照她的期望，開八萬五。"
+    },
+    {
+      "speaker": "C",
+      "text": "她說如果薪資差不多，她比較想來我們這邊，因為通勤比較近。"
+    },
+    {
+      "speaker": "B",
+      "text": "不好意思，我三點有另一個會，要先走了。我的面試紀錄明天之前會補到系統裡。"
+    },
+    {
+      "speaker": "A",
+      "text": "好，謝謝你。"
+    },
+    {
+      "speaker": "C",
+      "text": "那我先幫 Mia 做背景調查，禮拜四之前做完。",
+      "gap_seconds": 2.0
+    },
+    {
+      "speaker": "A",
+      "text": "好。背景調查沒問題的話，offer letter 就由你寄出。"
+    },
+    {
+      "speaker": "C",
+      "text": "沒問題。她說一月或二月都可以到職，要選哪個？"
+    },
+    {
+      "speaker": "A",
+      "text": "這個我要先看一下專案時程，之後再決定。"
+    },
+    {
+      "speaker": "C",
+      "text": "好。那我先做背景調查，沒問題就寄 offer letter。"
+    }
+  ]
+}

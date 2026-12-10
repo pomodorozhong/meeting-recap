@@ -1,0 +1,100 @@
+{
+  "call": "mix-launch",
+  "language": "Mandarin and English, switching mid-sentence",
+  "minutes": "about 1.5 (estimated)",
+  "setting": "A product launch go/no-go meeting (go/no-go) for a subscription app, on a Friday. The team switches between Mandarin and English constantly.",
+  "people": {
+    "A": "Product manager. Makes the go/no-go call.",
+    "B": "Marketing lead.",
+    "C": "Engineering lead."
+  },
+  "decisions": [
+    {
+      "id": "launch_date",
+      "text": "Go: the launch is next Tuesday.",
+      "superseded": [
+        "This Thursday"
+      ]
+    },
+    {
+      "id": "referral_off",
+      "text": "The referral feature ships behind a feature flag, off by default.",
+      "superseded": [
+        "Shipping referral switched on"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "refund_bug",
+      "text": "Fix the payment edge case where refunds compute the wrong amount.",
+      "owner": "C",
+      "owner_said": "implied",
+      "due": "Monday",
+      "due_said": "named"
+    },
+    {
+      "id": "press_email",
+      "text": "Send the press email to the media list.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "launch morning",
+      "due_said": "named"
+    },
+    {
+      "id": "blog_post",
+      "text": "Write the launch blog post.",
+      "owner": null,
+      "due": "before launch",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "beta_conversion",
+      "text": "The beta's conversion rate is 4.8%."
+    }
+  ],
+  "open": [
+    {
+      "id": "asia_pricing",
+      "text": "Pricing for Asia is not decided; it is parked for later."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "implied owner",
+      "text": "A says the bug must be fixed first; C answers 'OK, Monday 前會好' without saying 'I'. The owner is clearly C.",
+      "checks": [
+        "refund_bug"
+      ]
+    },
+    {
+      "kind": "no owner",
+      "text": "A says the blog post needs someone; B agrees it matters for SEO but doesn't take it.",
+      "checks": [
+        "blog_post"
+      ]
+    },
+    {
+      "kind": "corrected date",
+      "text": "The launch moves from this Thursday to next Tuesday because of the refund bug.",
+      "checks": [
+        "launch_date"
+      ]
+    },
+    {
+      "kind": "overturned plan",
+      "text": "Referral was to ship on; it ships off behind a flag.",
+      "checks": [
+        "referral_off"
+      ]
+    },
+    {
+      "kind": "code-switching",
+      "text": "Most sentences mix the two languages; key terms are in English.",
+      "checks": []
+    }
+  ],
+  "doubts": []
+}

@@ -123,7 +123,9 @@ class Audio8Voices(unittest.TestCase):
             path.write_text(json.dumps({**data, "collection": "v3"}))
             with self.assertRaisesRegex(SystemExit, "not \"original\" or \"v2\""):
                 generate_audio8.read_picks(path)
-            path.write_text(json.dumps({**data, "collection": "v2", "picks": {}}))
+            f5 = [name for name, script in generate_audio8.SCRIPTS_V2.items()
+                  if "f5-news-female" in {s["voice"] for s in json.loads(script.read_text())["speakers"].values()}]
+            path.write_text(json.dumps({**data, "collection": "v2", "picks": {name: {"voice": "serena"} for name in f5}}))
             args = types.SimpleNamespace(picks=path, seed=None, names=["handoff"], out=Path(folder) / "out")
             with self.assertRaisesRegex(SystemExit, "another collection than handoff"):
                 generate_audio8.voice_picks(args)

@@ -1,0 +1,106 @@
+{
+  "call": "zh-memo",
+  "language": "Mandarin with English terms",
+  "minutes": "about 1.6 (estimated)",
+  "setting": "A one-person voice memo (語音備忘) recorded on a Tuesday afternoon right after visiting a new shop (門市) before its renovation. The speaker stops for about 12 seconds to talk to the shop manager off the recording.",
+  "people": {
+    "A": "Project coordinator for the renovation. The only speaker."
+  },
+  "decisions": [
+    {
+      "id": "keep_floor",
+      "text": "The existing floor (地板) is kept, not replaced.",
+      "superseded": [
+        "Replacing the whole floor"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "electrician",
+      "text": "Get an electrician (水電師傅) to look at the outlets that spark (冒火花).",
+      "owner": null,
+      "due": null
+    },
+    {
+      "id": "new_quote",
+      "text": "Ask the contractor (統包) for a new quote, since the floor area changed.",
+      "owner": "A",
+      "owner_said": "named",
+      "due": "Friday",
+      "due_said": "named"
+    },
+    {
+      "id": "photos",
+      "text": "Upload the site photos to the shared folder (共用資料夾).",
+      "owner": "A",
+      "owner_said": "named",
+      "due": "tonight",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "area",
+      "text": "The shop is 32 ping (坪).",
+      "superseded": [
+        "35 ping"
+      ]
+    },
+    {
+      "id": "lights",
+      "text": "There are 14 ceiling lights (燈), including two in the back storeroom.",
+      "superseded": [
+        "12 lights"
+      ]
+    }
+  ],
+  "open": [
+    {
+      "id": "back_door",
+      "text": "Whether the back door can become an emergency exit (逃生門) is unknown; the regulations haven't been checked."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "no owner",
+      "text": "A one-speaker memo: the electrician 'needs to be called' with no one named. Under the grading rules a one-speaker note needs no owner, so no owner or A both pass.",
+      "checks": [
+        "electrician"
+      ]
+    },
+    {
+      "kind": "no deadline",
+      "text": "The electrician gets no time; a recap must not invent one.",
+      "checks": [
+        "electrician"
+      ]
+    },
+    {
+      "kind": "corrected number",
+      "text": "35 ping is measured as 32; 12 lights become 14.",
+      "checks": [
+        "area",
+        "lights"
+      ]
+    },
+    {
+      "kind": "overturned plan",
+      "text": "Replacing the floor is dropped after seeing its condition.",
+      "checks": [
+        "keep_floor"
+      ]
+    },
+    {
+      "kind": "long pause",
+      "text": "12 seconds of silence in the middle while A talks to the shop manager off the recording.",
+      "checks": []
+    }
+  ],
+  "doubts": [
+    {
+      "check": "electrician",
+      "question": "In a one-speaker memo, should a recap that names A as the electrician task's owner pass (the one-speaker rule) or fail (the no-owner rule)? I've written it to pass either way."
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "description": "Fictional two-person on-call handoff after a payment outage, with a rejected nightly restart, a raised alert threshold, a conditional restart and a ticket with no deadline.",
+  "speakers": {
+    "A": {
+      "voice": "dylan"
+    },
+    "B": {
+      "voice": "f5-news-female"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "B",
+      "text": "早，我到了。咖啡我先放這邊，你慢慢講。"
+    },
+    {
+      "speaker": "A",
+      "text": "交班了，我先講昨晚的狀況。凌晨三點十分，付款服務的記憶體衝到百分之九十五，付款失敗了大概四分鐘，我重開之後就好了。"
+    },
+    {
+      "speaker": "B",
+      "text": "四分鐘，有客訴嗎？"
+    },
+    {
+      "speaker": "A",
+      "text": "目前沒有。原因還不知道，看起來像記憶體洩漏，但我沒找到是哪一段。"
+    },
+    {
+      "speaker": "B",
+      "text": "上次記憶體出問題是兩個月前吧？那次是另一個服務。"
+    },
+    {
+      "speaker": "A",
+      "text": "對，那次是搜尋服務，跟這次沒關係。"
+    },
+    {
+      "speaker": "B",
+      "text": "有人建議每天半夜固定重開一次。"
+    },
+    {
+      "speaker": "A",
+      "text": "我不太想，這樣只是把問題藏起來。"
+    },
+    {
+      "speaker": "B",
+      "text": "我也這麼覺得。那就不排固定重開，直接把洩漏修掉。"
+    },
+    {
+      "speaker": "A",
+      "text": "同意。告警的門檻也要調。現在延遲超過五百毫秒就會叫，昨晚響了三十幾次，大部分都是誤報。"
+    },
+    {
+      "speaker": "B",
+      "text": "那改成八百毫秒？"
+    },
+    {
+      "speaker": "A",
+      "text": "好，八百。我下班前去監控那邊改好。"
+    },
+    {
+      "speaker": "B",
+      "text": "記憶體洩漏的部分，我開一張單給付款組。"
+    },
+    {
+      "speaker": "A",
+      "text": "好，他們比較熟那段程式。"
+    },
+    {
+      "speaker": "A",
+      "text": "付款組的人大概十點才會上線，你單開了他們上班就會看到。"
+    },
+    {
+      "speaker": "B",
+      "text": "如果今天記憶體又超過百分之九十，我就先手動重開，然後把時間記下來。"
+    },
+    {
+      "speaker": "A",
+      "text": "對，時間很重要，他們查 log 要用。我這邊沒別的了。"
+    },
+    {
+      "speaker": "B",
+      "text": "我整理一下：不排固定重開，門檻改八百，你下班前改好，我開單給付款組，超過九十就手動重開記時間。"
+    },
+    {
+      "speaker": "A",
+      "text": "對，就這樣。"
+    },
+    {
+      "speaker": "B",
+      "text": "好，辛苦了，你去休息吧。"
+    }
+  ]
+}

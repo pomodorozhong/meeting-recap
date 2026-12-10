@@ -1,0 +1,112 @@
+{
+  "call": "en-community",
+  "language": "English",
+  "minutes": "about 1.8 (estimated)",
+  "setting": "Four volunteers plan a community garden's spring planting day. D joins late.",
+  "people": {
+    "A": "Garden coordinator. Runs the call.",
+    "B": "Supplies volunteer. Orders soil and seedlings.",
+    "C": "Volunteer organiser. Handles sign-ups.",
+    "D": "Tools volunteer. Joins after the date and supplies are settled."
+  },
+  "decisions": [
+    {
+      "id": "planting_date",
+      "text": "Planting day is Saturday the 12th.",
+      "superseded": [
+        "Saturday the 5th"
+      ]
+    },
+    {
+      "id": "volunteers",
+      "text": "Plan for 25 volunteers.",
+      "superseded": [
+        "30 volunteers"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "order_soil",
+      "text": "Order the soil.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "Wednesday",
+      "due_said": "named"
+    },
+    {
+      "id": "signup_sheet",
+      "text": "Put up the volunteer sign-up sheet.",
+      "owner": "C",
+      "owner_said": "named",
+      "due": "Monday",
+      "due_said": "named"
+    },
+    {
+      "id": "water_tank",
+      "text": "Ask the city about borrowing a water tank.",
+      "owner": null,
+      "due": "before the 12th",
+      "due_said": "named"
+    },
+    {
+      "id": "tool_trailer",
+      "text": "Bring the tool trailer.",
+      "owner": "D",
+      "owner_said": "named",
+      "due": "on the day, by 8 am",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "soil_cost",
+      "text": "The soil costs $340.",
+      "superseded": [
+        "$430"
+      ]
+    },
+    {
+      "id": "beds",
+      "text": "There are 18 beds to plant."
+    }
+  ],
+  "open": [
+    {
+      "id": "kids_table",
+      "text": "Whether to run a children's activity table is undecided until they know how many families come."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "no owner",
+      "text": "A says someone has to ask the city about a water tank; B and C agree and move on.",
+      "checks": [
+        "water_tank"
+      ]
+    },
+    {
+      "kind": "corrected date",
+      "text": "The 5th moves to the 12th because rain is forecast.",
+      "checks": [
+        "planting_date"
+      ]
+    },
+    {
+      "kind": "corrected number",
+      "text": "30 volunteers become 25; the soil quote is misread as $430 and corrected to $340.",
+      "checks": [
+        "volunteers",
+        "soil_cost"
+      ]
+    },
+    {
+      "kind": "late joiner",
+      "text": "D joins after the date, numbers and soil are settled and only adds the tool trailer.",
+      "checks": [
+        "tool_trailer"
+      ]
+    }
+  ],
+  "doubts": []
+}

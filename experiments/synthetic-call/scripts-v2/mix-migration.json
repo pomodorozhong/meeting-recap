@@ -1,0 +1,89 @@
+{
+  "description": "Fictional two-person database migration plan in mixed Mandarin and English, with a reordered plan, a corrected size, a conditional rollback and a document with no deadline.",
+  "speakers": {
+    "A": {
+      "voice": "ryan"
+    },
+    "B": {
+      "voice": "emotivoice-1093"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "B",
+      "text": "Hi，我這邊聽得到，你開始吧。"
+    },
+    {
+      "speaker": "A",
+      "text": "我們來 confirm 一下 migration plan。原本的 plan 是先搬 users table。"
+    },
+    {
+      "speaker": "B",
+      "text": "Users table 跟太多 service 有 dependency，我建議先搬 orders，風險比較小。"
+    },
+    {
+      "speaker": "A",
+      "text": "Make sense。那就先搬 orders，users 下一個 phase 再搬。"
+    },
+    {
+      "speaker": "B",
+      "text": "Orders 的 size 是 280 GB。Sorry，我看錯了，是 380 GB，大概十二億筆。"
+    },
+    {
+      "speaker": "A",
+      "text": "380 GB 的話，cutover window 要長一點。Saturday 凌晨兩點到四點，OK 嗎？"
+    },
+    {
+      "speaker": "B",
+      "text": "兩點到四點 OK，那時候 traffic 最低。"
+    },
+    {
+      "speaker": "A",
+      "text": "那個時段 customer support 也是最少人上班，影響最小。"
+    },
+    {
+      "speaker": "A",
+      "text": "我 Thursday 之前會在 staging 做一次 dry run。"
+    },
+    {
+      "speaker": "B",
+      "text": "Staging 的 data 是上禮拜的 snapshot，size 差不多，所以 dry run 跑出來的時間應該蠻準的。"
+    },
+    {
+      "speaker": "B",
+      "text": "好。Rollback 的 steps，我會寫一份 doc。"
+    },
+    {
+      "speaker": "A",
+      "text": "如果 cutover 的時候 replication lag 超過 30 秒呢？"
+    },
+    {
+      "speaker": "B",
+      "text": "超過 30 秒我就直接 rollback，不要硬撐。"
+    },
+    {
+      "speaker": "A",
+      "text": "Agreed。Lag 的 dashboard 已經設好了，cutover 的時候看那個就好。"
+    },
+    {
+      "speaker": "A",
+      "text": "舊的 cluster 搬完以後要留多久？"
+    },
+    {
+      "speaker": "B",
+      "text": "我覺得留一個月比較保險，但是 cost 很高，要先問一下 finance。"
+    },
+    {
+      "speaker": "A",
+      "text": "那這個先 keep open，問完再說。"
+    },
+    {
+      "speaker": "B",
+      "text": "OK。所以先搬 orders，Saturday 兩點到四點 cutover，你 Thursday dry run，rollback 的 doc 我來寫。"
+    },
+    {
+      "speaker": "A",
+      "text": "對，就這樣。謝謝。"
+    }
+  ]
+}

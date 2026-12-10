@@ -1,0 +1,96 @@
+{
+  "description": "Fictional four-person garden planting plan with a moved date, corrected numbers and cost, a water tank nobody takes and a late joiner.",
+  "language": "en",
+  "speakers": {
+    "A": {
+      "voice": "emotivoice-1012"
+    },
+    "B": {
+      "voice": "aiden"
+    },
+    "C": {
+      "voice": "emotivoice-1066"
+    },
+    "D": {
+      "voice": "ryan"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "B",
+      "text": "Morning, everyone. The seedlings in my greenhouse are coming along nicely, by the way."
+    },
+    {
+      "speaker": "A",
+      "text": "Let's plan spring planting day. We said Saturday the fifth, but the forecast shows heavy rain that weekend."
+    },
+    {
+      "speaker": "C",
+      "text": "The twelfth looks dry. Most of the regulars told me they're free that day too."
+    },
+    {
+      "speaker": "A",
+      "text": "Then we move it to Saturday the twelfth. How many volunteers should we expect?"
+    },
+    {
+      "speaker": "C",
+      "text": "Last year we had about thirty. Five of those families have moved away, so twenty five is more realistic."
+    },
+    {
+      "speaker": "A",
+      "text": "Let's plan for twenty five. We have eighteen beds to plant, so that's plenty of hands."
+    },
+    {
+      "speaker": "B",
+      "text": "The soil quote came in at four hundred thirty dollars. Sorry, I read that backwards. It's three hundred forty."
+    },
+    {
+      "speaker": "A",
+      "text": "Three forty is fine. Can you order it?"
+    },
+    {
+      "speaker": "B",
+      "text": "I'll order the soil by Wednesday."
+    },
+    {
+      "speaker": "C",
+      "text": "And I'll put up the sign-up sheet on Monday, so people can pick their shifts."
+    },
+    {
+      "speaker": "A",
+      "text": "Good. Someone also has to ask the city about borrowing a water tank before the twelfth. The garden tap won't keep up."
+    },
+    {
+      "speaker": "B",
+      "text": "Yes, last year we ran out of water by noon."
+    },
+    {
+      "speaker": "C",
+      "text": "The rain barrels were empty for most of August, too."
+    },
+    {
+      "speaker": "D",
+      "text": "Hi, sorry I'm late. I was stuck at the hardware store. What did I miss?"
+    },
+    {
+      "speaker": "A",
+      "text": "Planting day moved to Saturday the twelfth, twenty five volunteers, and the soil is ordered."
+    },
+    {
+      "speaker": "D",
+      "text": "Great. I'll bring the tool trailer that morning, by eight."
+    },
+    {
+      "speaker": "C",
+      "text": "Should we have a children's activity table this year?"
+    },
+    {
+      "speaker": "A",
+      "text": "Let's see how many families sign up before we decide. Thanks, everyone."
+    },
+    {
+      "speaker": "B",
+      "text": "Thanks. See you all on the twelfth."
+    }
+  ]
+}

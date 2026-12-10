@@ -1,0 +1,104 @@
+{
+  "call": "en-review",
+  "language": "English",
+  "minutes": "about 1.9 (estimated)",
+  "setting": "A design review of a breaking change to a public orders API, on a Monday. Three engineers settle how to ship it without breaking partner integrations.",
+  "people": {
+    "A": "Tech lead. Runs the review and makes the calls.",
+    "B": "Back-end developer.",
+    "C": "Mobile developer; knows how the partner apps call the API."
+  },
+  "decisions": [
+    {
+      "id": "v2_endpoint",
+      "text": "The change ships as a new v2 endpoint; v1 stays as it is for six months.",
+      "superseded": [
+        "Changing v1 in place",
+        "Keeping v1 for three months"
+      ]
+    },
+    {
+      "id": "cursor_pagination",
+      "text": "v2 uses cursor pagination.",
+      "superseded": [
+        "Offset pagination"
+      ]
+    },
+    {
+      "id": "webhooks_deferred",
+      "text": "Webhooks are deferred to next quarter."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "build_v2",
+      "text": "Build the v2 endpoint.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "Friday",
+      "due_said": "named"
+    },
+    {
+      "id": "migration_guide",
+      "text": "Write the migration guide for partners.",
+      "owner": "C",
+      "owner_said": "named",
+      "due": "next Wednesday",
+      "due_said": "named",
+      "superseded": [
+        "A writing it"
+      ]
+    },
+    {
+      "id": "deprecation_email",
+      "text": "Email the partners that v1 is deprecated, with the six-month date.",
+      "owner": "A",
+      "owner_said": "named",
+      "due": "Thursday",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "partners",
+      "text": "Fourteen partner integrations use v1."
+    }
+  ],
+  "open": [
+    {
+      "id": "rate_limit",
+      "text": "v2's rate limit is undecided until the load test results are in."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "overturned plan",
+      "text": "Changing v1 in place is rejected for a separate v2.",
+      "checks": [
+        "v2_endpoint"
+      ]
+    },
+    {
+      "kind": "estimate not a decision",
+      "text": "B guesses v1 could go after three months; A sets six.",
+      "checks": [
+        "v2_endpoint"
+      ]
+    },
+    {
+      "kind": "reassignment",
+      "text": "A offers to write the migration guide, then hands it to C, who knows the partner apps.",
+      "checks": [
+        "migration_guide"
+      ]
+    },
+    {
+      "kind": "deferred item",
+      "text": "Webhooks are discussed and pushed to next quarter; a recap must not list them as part of v2.",
+      "checks": [
+        "webhooks_deferred"
+      ]
+    }
+  ],
+  "doubts": []
+}

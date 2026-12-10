@@ -1,0 +1,97 @@
+{
+  "description": "Fictional two-person clinic rescheduling with relative dates, a rejected Saturday, a corrected patient count and an undecided fee.",
+  "speakers": {
+    "A": {
+      "voice": "f5-news-female"
+    },
+    "B": {
+      "voice": "emotivoice-1012"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "B",
+      "text": "主任，你找我？"
+    },
+    {
+      "speaker": "A",
+      "text": "對，坐一下，有件事要跟你討論。"
+    },
+    {
+      "speaker": "A",
+      "text": "林醫師下週三跟週四要去開研討會，這兩天的門診要調整一下。"
+    },
+    {
+      "speaker": "B",
+      "text": "下週三、週四，就是十八號跟十九號，對吧？"
+    },
+    {
+      "speaker": "A",
+      "text": "對。那兩天預約的病人有幾位？"
+    },
+    {
+      "speaker": "B",
+      "text": "我看一下，八位。不對，今天早上又多一位現場預約的，總共九位。"
+    },
+    {
+      "speaker": "B",
+      "text": "大部分都是老病人，每個月固定回來追蹤的。"
+    },
+    {
+      "speaker": "A",
+      "text": "九位。你覺得移到哪天比較好？"
+    },
+    {
+      "speaker": "B",
+      "text": "這週六可以嗎？"
+    },
+    {
+      "speaker": "A",
+      "text": "這週六診所沒有開。改到下週五下午好了，就是二十號。"
+    },
+    {
+      "speaker": "B",
+      "text": "好，二十號下午。那這九位我來打電話通知，這週三之前打完。"
+    },
+    {
+      "speaker": "A",
+      "text": "好。網路預約系統那兩天我今天先關掉，免得又有人約進來。"
+    },
+    {
+      "speaker": "B",
+      "text": "打電話的時候，要跟他們說原因嗎？"
+    },
+    {
+      "speaker": "A",
+      "text": "就說林醫師出國開會，那兩天停診，不用講太多。"
+    },
+    {
+      "speaker": "B",
+      "text": "要不要找代診的醫生？"
+    },
+    {
+      "speaker": "A",
+      "text": "不用，那兩天就停診。"
+    },
+    {
+      "speaker": "B",
+      "text": "如果有病人二十號也沒辦法來，要收取消費嗎？"
+    },
+    {
+      "speaker": "B",
+      "text": "上次有病人改了兩次時間，後來就沒來了，所以我有點擔心。"
+    },
+    {
+      "speaker": "A",
+      "text": "這個我還沒想好，先不決定。"
+    },
+    {
+      "speaker": "B",
+      "text": "好。那我整理一下：十八、十九號停診，病人移到二十號下午，我這週三前打完電話，你今天關預約系統。"
+    },
+    {
+      "speaker": "A",
+      "text": "對，就這樣，麻煩你了。"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "call": "en-inspection",
+  "language": "English",
+  "minutes": "about 1.7 (estimated)",
+  "setting": "A one-person inspection memo for a workshop's equipment, recorded on a Wednesday. The speaker goes silent for about 8 seconds while reading a gauge.",
+  "people": {
+    "A": "Workshop safety officer. The only speaker."
+  },
+  "decisions": [
+    {
+      "id": "drill_out",
+      "text": "The drill press is out of service until it is repaired."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "tag_drill",
+      "text": "Tag the drill press out of service.",
+      "owner": "A",
+      "owner_said": "named",
+      "due": "today",
+      "due_said": "named"
+    },
+    {
+      "id": "book_technician",
+      "text": "Book a technician for the extractor fan.",
+      "owner": "A",
+      "owner_said": "named",
+      "due": "Friday",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "pressure",
+      "text": "The compressor runs at 6.2 bar.",
+      "superseded": [
+        "6.8 bar"
+      ]
+    },
+    {
+      "id": "extinguishers",
+      "text": "There are nine fire extinguishers, all in date.",
+      "superseded": [
+        "Eight extinguishers"
+      ]
+    }
+  ],
+  "open": [
+    {
+      "id": "valve_repair",
+      "text": "The compressor's leaking valve is not repaired; the part is on order with no delivery date."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "corrected number",
+      "text": "6.8 bar is a misread; the gauge says 6.2. Eight extinguishers become nine when one is found behind the door.",
+      "checks": [
+        "pressure",
+        "extinguishers"
+      ]
+    },
+    {
+      "kind": "silent break",
+      "text": "About 8 seconds of silence while A reads the gauge.",
+      "checks": []
+    },
+    {
+      "kind": "unresolved repair",
+      "text": "The valve stays open; a recap must not say it was fixed.",
+      "checks": [
+        "valve_repair"
+      ]
+    }
+  ],
+  "doubts": []
+}

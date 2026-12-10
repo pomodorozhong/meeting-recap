@@ -1,0 +1,149 @@
+{
+  "call": "zh-standup",
+  "language": "Mandarin with English terms",
+  "minutes": "about 2.0 (estimated)",
+  "setting": "The weekly IT operations standup (週會) of a 60-person company, on a Monday morning. Four people go through open items. Several chores come up that nobody takes on.",
+  "people": {
+    "A": "IT lead. Runs the standup.",
+    "B": "Systems administrator. Servers, backups and the VPN.",
+    "C": "Helpdesk. Laptops, accounts and new hires.",
+    "D": "Network engineer. Joins on time but speaks only about the network items."
+  },
+  "decisions": [
+    {
+      "id": "laptop_order",
+      "text": "Order 10 new laptops (筆電) this month.",
+      "superseded": [
+        "12 laptops"
+      ]
+    },
+    {
+      "id": "ticket_tool_stays",
+      "text": "The team keeps its current ticket tool (工單系統) this quarter; the switch is not on the table until next quarter.",
+      "superseded": [
+        "Switching ticket tools this quarter"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "vpn_cert",
+      "text": "Renew the VPN certificate (憑證) before it expires.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "Friday",
+      "due_said": "named"
+    },
+    {
+      "id": "restore_test",
+      "text": "Run a test restore (還原測試) of last week's backup.",
+      "owner": "B",
+      "owner_said": "implied",
+      "due": "next Wednesday",
+      "due_said": "named",
+      "superseded": [
+        "next Tuesday"
+      ]
+    },
+    {
+      "id": "new_hire_account",
+      "text": "Create the new designer's accounts and set up the laptop.",
+      "owner": "C",
+      "owner_said": "named",
+      "due": "before the new hire starts next Monday",
+      "due_said": "named"
+    },
+    {
+      "id": "switch_firmware",
+      "text": "Update the firmware (韌體) on the second-floor switch, in the evening.",
+      "owner": "D",
+      "owner_said": "named",
+      "due": "Thursday evening",
+      "due_said": "named",
+      "details": [
+        "The network is down for about half an hour."
+      ]
+    },
+    {
+      "id": "printer_driver",
+      "text": "Update the printer driver (驅動程式) on the shared PCs, which print blank pages.",
+      "owner": null,
+      "due": null
+    },
+    {
+      "id": "license_fee",
+      "text": "Check with finance (財務) whether the design software's license fee (授權費) is in this year's budget.",
+      "owner": null,
+      "due": null
+    }
+  ],
+  "facts": [
+    {
+      "id": "cert_expiry",
+      "text": "The VPN certificate expires next Sunday.",
+      "superseded": [
+        "the end of the month"
+      ]
+    },
+    {
+      "id": "backup_size",
+      "text": "Last week's full backup was 1.8 TB.",
+      "details": [
+        "It took 6 hours."
+      ]
+    }
+  ],
+  "open": [
+    {
+      "id": "guest_wifi",
+      "text": "Whether guest Wi-Fi (訪客網路) should be split onto its own network segment is undecided; it waits until the new switch arrives."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "no owner",
+      "text": "A says the printer driver 'needs someone to update it' (要有人更新一下); nobody volunteers.",
+      "checks": [
+        "printer_driver"
+      ]
+    },
+    {
+      "kind": "no owner",
+      "text": "The license fee question is raised and agreed on as important, then the call moves on without anyone taking it.",
+      "checks": [
+        "license_fee"
+      ]
+    },
+    {
+      "kind": "no deadline",
+      "text": "Neither ownerless chore gets a time; a recap must not invent one.",
+      "checks": [
+        "printer_driver",
+        "license_fee"
+      ]
+    },
+    {
+      "kind": "implied owner",
+      "text": "A brings up the restore test without naming anyone; B answers that they'll do it next Wednesday instead.",
+      "checks": [
+        "restore_test"
+      ]
+    },
+    {
+      "kind": "corrected number",
+      "text": "12 laptops are planned, then cut to 10 after a budget remark.",
+      "checks": [
+        "laptop_order"
+      ]
+    },
+    {
+      "kind": "corrected date",
+      "text": "The restore test moves from next Tuesday to next Wednesday; the certificate expiry is corrected from 'the end of the month' to next Sunday.",
+      "checks": [
+        "restore_test",
+        "cert_expiry"
+      ]
+    }
+  ],
+  "doubts": []
+}

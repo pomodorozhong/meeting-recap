@@ -1,0 +1,100 @@
+{
+  "description": "Fictional three-person contract renewal with a shorter term, a corrected seat count and price, a rejected training package and a discount request with no deadline.",
+  "speakers": {
+    "A": {
+      "voice": "emotivoice-1066"
+    },
+    "B": {
+      "voice": "aiden"
+    },
+    "C": {
+      "voice": "f5-news-female"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "B",
+      "text": "大家好，我把廠商的報價單放在共用資料夾了。"
+    },
+    {
+      "speaker": "A",
+      "text": "我們今天要決定 CRM 的續約。現在的合約這個月三十號到期。"
+    },
+    {
+      "speaker": "B",
+      "text": "廠商給了兩個方案，三年約或一年約。三年約平均下來比較便宜。"
+    },
+    {
+      "speaker": "C",
+      "text": "三年太長了，明年公司可能會換系統。我建議先簽一年。"
+    },
+    {
+      "speaker": "A",
+      "text": "對，系統的事情還沒定，綁三年風險太大。"
+    },
+    {
+      "speaker": "A",
+      "text": "同意，先續一年。帳號數呢？"
+    },
+    {
+      "speaker": "B",
+      "text": "現在是五十個帳號，但有五個人離職了，所以四十五個就夠。"
+    },
+    {
+      "speaker": "A",
+      "text": "那就四十五個。單價多少？"
+    },
+    {
+      "speaker": "B",
+      "text": "每個帳號每個月五百八。不對，我看錯了，五百八是舊的價格，新的報價是六百二。"
+    },
+    {
+      "speaker": "C",
+      "text": "六百二乘四十五，一個月是兩萬七千九，還在預算裡面。"
+    },
+    {
+      "speaker": "B",
+      "text": "如果改年繳，我再跟廠商談談看有沒有折扣。"
+    },
+    {
+      "speaker": "A",
+      "text": "嗯，年繳如果有折扣當然更好。"
+    },
+    {
+      "speaker": "A",
+      "text": "好。他們還推了一個教育訓練的方案，三萬塊。"
+    },
+    {
+      "speaker": "C",
+      "text": "這個今年沒有編預算，我不同意買。"
+    },
+    {
+      "speaker": "A",
+      "text": "那教育訓練今年就不買。"
+    },
+    {
+      "speaker": "B",
+      "text": "上次他們的教育訓練其實也沒什麼人去上。"
+    },
+    {
+      "speaker": "C",
+      "text": "合約要先給法務看過。我會在三十號之前送給法務。"
+    },
+    {
+      "speaker": "B",
+      "text": "還有一個資料匯出的加購功能，業務組那邊還沒回覆需不需要。"
+    },
+    {
+      "speaker": "A",
+      "text": "那這個先不決定，等業務組回覆再說。"
+    },
+    {
+      "speaker": "C",
+      "text": "我整理一下：續一年，四十五個帳號，每個月六百二，不買教育訓練，合約我三十號前送法務。"
+    },
+    {
+      "speaker": "A",
+      "text": "對。謝謝大家。"
+    }
+  ]
+}

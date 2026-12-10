@@ -1,0 +1,116 @@
+{
+  "call": "zh-event",
+  "language": "Mandarin with English terms",
+  "minutes": "about 1.7 (estimated)",
+  "setting": "Four colleagues plan the company's year-end party (尾牙). D, a department representative, joins late.",
+  "people": {
+    "A": "HR. Runs the planning.",
+    "B": "Admin. Books venues and suppliers.",
+    "C": "Finance. Pays deposits.",
+    "D": "Department representative. Joins after the venue is settled."
+  },
+  "decisions": [
+    {
+      "id": "venue",
+      "text": "The party is at the restaurant B found, on Friday the 18th in the evening.",
+      "details": [
+        "NT$1,400 per person.",
+        "The hotel quoted NT$2,200 per person."
+      ],
+      "superseded": [
+        "The hotel ballroom (飯店宴會廳)"
+      ]
+    },
+    {
+      "id": "headcount",
+      "text": "120 people have signed up: 12 tables of 10."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "book_restaurant",
+      "text": "Book the restaurant.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "this Friday",
+      "due_said": "named"
+    },
+    {
+      "id": "projector",
+      "text": "Ask the restaurant whether it has a projector (投影機).",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "when booking",
+      "due_said": "implied"
+    },
+    {
+      "id": "deposit",
+      "text": "Pay the deposit (訂金), by transferring the money to B.",
+      "owner": "C",
+      "owner_said": "named",
+      "due": "this Friday",
+      "due_said": "named"
+    },
+    {
+      "id": "prizes",
+      "text": "Decide the lucky-draw prizes (抽獎獎品).",
+      "owner": null,
+      "due": "next Friday",
+      "due_said": "named"
+    },
+    {
+      "id": "dietary_list",
+      "text": "Collect everyone's dietary needs (飲食需求) and send them to B.",
+      "owner": "D",
+      "owner_said": "named",
+      "due": "Wednesday",
+      "due_said": "named",
+      "details": [
+        "D's department has three vegetarians (吃素)."
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "id": "budget",
+      "text": "The budget is NT$1,500 per person."
+    }
+  ],
+  "open": [
+    {
+      "id": "family",
+      "text": "Whether staff can bring family members is undecided until A checks with the boss."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "no owner",
+      "text": "A says the prizes need someone in charge; C agrees they should be decided early but doesn't take them.",
+      "checks": [
+        "prizes"
+      ]
+    },
+    {
+      "kind": "side task",
+      "text": "B adds the projector question in passing while taking the booking.",
+      "checks": [
+        "projector"
+      ]
+    },
+    {
+      "kind": "overturned plan",
+      "text": "The hotel ballroom is dropped for the cheaper restaurant.",
+      "checks": [
+        "venue"
+      ]
+    },
+    {
+      "kind": "late joiner",
+      "text": "D joins after the venue and tasks are set, gets a one-line summary, and only adds the dietary list.",
+      "checks": [
+        "dietary_list"
+      ]
+    }
+  ],
+  "doubts": []
+}

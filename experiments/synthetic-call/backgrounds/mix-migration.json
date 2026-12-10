@@ -1,0 +1,99 @@
+{
+  "call": "mix-migration",
+  "language": "Mandarin and English, switching mid-sentence",
+  "minutes": "about 1.5 (estimated)",
+  "setting": "A data engineer and a database administrator confirm the plan to migrate (migration) the shop's database to a new cluster, on a Tuesday.",
+  "people": {
+    "A": "Data engineer. Runs the migration.",
+    "B": "Database administrator (DBA). Owns the cutover and the rollback."
+  },
+  "decisions": [
+    {
+      "id": "orders_first",
+      "text": "The orders table moves first; the users table moves in a later phase.",
+      "superseded": [
+        "Moving the users table first"
+      ]
+    },
+    {
+      "id": "cutover_window",
+      "text": "The cutover (cutover) is Saturday from 2 to 4 am, when traffic is lowest."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "dry_run",
+      "text": "Do a dry run (dry run) on staging.",
+      "owner": "A",
+      "owner_said": "named",
+      "due": "Thursday",
+      "due_said": "named"
+    },
+    {
+      "id": "rollback_doc",
+      "text": "Write a document with the rollback steps.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": null
+    },
+    {
+      "id": "rollback_if_lag",
+      "text": "Roll back at once if replication lag passes 30 seconds during the cutover.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "during the cutover, if lag passes 30 s",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "orders_size",
+      "text": "The orders table is 380 GB, about 1.2 billion rows (十二億筆).",
+      "superseded": [
+        "280 GB"
+      ]
+    }
+  ],
+  "open": [
+    {
+      "id": "old_cluster",
+      "text": "How long to keep the old cluster after the move is open; B suggests a month, but the cost needs checking with finance."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "no deadline",
+      "text": "B takes the rollback document with no time; a recap must not invent one.",
+      "checks": [
+        "rollback_doc"
+      ]
+    },
+    {
+      "kind": "overturned plan",
+      "text": "Users first is replaced by orders first because users has too many dependencies.",
+      "checks": [
+        "orders_first"
+      ]
+    },
+    {
+      "kind": "corrected number",
+      "text": "B misreads 280 GB and corrects it to 380 GB.",
+      "checks": [
+        "orders_size"
+      ]
+    },
+    {
+      "kind": "conditional task",
+      "text": "The rollback only happens if lag passes 30 seconds; it is still a to-do.",
+      "checks": [
+        "rollback_if_lag"
+      ]
+    },
+    {
+      "kind": "code-switching",
+      "text": "Technical terms stay in English inside Mandarin sentences.",
+      "checks": []
+    }
+  ],
+  "doubts": []
+}

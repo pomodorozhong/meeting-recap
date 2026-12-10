@@ -1,0 +1,109 @@
+{
+  "call": "en-budget",
+  "language": "English",
+  "minutes": "about 1.9 (estimated)",
+  "setting": "A neighbourhood association's budget committee, on a Tuesday evening. Three members approve spending and look at unpaid dues.",
+  "people": {
+    "A": "Committee chair. Runs the meeting.",
+    "B": "Treasurer. Pays bills and keeps the accounts.",
+    "C": "Committee member."
+  },
+  "decisions": [
+    {
+      "id": "repaint",
+      "text": "Repainting the community hall is approved at $2,400.",
+      "superseded": [
+        "$2,100, an outdated quote"
+      ]
+    },
+    {
+      "id": "no_projector",
+      "text": "No new projector this year.",
+      "superseded": [
+        "Buying a new projector"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "painter_deposit",
+      "text": "Pay the painter's deposit.",
+      "owner": "B",
+      "owner_said": "implied",
+      "due": "Thursday",
+      "due_said": "named"
+    },
+    {
+      "id": "projector_quotes",
+      "text": "Get projector quotes.",
+      "owner": "C",
+      "owner_said": "named",
+      "due": null,
+      "dropped_by": "no_projector"
+    },
+    {
+      "id": "chase_dues",
+      "text": "Chase the two households that haven't paid this year's dues.",
+      "owner": null,
+      "due": null
+    },
+    {
+      "id": "minutes",
+      "text": "Email the minutes to the committee.",
+      "owner": "A",
+      "owner_said": "named",
+      "due": "Sunday",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "reserves",
+      "text": "The reserves are $8,600."
+    }
+  ],
+  "open": [
+    {
+      "id": "late_fee",
+      "text": "Whether to charge a late fee on unpaid dues is undecided; it goes to the next meeting."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "implied owner",
+      "text": "A says the deposit must go out this week; B, the treasurer, answers 'It'll go out Thursday' without saying who.",
+      "checks": [
+        "painter_deposit"
+      ]
+    },
+    {
+      "kind": "no owner",
+      "text": "A says someone should chase the two households; C agrees and nobody takes it.",
+      "checks": [
+        "chase_dues"
+      ]
+    },
+    {
+      "kind": "no deadline",
+      "text": "Chasing the dues gets no time; a recap must not invent one.",
+      "checks": [
+        "chase_dues"
+      ]
+    },
+    {
+      "kind": "dropped task",
+      "text": "C agrees to get projector quotes, then the projector is dropped.",
+      "checks": [
+        "projector_quotes"
+      ]
+    },
+    {
+      "kind": "corrected number",
+      "text": "The painter's $2,100 quote is outdated; the new one is $2,400.",
+      "checks": [
+        "repaint"
+      ]
+    }
+  ],
+  "doubts": []
+}

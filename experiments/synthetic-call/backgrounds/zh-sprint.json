@@ -1,0 +1,105 @@
+{
+  "call": "zh-sprint",
+  "language": "Mandarin with English terms",
+  "minutes": "about 1.7 (estimated)",
+  "setting": "Sprint planning (sprint planning) for a shopping app's iOS release, on a Monday morning. Three people trim the sprint and move the release date.",
+  "people": {
+    "A": "Product manager. Runs the planning and sets the dates.",
+    "B": "iOS developer.",
+    "C": "Back-end developer; already looks after the server side."
+  },
+  "decisions": [
+    {
+      "id": "dark_mode_later",
+      "text": "Dark mode (dark mode) moves to the next sprint.",
+      "superseded": [
+        "Dark mode in this sprint"
+      ]
+    },
+    {
+      "id": "release_date",
+      "text": "The app goes to the App Store on Tuesday the 24th.",
+      "superseded": [
+        "Friday the 20th"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "login_crash",
+      "text": "Fix the login crash (登入閃退).",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "Wednesday",
+      "due_said": "named"
+    },
+    {
+      "id": "push_api",
+      "text": "Build the push notification API (推播 API).",
+      "owner": "C",
+      "owner_said": "named",
+      "due": "Thursday",
+      "due_said": "named",
+      "superseded": [
+        "B building it"
+      ]
+    },
+    {
+      "id": "release_notes",
+      "text": "Write the release notes (版本說明).",
+      "owner": null,
+      "due": "before the release on the 24th",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "crash_rate",
+      "text": "The crash rate on iOS 15 is 2.3%; other versions are low."
+    }
+  ],
+  "open": [
+    {
+      "id": "ios15_support",
+      "text": "Whether the next version still supports iOS 15 is undecided; it depends on how many users are on it."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "no owner",
+      "text": "A says the release notes 'need someone to write them' (要有人寫); B agrees they matter and changes the subject.",
+      "checks": [
+        "release_notes"
+      ]
+    },
+    {
+      "kind": "reassignment",
+      "text": "The push API was B's; C interrupts to take it because B is busy with the crash.",
+      "checks": [
+        "push_api"
+      ]
+    },
+    {
+      "kind": "overturned plan",
+      "text": "Dark mode was planned for this sprint and moves to the next because it needs at least eight days.",
+      "checks": [
+        "dark_mode_later"
+      ]
+    },
+    {
+      "kind": "corrected date",
+      "text": "The release moves from Friday the 20th to Tuesday the 24th because of App Store review time.",
+      "checks": [
+        "release_date"
+      ]
+    },
+    {
+      "kind": "interruption",
+      "text": "C cuts in while A is still talking about the push API.",
+      "checks": [
+        "push_api"
+      ]
+    }
+  ],
+  "doubts": []
+}

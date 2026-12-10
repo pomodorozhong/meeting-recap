@@ -1,0 +1,101 @@
+{
+  "description": "Fictional three-person budget committee with a corrected quote, a dropped purchase, an implied owner and dues nobody chases.",
+  "language": "en",
+  "speakers": {
+    "A": {
+      "voice": "emotivoice-1093"
+    },
+    "B": {
+      "voice": "dylan"
+    },
+    "C": {
+      "voice": "emotivoice-1066"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "A",
+      "text": "Okay, it's seven, let's start. We have three items tonight: the hall, the projector, and the dues."
+    },
+    {
+      "speaker": "B",
+      "text": "Got it. I brought the bank statement too, if anyone wants to look at it."
+    },
+    {
+      "speaker": "A",
+      "text": "First item, repainting the hall. The painter quoted twenty one hundred dollars last spring."
+    },
+    {
+      "speaker": "B",
+      "text": "That quote is out of date. The new one is twenty four hundred, because paint prices went up."
+    },
+    {
+      "speaker": "A",
+      "text": "We have eighty six hundred in reserves, so we can afford it. Repainting is approved at twenty four hundred."
+    },
+    {
+      "speaker": "C",
+      "text": "Agreed."
+    },
+    {
+      "speaker": "C",
+      "text": "The hall really needs it. The paint by the kitchen door is peeling, and people rent the hall for birthday parties."
+    },
+    {
+      "speaker": "A",
+      "text": "The painter wants a deposit before they book us in, so it has to go out this week."
+    },
+    {
+      "speaker": "B",
+      "text": "It'll go out Thursday."
+    },
+    {
+      "speaker": "A",
+      "text": "Next, the projector. It's getting dim."
+    },
+    {
+      "speaker": "C",
+      "text": "I can get some quotes for a new one."
+    },
+    {
+      "speaker": "B",
+      "text": "Honestly, after the painting we should keep the rest in reserve. The old one still works."
+    },
+    {
+      "speaker": "A",
+      "text": "You're right. No new projector this year, so no need for quotes."
+    },
+    {
+      "speaker": "C",
+      "text": "That's fine with me. We mostly use it for film night, and nobody has complained yet."
+    },
+    {
+      "speaker": "A",
+      "text": "Last thing. Two households still haven't paid this year's dues. Someone should chase them."
+    },
+    {
+      "speaker": "C",
+      "text": "Yes, it's been months."
+    },
+    {
+      "speaker": "B",
+      "text": "I sent both of them a reminder letter in the autumn, but neither replied."
+    },
+    {
+      "speaker": "A",
+      "text": "Then a visit might work better than another letter."
+    },
+    {
+      "speaker": "B",
+      "text": "Should we start charging a late fee?"
+    },
+    {
+      "speaker": "A",
+      "text": "Let's leave that for the next meeting. I'll email the minutes by Sunday."
+    },
+    {
+      "speaker": "A",
+      "text": "So, to sum up: the hall repaint is approved at twenty four hundred, no new projector this year, and the late fee waits for the next meeting. Thanks, everyone, good night."
+    }
+  ]
+}

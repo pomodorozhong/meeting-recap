@@ -1,0 +1,90 @@
+{
+  "call": "en-support",
+  "language": "English",
+  "minutes": "about 1.7 (estimated)",
+  "setting": "Two support leads hand over a customer escalation (escalation) at the end of the day. A customer, Harbor Foods, received duplicate invoices.",
+  "people": {
+    "A": "Support lead going off shift; has been handling the escalation.",
+    "B": "Support lead taking over for the evening."
+  },
+  "decisions": [
+    {
+      "id": "fix_each_invoice",
+      "text": "Each duplicate invoice gets its own credit note (credit note); no blanket credit on the account.",
+      "superseded": [
+        "A blanket credit on the account"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "status_email",
+      "text": "Email the customer's finance contact a status update.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "before 6 pm today",
+      "due_said": "named"
+    },
+    {
+      "id": "root_cause",
+      "text": "Ask the billing team to find the root cause of the duplicates.",
+      "owner": "A",
+      "owner_said": "named",
+      "due": null
+    },
+    {
+      "id": "watch_run",
+      "text": "Watch tonight's invoice run and flag any new duplicates.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "tonight",
+      "due_said": "named"
+    }
+  ],
+  "facts": [
+    {
+      "id": "duplicates",
+      "text": "37 invoices were duplicated.",
+      "superseded": [
+        "73 invoices"
+      ]
+    }
+  ],
+  "open": [
+    {
+      "id": "fee_waiver",
+      "text": "Whether to waive this month's service fee is undecided; the account manager decides."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "no deadline",
+      "text": "A takes the root-cause request with no time; a recap must not invent one.",
+      "checks": [
+        "root_cause"
+      ]
+    },
+    {
+      "kind": "rejected remedy",
+      "text": "A blanket credit is suggested and rejected because it would mess up the customer's books.",
+      "checks": [
+        "fix_each_invoice"
+      ]
+    },
+    {
+      "kind": "corrected number",
+      "text": "A says 73, then corrects it to 37.",
+      "checks": [
+        "duplicates"
+      ]
+    },
+    {
+      "kind": "monitoring task",
+      "text": "Watching tonight's run is a to-do, even though it may find nothing.",
+      "checks": [
+        "watch_run"
+      ]
+    }
+  ],
+  "doubts": []
+}

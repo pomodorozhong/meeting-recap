@@ -1,0 +1,115 @@
+{
+  "call": "zh-office-move",
+  "language": "Mandarin with English terms",
+  "minutes": "about 1.8 (estimated)",
+  "setting": "Two office managers plan a move from the 5th to the 9th floor of the same building, on a Tuesday afternoon. Some chores are named and left hanging.",
+  "people": {
+    "A": "Office manager. Owns the move plan and the budget.",
+    "B": "Administrative assistant. Deals with staff and suppliers."
+  },
+  "decisions": [
+    {
+      "id": "move_date",
+      "text": "The move is on Saturday the 14th.",
+      "superseded": [
+        "Saturday the 7th"
+      ]
+    },
+    {
+      "id": "no_storage_unit",
+      "text": "No storage unit (倉儲) is rented, because the 9th floor has its own storage room.",
+      "superseded": [
+        "Renting a storage unit for the old furniture"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "book_movers",
+      "text": "Book the moving company (搬家公司) for the 14th.",
+      "owner": "A",
+      "owner_said": "named",
+      "due": "this Friday",
+      "due_said": "named"
+    },
+    {
+      "id": "box_counts",
+      "text": "Collect how many boxes (紙箱) each team needs.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": "next Wednesday",
+      "due_said": "named"
+    },
+    {
+      "id": "air_con",
+      "text": "Get someone in to look at the 9th floor's air conditioning (冷氣), which is noisy.",
+      "owner": null,
+      "due": null
+    },
+    {
+      "id": "storage_quote",
+      "text": "Get a quote for a storage unit.",
+      "owner": "B",
+      "owner_said": "named",
+      "due": null,
+      "dropped_by": "no_storage_unit"
+    }
+  ],
+  "facts": [
+    {
+      "id": "desks",
+      "text": "The 9th floor fits 28 desks.",
+      "superseded": [
+        "30 desks"
+      ]
+    },
+    {
+      "id": "internet",
+      "text": "The internet provider (ISP) installs the new line on Thursday the 12th, two days before the move."
+    }
+  ],
+  "open": [
+    {
+      "id": "truck_parking",
+      "text": "Whether the building allows the moving truck to park at the front entrance on a Saturday is unknown; building management hasn't replied."
+    }
+  ],
+  "traps": [
+    {
+      "kind": "no owner",
+      "text": "Both agree the air conditioning 'should be looked at' (要找人來看一下), and neither takes it.",
+      "checks": [
+        "air_con"
+      ]
+    },
+    {
+      "kind": "no deadline",
+      "text": "The air conditioning gets no time either; a recap must not invent one.",
+      "checks": [
+        "air_con"
+      ]
+    },
+    {
+      "kind": "dropped task",
+      "text": "B agrees to get a storage quote, then A learns about the storage room and drops it; a recap must not list the quote as an active task.",
+      "checks": [
+        "storage_quote"
+      ]
+    },
+    {
+      "kind": "corrected date",
+      "text": "The move date moves from the 7th to the 14th because the movers are fully booked on the 7th.",
+      "checks": [
+        "move_date"
+      ]
+    },
+    {
+      "kind": "corrected number",
+      "text": "B first says 30 desks, then corrects to 28 after checking the floor plan.",
+      "checks": [
+        "desks"
+      ]
+    }
+  ],
+  "doubts": []
+}

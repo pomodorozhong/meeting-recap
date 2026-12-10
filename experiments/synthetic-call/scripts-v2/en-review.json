@@ -1,0 +1,97 @@
+{
+  "description": "Fictional three-person API design review with a rejected in-place change, an estimate overruled, a reassigned guide and a deferred feature.",
+  "language": "en",
+  "speakers": {
+    "A": {
+      "voice": "emotivoice-1093"
+    },
+    "B": {
+      "voice": "ryan"
+    },
+    "C": {
+      "voice": "emotivoice-1012"
+    }
+  },
+  "turns": [
+    {
+      "speaker": "B",
+      "text": "Before we start, is the diagram on the shared screen readable for everyone?"
+    },
+    {
+      "speaker": "A",
+      "text": "Yes, it's fine. Okay."
+    },
+    {
+      "speaker": "A",
+      "text": "Let's settle the orders API change. The simplest option is to change the v1 response in place."
+    },
+    {
+      "speaker": "C",
+      "text": "That would break every partner app the day we deploy. Fourteen partner integrations still call v1."
+    },
+    {
+      "speaker": "B",
+      "text": "Then we should add a v2 endpoint and leave v1 alone for a while. My guess is three months would be enough."
+    },
+    {
+      "speaker": "A",
+      "text": "Three months is too short for some of those partners. We'll ship a separate v2, and v1 stays untouched for six months."
+    },
+    {
+      "speaker": "B",
+      "text": "That's a long tail, but it's safer than surprising anyone."
+    },
+    {
+      "speaker": "B",
+      "text": "Fine. For paging, I was going to keep offset pagination, like v1."
+    },
+    {
+      "speaker": "C",
+      "text": "Offsets skip orders when new ones arrive while a partner is paging. Cursors don't have that problem."
+    },
+    {
+      "speaker": "A",
+      "text": "Agreed, v2 uses cursor pagination. B, can you build the endpoint?"
+    },
+    {
+      "speaker": "B",
+      "text": "Yes, I'll have v2 ready on Friday."
+    },
+    {
+      "speaker": "A",
+      "text": "I can write the migration guide for partners."
+    },
+    {
+      "speaker": "C",
+      "text": "I could do it instead. I know how the partner apps actually call the API, so I can show the exact changes."
+    },
+    {
+      "speaker": "A",
+      "text": "Good point. The guide is yours, then. Can you have it by next Wednesday?"
+    },
+    {
+      "speaker": "C",
+      "text": "Next Wednesday works."
+    },
+    {
+      "speaker": "B",
+      "text": "Should we add webhooks while we're at it? Several partners asked for them."
+    },
+    {
+      "speaker": "A",
+      "text": "Not in this change. Webhooks go to next quarter. I'll email the partners on Thursday that v1 is deprecated, with the six-month date."
+    },
+    {
+      "speaker": "C",
+      "text": "What rate limit does v2 get?"
+    },
+    {
+      "speaker": "A",
+      "text": "We'll decide that when the load test results are in. That's everything for today."
+    },
+    {
+      "speaker": "B",
+      "text": "So v2 with cursors by Friday, the guide next Wednesday, your email Thursday, and webhooks next quarter. Got it."
+    }
+  ]
+}

@@ -1,7 +1,11 @@
 """The per-voice check finds English terms in Mandarin lines and adds up each voice's results."""
+import json
 from pathlib import Path
 import sys
+import tempfile
+import types
 import unittest
+from unittest import mock
 
 HERE = Path(__file__).resolve().parents[2] / "experiments/synthetic-call"
 sys.path.insert(0, str(HERE))
@@ -9,6 +13,22 @@ import check_voice_turns as turns
 
 
 class VoiceTurns(unittest.TestCase):
+    def test_voice_decodes_only_that_voices_turns(self):
+        script = json.loads(turns.SCRIPT_PATHS["zh-memo"].read_text(encoding="utf-8"))
+        decoded = []
+        whisper = types.SimpleNamespace(transcribe=lambda path, **kwargs: decoded.append(path) or {"text": ""})
+        hub = types.SimpleNamespace(snapshot_download=lambda **kwargs: "model")
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.dict(sys.modules, {"mlx_whisper": whisper, "huggingface_hub": hub}):
+            call = Path(tmp) / "zh-memo"
+            call.mkdir()
+            (call / "manifest.json").write_text(json.dumps({"speakers": script["speakers"]}))
+            report = turns.check(Path(tmp), voice="ryan")
+            self.assertEqual((decoded, report["turns"], report["voice"]), ([], [], "ryan"))
+            report = turns.check(Path(tmp), voice=script["speakers"]["A"]["voice"])
+        self.assertEqual(len(decoded), len(script["turns"]))
+        self.assertEqual(len(report["turns"]), len(script["turns"]))
+
     def test_terms_are_the_latin_words_of_a_line(self):
         self.assertEqual(turns.english_terms("等一下，timeout 的原因已經找到了嗎？"), ["timeout"])
         self.assertEqual(turns.english_terms("先接 USB，再看 API 的 log。"), ["USB", "API", "log"])

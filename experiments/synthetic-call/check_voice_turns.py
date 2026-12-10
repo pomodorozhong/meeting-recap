@@ -1,6 +1,6 @@
 """Score how well Whisper understands each voice, turn by turn, in a set of generated collection calls.
 
-Usage: uv run check_voice_turns.py FOLDER [--output REPORT.json]
+Usage: uv run check_voice_turns.py FOLDER [--output REPORT.json] [--voice VOICE]
 FOLDER holds generated calls in the collection's layout (<call>/turns/NN-S.wav, manifest.json),
 such as the collection itself or a re-voiced copy from generate_audio8.py. Every scripted turn is
 decoded on its own with the English-word gate's Whisper model and settings, in the script's
@@ -16,7 +16,8 @@ same speech differently, so that these don't count as errors: digits become Chin
 啰 and 喽 become one character (Whisper writes 哈喽 for the script's 哈囉, which OpenCC turns into 哈啰), as do
 著 and 着 (OpenCC keeps the script's 留著, which Whisper writes 留着). The
 collection's own transcript scorer, score_transcripts.py, doesn't do this, so its error rates are not
-comparable with these. With --rescore REPORT, an existing report is scored again this way from the text
+comparable with these. With --voice VOICE, only the turns of the speakers the script gives that voice are decoded,
+such as the one speaker a recast version voiced anew. With --rescore REPORT, an existing report is scored again this way from the text
 and decodes it holds, without Whisper.
 """
 import argparse
@@ -105,7 +106,7 @@ def summarize(turns):
     return voices
 
 
-def check(folder):
+def check(folder, voice=None):
     import mlx_whisper
     from huggingface_hub import snapshot_download
 
@@ -121,6 +122,8 @@ def check(folder):
         speakers = json.loads((folder / name / "manifest.json").read_text(encoding="utf-8")).get(
             "speakers", script["speakers"])
         for number, turn in enumerate(script["turns"], 1):
+            if voice and speakers[turn["speaker"]]["voice"] != voice:
+                continue
             path = folder / name / "turns" / f"{number:02d}-{turn['speaker']}.wav"
             decoded = mlx_whisper.transcribe(str(path), path_or_hf_repo=model, language=language,
                                              temperature=0.0, condition_on_previous_text=False)["text"].strip()
@@ -129,9 +132,10 @@ def check(folder):
             turns.append({"call": name, "turn": number, "voice": speakers[turn["speaker"]]["voice"],
                           "language": language, "text": turn["text"], "decoded": decoded,
                           "errors": errors, "units": units, "terms": [[term, heard(term, decoded)] for term in terms]})
-        print(f"{name}: {len(script['turns'])} turns decoded", flush=True)
+        print(f"{name}: turns decoded", flush=True)
     return {"folder": str(folder), "model": {"repository": MODEL, "revision": REVISION},
             "settings": {"temperature": 0.0, "condition_on_previous_text": False, "language": "the script's"},
+            **({"voice": voice} if voice else {}),
             "voices": summarize(turns), "turns": turns}
 
 
@@ -139,6 +143,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path, nargs="?")
     parser.add_argument("--output", type=Path, help="report path (default: FOLDER/voice-turns.json)")
+    parser.add_argument("--voice", help="decode only the turns of the speakers with this script voice")
     parser.add_argument("--rescore", type=Path, metavar="REPORT", help="score an existing report again, in place")
     args = parser.parse_args()
     if bool(args.folder) == bool(args.rescore):
@@ -147,7 +152,7 @@ def main():
         report = rescore(json.loads(args.rescore.read_text(encoding="utf-8")))
         output = args.rescore
     else:
-        report = check(args.folder)
+        report = check(args.folder, args.voice)
         output = args.output or args.folder / "voice-turns.json"
     output.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     for voice, result in sorted(report["voices"].items()):

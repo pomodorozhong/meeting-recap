@@ -39,6 +39,9 @@ SCRIPTS = {
     "english-committee": HERE / "scripts/english-committee.json",
     "english-training": HERE / "scripts/english-training.json",
 }
+# The new collection's scripts, written from the backgrounds in backgrounds/; not part of the collection above.
+SCRIPTS_V2 = {path.stem: path for path in sorted((HERE / "scripts-v2").glob("*.json"))}
+SCRIPT_PATHS = {**SCRIPTS, **SCRIPTS_V2}
 REFERENCES = {"audio8": HERE / "reference/collection-sha256.json",
               "original": HERE / "reference/collection-sha256-original.json"}
 REFERENCE = REFERENCES["audio8"]

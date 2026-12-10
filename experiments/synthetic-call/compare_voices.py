@@ -16,7 +16,8 @@ given different text, each is shown with the versions it went to.
 With --per-script, it also totals each version's Mandarin errors per call over the turns on the page, picks the
 lowest among the versions after the first (the current collection, kept as the baseline) that passed the
 English-word gate on handoff, lists ties, and prints the table and writes it to OUT/per-script.json. Ties are
-left for a listener to break.
+left for a listener to break. With --no-baseline, every version is a candidate, for calls the current collection
+doesn't have (such as the new collection's scripts in scripts-v2/).
 """
 import argparse
 import json
@@ -160,9 +161,13 @@ def gate_passed(folder):
     return json.loads(path.read_text(encoding="utf-8"))["passed"] if path.is_file() else None
 
 
-def per_script(calls, versions):
-    """Each call's Mandarin errors per version, and the lowest among the gate-passing versions after the first."""
-    baseline, *candidates = versions
+def per_script(calls, versions, baseline=True):
+    """Each call's Mandarin errors per version, and the lowest among the gate-passing versions after the first.
+
+    With baseline False, the first version is a candidate too.
+    """
+    candidates = list(versions)
+    baseline = candidates.pop(0) if baseline else None
     gates = {label: gate_passed(folder) for label, folder in versions.items()}
     pool = [label for label in candidates if gates[label] is not False]
     rows = {}
@@ -193,11 +198,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("out", type=Path, help="folder to write the page into")
     parser.add_argument("versions", nargs="+", metavar="LABEL=FOLDER",
-                        help="each voice version; the first is the current collection")
+                        help="each voice version; the first is the current collection, unless --no-baseline")
     parser.add_argument("--only-voice", metavar="VOICE",
                         help="keep only the calls and turns of this voice, such as f5-news-female")
     parser.add_argument("--per-script", action="store_true",
                         help="total each version's Mandarin errors per call and write OUT/per-script.json")
+    parser.add_argument("--no-baseline", action="store_true",
+                        help="with --per-script, make the first version a candidate instead of the baseline")
     parser.add_argument("--turns", action="append", default=[], metavar="LABEL=REPORT",
                         help="a version's check_voice_turns.py report, if not FOLDER/voice-turns.json")
     args = parser.parse_args()
@@ -213,7 +220,7 @@ def main():
                for call in calls if len(call["versions"]) < len(versions)]
     print(f"{len(calls)} calls in {args.out}/index.html")
     if args.per_script:
-        table = per_script(calls, versions)
+        table = per_script(calls, versions, baseline=not args.no_baseline)
         (args.out / "per-script.json").write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n",
                                                   encoding="utf-8")
         print_per_script(table, versions)

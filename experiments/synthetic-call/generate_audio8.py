@@ -30,7 +30,7 @@ from pathlib import Path
 import re
 import time
 
-from collection import SCRIPTS
+from collection import SCRIPT_PATHS, SCRIPTS, SCRIPTS_V2
 from emoti_voice import VOICE_IDS as EMOTI_VOICES, provenance as emoti_provenance, render_turns
 from f5_voice import VOICE_ID as F5_VOICE, provenance as f5_provenance, reference_path
 from generate import LANGUAGES, MODEL as QWEN, RATE, assemble, level
@@ -51,7 +51,7 @@ def references_needed(names, copies=None):
     copies = copies or {}
     needed = set()
     for name in names:
-        script = json.loads(SCRIPTS[name].read_text())
+        script = json.loads(SCRIPT_PATHS[name].read_text())
         language = script.get("language", "zh")
         needed |= {(copies.get(speaker["voice"], speaker["voice"]), language) for speaker in script["speakers"].values()}
     return sorted(needed)
@@ -242,23 +242,26 @@ def audio_sha256(path):
 def read_picks(path):
     """Read a picks file: {script: (copies, samples, pool name)}, plus its seed, text options and sha256.
 
-    Every collection script with the picked voice must have a pick, and every pick must name a voice in the pool.
+    The file's "collection" is "original" (the default, the fourteen scripts) or "v2" (scripts-v2/). Every script of
+    that collection with the picked voice must have a pick, and every pick must name a voice in the pool.
     """
     import hashlib
 
     raw = path.read_bytes()
     picks = json.loads(raw)
+    collection = picks.get("collection", "original")
+    scripts = {"original": SCRIPTS, "v2": SCRIPTS_V2}[collection]
     voice, pool = picks["voice"], picks["pool"]
     per_script = {}
     for name, pick in picks["picks"].items():
-        if name not in SCRIPTS:
-            raise SystemExit(f"{path.name}: {name} is not a collection script")
+        if name not in scripts:
+            raise SystemExit(f"{path.name}: {name} is not a {collection} collection script")
         if pick["voice"] not in pool:
             raise SystemExit(f"{path.name}: {name} picks {pick['voice']}, which is not in the pool")
         source = pool[pick["voice"]]
         samples = {} if source["sample"] == "usual" else {voice: source["sample"]}
         per_script[name] = ({voice: source["copied_from"]}, samples, pick["voice"])
-    for name, script in SCRIPTS.items():
+    for name, script in scripts.items():
         voices = {speaker["voice"] for speaker in json.loads(script.read_text())["speakers"].values()}
         if voice in voices and name not in per_script:
             raise SystemExit(f"{path.name}: {name} has {voice} but no pick")
@@ -266,7 +269,7 @@ def read_picks(path):
     unknown = options - {"--simplified", "--space-latin", "--zhe"}
     if unknown:
         raise SystemExit(f"{path.name}: unknown text options {sorted(unknown)}")
-    return {"voice": voice, "pool": pool, "scripts": per_script, "seed": picks["seed"],
+    return {"voice": voice, "pool": pool, "scripts": per_script, "names": list(scripts), "seed": picks["seed"],
             "simplified": "--simplified" in options, "space_latin": "--space-latin" in options,
             "zhe": "--zhe" in options, "file": path.name, "sha256": hashlib.sha256(raw).hexdigest()}
 
@@ -354,9 +357,9 @@ def voice_picks(args):
         raise SystemExit(f"{picks['file']} was picked with seed {picks['seed']}, not {args.seed}")
     seed, options = picks["seed"], {key: picks[key] for key in ("simplified", "space_latin", "zhe")}
     plans = []
-    for name in args.names or SCRIPTS:
+    for name in args.names or picks["names"]:
         copies, samples, pick = picks["scripts"].get(name, ({}, {}, None))
-        if already_generated(args.out / name, SCRIPTS[name], seed, options["simplified"], options["space_latin"],
+        if already_generated(args.out / name, SCRIPT_PATHS[name], seed, options["simplified"], options["space_latin"],
                              copies, samples, options["zhe"]):
             print(f"{name}: already generated with these settings, skipping", flush=True)
             continue
@@ -370,16 +373,16 @@ def voice_picks(args):
         references[name] = render_references(args.out / "references", references_needed([name], copies), pin,
                                              by_source)
         if pick:
-            language = json.loads(SCRIPTS[name].read_text()).get("language", "zh")
+            language = json.loads(SCRIPT_PATHS[name].read_text()).get("language", "zh")
             check_pick_reference(picks, pick, references[name], language)
     from mlx_audio.tts.utils import load_model
 
     model = load_model(pin["model"]["repository"], revision=pin["model"]["revision"])
     for name, copies, samples, pick in plans:
-        print(f"{name}: voicing {SCRIPTS[name].name} with Audio8" + (f", {picks['voice']} from {pick}" if pick else ""),
+        print(f"{name}: voicing {SCRIPT_PATHS[name].name} with Audio8" + (f", {picks['voice']} from {pick}" if pick else ""),
               flush=True)
         picked = {"file": picks["file"], "sha256": picks["sha256"], "pick": pick} if pick else None
-        generate(model, SCRIPTS[name], args.out / name, references[name], pin, seed, options["simplified"],
+        generate(model, SCRIPT_PATHS[name], args.out / name, references[name], pin, seed, options["simplified"],
                  space_latin=options["space_latin"], copies=copies, samples=samples or None, zhe=options["zhe"],
                  picked=picked)
 
@@ -387,8 +390,8 @@ def voice_picks(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("out", type=Path)
-    parser.add_argument("names", nargs="*", choices=[[], *SCRIPTS], metavar="name",
-                        help=f"collection scripts to voice (default: all): {', '.join(SCRIPTS)}")
+    parser.add_argument("names", nargs="*", choices=[[], *SCRIPT_PATHS], metavar="name",
+                        help=f"scripts to voice (default: the fourteen collection scripts): {', '.join(SCRIPT_PATHS)}")
     parser.add_argument("--seed", type=int, default=None, help="sampling seed (default 7, or the picks file's)")
     parser.add_argument("--simplified", action="store_true",
                          help="speak Mandarin turns in Simplified characters, as the F5 voice does")
@@ -414,13 +417,13 @@ def main():
     copies = dict(pair.split("=", 1) for pair in args.copy)
     samples = dict(pair.split("=", 1) for pair in args.sample)
     names = [name for name in (args.names or SCRIPTS)
-             if not already_generated(args.out / name, SCRIPTS[name], args.seed, args.simplified, args.space_latin,
+             if not already_generated(args.out / name, SCRIPT_PATHS[name], args.seed, args.simplified, args.space_latin,
                                       copies, samples, args.zhe)
              or print(f"{name}: already generated with these settings, skipping", flush=True)]
     if args.reuse:
         for name in names:
             manifest = json.loads((args.reuse / name / "manifest.json").read_text(encoding="utf-8"))
-            language = json.loads(SCRIPTS[name].read_text()).get("language", "zh")
+            language = json.loads(SCRIPT_PATHS[name].read_text()).get("language", "zh")
             wanted = {"seed": args.seed}
             if {key: manifest.get(key) for key in wanted} != wanted:
                 raise SystemExit(f"{args.reuse / name} was not made with {wanted}")
@@ -435,8 +438,8 @@ def main():
 
     model = load_model(pin["model"]["repository"], revision=pin["model"]["revision"])
     for name in names:
-        print(f"{name}: voicing {SCRIPTS[name].name} with Audio8", flush=True)
-        generate(model, SCRIPTS[name], args.out / name, references, pin, args.seed, args.simplified,
+        print(f"{name}: voicing {SCRIPT_PATHS[name].name} with Audio8", flush=True)
+        generate(model, SCRIPT_PATHS[name], args.out / name, references, pin, args.seed, args.simplified,
                  space_latin=args.space_latin, copies=copies, samples=samples or None,
                  only_voice=args.only_voice, reuse=args.reuse, zhe=args.zhe)
 

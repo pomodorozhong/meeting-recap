@@ -1,6 +1,7 @@
 """Re-voice the existing collection scripts with Audio8-TTS-Realistic-0.6B, for comparison with the old voices.
 
-Usage: uv run generate_audio8.py OUT [name ...] [--seed 7] [--simplified] [--space-latin] [--copy VOICE=SOURCE ...]
+Usage: uv run generate_audio8.py OUT [name ...] [--seed 7] [--simplified] [--space-latin] [--glue-latin]
+       [--copy VOICE=SOURCE ...]
        [--sample VOICE=NAME ...] [--only-voice VOICE --reuse FOLDER]
 Writes OUT/<name>/ for each named collection script (all fourteen by default), in the same
 layout as generate.py. The scripts, turn order, gaps, levelling and mixing stay the same;
@@ -13,7 +14,9 @@ seed and text form; otherwise the run stops. With --simplified, Mandarin turns a
 Simplified characters with OpenCC t2s before speaking, as the F5 voice's frontend does; the
 timed references keep the script's text. With --space-latin, a space is put between full-width punctuation
 and a Latin letter that follows it (等一下，timeout becomes 等一下， timeout), since Audio8 garbles a word glued
-to the comma. --copy f5-news-female=vivian copies a collection voice from another Qwen or EmotiVoice voice's
+to the comma. With --glue-latin, the space between a Chinese character and an English word is dropped on either
+side (这个 sprint 原本 becomes 这个sprint原本), since Audio8 often says the Chinese word right after an English one
+wrong (原本 as 玩本) when they are spaced; the space after full-width punctuation stays. --copy f5-news-female=vivian copies a collection voice from another Qwen or EmotiVoice voice's
 reference instead of its own; give it once per voice. --sample f5-news-female=phone-call has that voice's
 reference speak the named text in reference/audio8-samples.json instead of the usual sentence (Mandarin samples in Simplified characters). --only-voice
 f5-news-female --reuse FOLDER voices only that voice's turns and copies every other turn from the same call in
@@ -60,19 +63,22 @@ def references_needed(names, copies=None):
 LATIN_AFTER_PUNCTUATION = re.compile(r"([，。！？、；：（）「」『』])(?=[A-Za-z])")
 # OpenCC t2s keeps 著 because it is also the Simplified character for zhù (著名, 显著); everywhere else in the
 # scripts it is the particle zhe (留著), which Simplified writes 着.
+# A space between a Chinese character and a Latin letter, on either side.
+LATIN_GAP = re.compile(r"(?<=[\u4e00-\u9fff]) +(?=[A-Za-z])|(?<=[A-Za-z]) +(?=[\u4e00-\u9fff])")
 ZHE = re.compile(r"(?<![显卓土原名编巨专论遗新拙合译])著(?![作名称者])")
 
 
-def text_form(language, simplified, space_latin=False, zhe=False):
+def text_form(language, simplified, space_latin=False, zhe=False, glue_latin=False):
     """How a call's Mandarin turns were written before speaking, as its manifest records it."""
-    if language != "zh" or not (simplified or space_latin or zhe):
+    if language != "zh" or not (simplified or space_latin or zhe or glue_latin):
         return "as scripted"
     return ", ".join([*(["simplified (OpenCC t2s)"] if simplified else []),
                       *(["著 as 着 outside zhù words"] if zhe else []),
-                      *(["space after full-width punctuation before a Latin letter"] if space_latin else [])])
+                      *(["space after full-width punctuation before a Latin letter"] if space_latin else []),
+                      *(["no space between a Chinese character and a Latin letter"] if glue_latin else [])])
 
 
-def spoken_text(language, simplified, space_latin=False, zhe=False):
+def spoken_text(language, simplified, space_latin=False, zhe=False, glue_latin=False):
     """Return the function that turns a script line into the exact text given to Audio8."""
     steps = []
     if language == "zh" and simplified:
@@ -83,6 +89,8 @@ def spoken_text(language, simplified, space_latin=False, zhe=False):
         steps.append(lambda text: ZHE.sub("着", text))
     if language == "zh" and space_latin:
         steps.append(lambda text: LATIN_AFTER_PUNCTUATION.sub(r"\1 ", text))
+    if language == "zh" and glue_latin:
+        steps.append(lambda text: LATIN_GAP.sub("", text))
 
     def speak(text):
         for step in steps:
@@ -96,18 +104,20 @@ def spoken_text_of(manifest):
     if manifest.get("engine") != "audio8":
         return None
     form = manifest.get("text_form", "as scripted")
-    return spoken_text(manifest.get("language", "zh"), "simplified" in form, "space after" in form, "著 as 着" in form)
+    return spoken_text(manifest.get("language", "zh"), "simplified" in form, "space after" in form, "著 as 着" in form,
+                       "no space between" in form)
 
 
-def already_generated(folder, script_path, seed, simplified, space_latin=False, copies=None, samples=None, zhe=False):
+def already_generated(folder, script_path, seed, simplified, space_latin=False, copies=None, samples=None, zhe=False,
+                      glue_latin=False):
     """Whether folder already holds this call made with these settings; stop if it holds other settings."""
     manifest_path = folder / "manifest.json"
     if not manifest_path.exists():
         return False
     manifest = json.loads(manifest_path.read_text())
     language = json.loads(script_path.read_text()).get("language", "zh")
-    wanted = {"seed": seed, "text_form": text_form(language, simplified, space_latin, zhe), "copied_from": copies or None,
-              "samples": samples or None}
+    wanted = {"seed": seed, "text_form": text_form(language, simplified, space_latin, zhe, glue_latin),
+              "copied_from": copies or None, "samples": samples or None}
     found = {key: manifest.get(key) for key in wanted}
     if found != wanted:
         raise SystemExit(f"{folder} was generated with {found}, not {wanted}; use another OUT folder")
@@ -266,12 +276,12 @@ def read_picks(path):
         if voice in voices and name not in per_script:
             raise SystemExit(f"{path.name}: {name} has {voice} but no pick")
     options = set(picks["text_options"])
-    unknown = options - {"--simplified", "--space-latin", "--zhe"}
+    unknown = options - {"--simplified", "--space-latin", "--zhe", "--glue-latin"}
     if unknown:
         raise SystemExit(f"{path.name}: unknown text options {sorted(unknown)}")
     return {"voice": voice, "pool": pool, "scripts": per_script, "names": list(scripts), "seed": picks["seed"],
             "simplified": "--simplified" in options, "space_latin": "--space-latin" in options,
-            "zhe": "--zhe" in options, "file": path.name, "sha256": hashlib.sha256(raw).hexdigest()}
+            "zhe": "--zhe" in options, "glue_latin": "--glue-latin" in options, "file": path.name, "sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def check_pick_reference(picks, pick, references, language):
@@ -285,7 +295,7 @@ def check_pick_reference(picks, pick, references, language):
 
 
 def generate(model, script_path, out, references, pin, seed=7, simplified=False, speakers=None, space_latin=False,
-             copies=None, samples=None, only_voice=None, reuse=None, zhe=False, picked=None):
+             copies=None, samples=None, only_voice=None, reuse=None, zhe=False, picked=None, glue_latin=False):
     import mlx.core as mx
     import numpy as np
     import soundfile as sf
@@ -295,7 +305,7 @@ def generate(model, script_path, out, references, pin, seed=7, simplified=False,
     speakers, turns = speakers or script["speakers"], script["turns"]
     language = script.get("language", "zh")
     copies = copies or {}
-    speak = spoken_text(language, simplified, space_latin, zhe)
+    speak = spoken_text(language, simplified, space_latin, zhe, glue_latin)
     settings = {key: pin["settings"][key] for key in ("temperature", "top_p", "top_k", "max_tokens")}
     (out / "turns").mkdir(parents=True, exist_ok=True)
     mx.reset_peak_memory()
@@ -338,7 +348,7 @@ def generate(model, script_path, out, references, pin, seed=7, simplified=False,
         "script": script_path.name, "engine": "audio8",
         "model": {pin["model"]["repository"]: pin["model"]["revision"]},
         "voice_config": {"audio8": pin}, "language": language, "seed": seed, "speakers": speakers,
-        "text_form": text_form(language, simplified, space_latin, zhe),
+        "text_form": text_form(language, simplified, space_latin, zhe, glue_latin),
         **({"copied_from": copies} if copies else {}),
         **({"samples": samples} if samples else {}),
         **({"reused": {"voices other than": only_voice, "from": str(reuse)}} if only_voice else {}),
@@ -355,12 +365,12 @@ def voice_picks(args):
     picks = read_picks(args.picks)
     if args.seed not in (None, picks["seed"]):
         raise SystemExit(f"{picks['file']} was picked with seed {picks['seed']}, not {args.seed}")
-    seed, options = picks["seed"], {key: picks[key] for key in ("simplified", "space_latin", "zhe")}
+    seed, options = picks["seed"], {key: picks[key] for key in ("simplified", "space_latin", "zhe", "glue_latin")}
     plans = []
     for name in args.names or picks["names"]:
         copies, samples, pick = picks["scripts"].get(name, ({}, {}, None))
         if already_generated(args.out / name, SCRIPT_PATHS[name], seed, options["simplified"], options["space_latin"],
-                             copies, samples, options["zhe"]):
+                             copies, samples, options["zhe"], options["glue_latin"]):
             print(f"{name}: already generated with these settings, skipping", flush=True)
             continue
         plans.append((name, copies, samples, pick))
@@ -384,7 +394,7 @@ def voice_picks(args):
         picked = {"file": picks["file"], "sha256": picks["sha256"], "pick": pick} if pick else None
         generate(model, SCRIPT_PATHS[name], args.out / name, references[name], pin, seed, options["simplified"],
                  space_latin=options["space_latin"], copies=copies, samples=samples or None, zhe=options["zhe"],
-                 picked=picked)
+                 picked=picked, glue_latin=options["glue_latin"])
 
 
 def main():
@@ -398,6 +408,8 @@ def main():
     parser.add_argument("--space-latin", action="store_true",
                         help="put a space between full-width punctuation and a Latin letter after it")
     parser.add_argument("--zhe", action="store_true", help="write the particle 著 as 着 after the Simplified conversion")
+    parser.add_argument("--glue-latin", action="store_true",
+                        help="drop the space between a Chinese character and a Latin letter on either side")
     parser.add_argument("--copy", action="append", default=[], metavar="VOICE=SOURCE",
                         help="copy a collection voice from another voice's reference, e.g. f5-news-female=vivian")
     parser.add_argument("--sample", action="append", default=[], metavar="VOICE=NAME",
@@ -410,7 +422,8 @@ def main():
     if bool(args.only_voice) != bool(args.reuse):
         parser.error("--only-voice and --reuse go together")
     if args.picks:
-        if args.copy or args.sample or args.only_voice or args.simplified or args.space_latin or args.zhe:
+        if args.copy or args.sample or args.only_voice or args.simplified or args.space_latin or args.zhe \
+                or args.glue_latin:
             parser.error("--picks sets the copies, samples and text options itself")
         return voice_picks(args)
     args.seed = 7 if args.seed is None else args.seed
@@ -418,7 +431,7 @@ def main():
     samples = dict(pair.split("=", 1) for pair in args.sample)
     names = [name for name in (args.names or SCRIPTS)
              if not already_generated(args.out / name, SCRIPT_PATHS[name], args.seed, args.simplified, args.space_latin,
-                                      copies, samples, args.zhe)
+                                      copies, samples, args.zhe, args.glue_latin)
              or print(f"{name}: already generated with these settings, skipping", flush=True)]
     if args.reuse:
         for name in names:
@@ -441,7 +454,7 @@ def main():
         print(f"{name}: voicing {SCRIPT_PATHS[name].name} with Audio8", flush=True)
         generate(model, SCRIPT_PATHS[name], args.out / name, references, pin, args.seed, args.simplified,
                  space_latin=args.space_latin, copies=copies, samples=samples or None,
-                 only_voice=args.only_voice, reuse=args.reuse, zhe=args.zhe)
+                 only_voice=args.only_voice, reuse=args.reuse, zhe=args.zhe, glue_latin=args.glue_latin)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@
     },
     {
       "id": "photos",
-      "text": "Upload the site photos to the shared folder (共用資料夾).",
+      "text": "Upload the site photos to the shared folder (共用文件夾).",
       "owner": "A",
       "owner_said": "named",
       "due": "tonight",

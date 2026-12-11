@@ -18,7 +18,7 @@
     },
     {
       "id": "seats",
-      "text": "45 seats (帳號) are renewed.",
+      "text": "45 seats (賬號) are renewed.",
       "details": [
         "Five people have left."
       ],
@@ -66,7 +66,7 @@
   "open": [
     {
       "id": "export_addon",
-      "text": "Whether to buy the data export add-on (資料匯出加購) is undecided until the sales team replies."
+      "text": "Whether to buy the data export add-on (數據導出加購) is undecided until the sales team replies."
     }
   ],
   "traps": [

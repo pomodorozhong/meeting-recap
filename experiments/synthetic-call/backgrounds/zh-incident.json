@@ -37,7 +37,7 @@
     },
     {
       "id": "leak_ticket",
-      "text": "Open a ticket (開單) for the payments team about the memory leak (記憶體洩漏).",
+      "text": "Open a ticket (開單) for the payments team about the memory leak (內存洩漏).",
       "owner": "B",
       "owner_said": "named",
       "due": null

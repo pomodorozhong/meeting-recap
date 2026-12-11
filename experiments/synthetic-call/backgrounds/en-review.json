@@ -5,7 +5,7 @@
   "setting": "A design review of a breaking change to a public orders API, on a Monday. Three engineers settle how to ship it without breaking partner integrations.",
   "people": {
     "A": "Tech lead. Runs the review and makes the calls.",
-    "B": "Back-end developer.",
+    "B": "Sam. Back-end developer.",
     "C": "Mobile developer; knows how the partner apps call the API."
   },
   "decisions": [

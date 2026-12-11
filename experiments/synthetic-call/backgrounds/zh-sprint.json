@@ -5,8 +5,8 @@
   "setting": "Sprint planning (sprint planning) for a shopping app's iOS release, on a Monday morning. Three people trim the sprint and move the release date.",
   "people": {
     "A": "Product manager. Runs the planning and sets the dates.",
-    "B": "iOS developer.",
-    "C": "Back-end developer; already looks after the server side."
+    "B": "小陳 (Xiao Chen). iOS developer.",
+    "C": "小林 (Xiao Lin). Back-end developer; already looks after the server side."
   },
   "decisions": [
     {
@@ -27,7 +27,7 @@
   "tasks": [
     {
       "id": "login_crash",
-      "text": "Fix the login crash (登入閃退).",
+      "text": "Fix the login crash (登錄閃退).",
       "owner": "B",
       "owner_said": "named",
       "due": "Wednesday",

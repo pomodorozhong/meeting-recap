@@ -14,11 +14,11 @@
   "turns": [
     {
       "speaker": "B",
-      "text": "大家早，我這邊網路有點慢，如果斷掉我再重新進來。"
+      "text": "大家早，我這邊網絡有點慢，如果斷掉我再重新進來。"
     },
     {
       "speaker": "A",
-      "text": "好，sprint planning 開始。這個 sprint 原本排了 dark mode、登入閃退，還有推播。"
+      "text": "好，sprint planning 開始。這個 sprint 原本排了 dark mode、登錄閃退，還有推播。"
     },
     {
       "speaker": "B",
@@ -38,20 +38,20 @@
     },
     {
       "speaker": "A",
-      "text": "嗯，閃退的使用者抱怨最多，先處理這個。"
+      "text": "嗯，閃退的用戶抱怨最多，先處理這個。"
     },
     {
       "speaker": "A",
-      "text": "好。推播的 API 原本是 B 要做的，可是"
+      "text": "好。推播的 API 原本是小陳要做的，可是"
     },
     {
       "speaker": "C",
-      "text": "推播 API 我來吧，B 修閃退已經很滿了，而且後端本來就是我在顧。",
+      "text": "推播 API 我來吧，小陳修閃退已經很滿了，而且後端本來就是我在顧。",
       "gap_seconds": -0.4
     },
     {
       "speaker": "A",
-      "text": "也好，推播 API 改給 C。禮拜四可以嗎？"
+      "text": "也好，推播 API 改給小林。禮拜四可以嗎？"
     },
     {
       "speaker": "C",
@@ -83,7 +83,7 @@
     },
     {
       "speaker": "B",
-      "text": "嗯，那個要寫。對了，iOS 15 下一版還要不要支援？"
+      "text": "嗯，那個要寫。對了，iOS 15 下一版還要不要支持？"
     },
     {
       "speaker": "C",

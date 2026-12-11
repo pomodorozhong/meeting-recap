@@ -5,8 +5,8 @@
   "setting": "The weekly IT operations standup (週會) of a 60-person company, on a Monday morning. Four people go through open items. Several chores come up that nobody takes on.",
   "people": {
     "A": "IT lead. Runs the standup.",
-    "B": "Systems administrator. Servers, backups and the VPN.",
-    "C": "Helpdesk. Laptops, accounts and new hires.",
+    "B": "小王 (Xiao Wang). Systems administrator. Servers, backups and the VPN.",
+    "C": "小張 (Xiao Zhang). Helpdesk. Laptops, accounts and new hires.",
     "D": "Network engineer. Joins on time but speaks only about the network items."
   },
   "decisions": [
@@ -55,7 +55,7 @@
     },
     {
       "id": "switch_firmware",
-      "text": "Update the firmware (韌體) on the second-floor switch, in the evening.",
+      "text": "Update the firmware (固件) on the second-floor switch, in the evening.",
       "owner": "D",
       "owner_said": "named",
       "due": "Thursday evening",
@@ -66,7 +66,7 @@
     },
     {
       "id": "printer_driver",
-      "text": "Update the printer driver (驅動程式) on the shared PCs, which print blank pages.",
+      "text": "Update the printer driver (驅動程序) on the shared PCs, which print blank pages.",
       "owner": null,
       "due": null
     },
@@ -96,7 +96,7 @@
   "open": [
     {
       "id": "guest_wifi",
-      "text": "Whether guest Wi-Fi (訪客網路) should be split onto its own network segment is undecided; it waits until the new switch arrives."
+      "text": "Whether guest Wi-Fi (訪客網絡) should be split onto its own network segment is undecided; it waits until the new switch arrives."
     }
   ],
   "traps": [

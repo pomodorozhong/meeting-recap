@@ -7,6 +7,8 @@ import types
 import unittest
 from unittest import mock
 
+from opencc import OpenCC
+
 HERE = Path(__file__).resolve().parents[2] / "experiments/synthetic-call"
 sys.path.insert(0, str(HERE))
 import check_voice_turns as turns
@@ -28,6 +30,38 @@ class VoiceTurns(unittest.TestCase):
             report = turns.check(Path(tmp), voice=script["speakers"]["A"]["voice"])
         self.assertEqual(len(decoded), len(script["turns"]))
         self.assertEqual(len(report["turns"]), len(script["turns"]))
+
+    def test_context_prompts_with_the_turns_before_but_never_the_turn_itself(self):
+        script = json.loads(turns.SCRIPT_PATHS["zh-memo"].read_text(encoding="utf-8"))
+        prompts = []
+        whisper = types.SimpleNamespace(transcribe=lambda path, **kwargs: prompts.append(kwargs["initial_prompt"])
+                                        or {"text": ""})
+        hub = types.SimpleNamespace(snapshot_download=lambda **kwargs: "model")
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.dict(sys.modules, {"mlx_whisper": whisper, "huggingface_hub": hub}):
+            call = Path(tmp) / "zh-memo"
+            call.mkdir()
+            (call / "manifest.json").write_text(json.dumps({"speakers": script["speakers"]}))
+            report = turns.check(Path(tmp), context=2)
+            self.assertEqual(report["settings"]["context_turns"], 2)
+            self.assertIsNone(prompts[0])
+            simplify = OpenCC("t2s").convert
+            self.assertEqual(prompts[3], simplify(" ".join(t["text"] for t in script["turns"][1:3])))
+            for number, prompt in enumerate(prompts[1:], 2):
+                self.assertNotIn(simplify(script["turns"][number - 1]["text"]), prompt)
+            prompts.clear()
+            turns.check(Path(tmp))
+        self.assertEqual(set(prompts), {None})
+
+    def test_mandarin_spellings_of_the_same_speech_match(self):
+        normalize = turns.scorers()
+        for text, decoded in (("六百二乘四十五，一個月是兩萬七千九。", "620乘45,一个月是27,900。"),
+                              ("又超過百分之九十", "又超过90%"),
+                              ("直接把洩漏修掉", "直接把泄露修掉"),
+                              ("一萬零五十", "10050")):
+            self.assertEqual(turns.score_turn(normalize, "zh", text, decoded)[0], 0, text)
+        self.assertEqual(normalize["zh"]("萬一他沒來"), list("万一他没来"))
+        self.assertEqual(normalize["zh"]("一百二十個"), list("一百二十个"))
 
     def test_terms_are_the_latin_words_of_a_line(self):
         self.assertEqual(turns.english_terms("等一下，timeout 的原因已經找到了嗎？"), ["timeout"])

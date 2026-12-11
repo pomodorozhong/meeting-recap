@@ -15,8 +15,8 @@ same speech differently, so that these don't count as errors: digits become Chin
 20分钟 for the script's 二十分鐘, 27,900 for 兩萬七千九 and 90% for 百分之九十), a number cut short is read in
 full (六百二 is 六百二十, as Whisper's 620 is), 两 becomes 二 (下午2点 for 下午兩點), and the sentence-final particle
 啰 and 喽 become one character (Whisper writes 哈喽 for the script's 哈囉, which OpenCC turns into 哈啰), as do
-著 and 着 (OpenCC keeps the script's 留著, which Whisper writes 留着) and the words 泄漏 and 泄露. Punctuation
-is dropped, so a half-width comma is never an error. The
+著 and 着 (OpenCC keeps the script's 留著, which Whisper writes 留着), 帐 and 账 (帐号 for 账号) and the words
+泄漏 and 泄露. Punctuation is dropped, so a half-width comma is never an error. The
 collection's own transcript scorer, score_transcripts.py, doesn't do this, so its error rates are not
 comparable with these. With --voice VOICE, only the turns of the speakers the script gives that voice are decoded,
 such as the one speaker a recast version voiced anew. With --context TURNS, Whisper is given the script's text of
@@ -36,7 +36,7 @@ from score_transcripts import edit_distance, normalizers
 
 TERM = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[.+#-][A-Za-z0-9]+)*")
 DIGITS = "零一二三四五六七八九"
-SAME_SPEECH = {"两": "二", "啰": "喽", "著": "着"}  # applied after OpenCC, which turns 兩 into 两 and 囉 into 啰
+SAME_SPEECH = {"两": "二", "啰": "喽", "著": "着", "账": "帐"}  # applied after OpenCC, which turns 兩 into 两 and 囉 into 啰
 SAME_WORDS = {"泄露": "泄漏"}
 # A number cut short after its unit, as in 六百二 or 两万七千九, read in full: 六百二十, 两万七千九百.
 SHORTENED = re.compile(r"(?<=[一二三四五六七八九十])([百千万])([一二三四五六七八九])(?![零一二三四五六七八九十百千万])")

@@ -58,6 +58,7 @@ class VoiceTurns(unittest.TestCase):
         for text, decoded in (("六百二乘四十五，一個月是兩萬七千九。", "620乘45,一个月是27,900。"),
                               ("又超過百分之九十", "又超过90%"),
                               ("直接把洩漏修掉", "直接把泄露修掉"),
+                              ("四十五個帳號", "45个账号"),
                               ("一萬零五十", "10050")):
             self.assertEqual(turns.score_turn(normalize, "zh", text, decoded)[0], 0, text)
         self.assertEqual(normalize["zh"]("萬一他沒來"), list("万一他没来"))

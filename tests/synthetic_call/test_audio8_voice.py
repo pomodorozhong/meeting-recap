@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import types
 import unittest
 
 HERE = Path(__file__).resolve().parents[2] / "experiments/synthetic-call"
@@ -70,6 +71,16 @@ class Audio8Voices(unittest.TestCase):
                 generate_audio8.already_generated(folder, script, 7, False)
 
 
+    def test_glue_latin_drops_the_space_beside_chinese_but_not_after_punctuation(self):
+        speak = generate_audio8.spoken_text("zh", True, space_latin=True, glue_latin=True)
+        self.assertEqual(speak("好，sprint planning 開始。這個 sprint 原本排了 dark mode、登錄閃退。"),
+                         "好， sprint planning开始。这个sprint原本排了dark mode、登录闪退。")
+        self.assertEqual(speak("分數是 61 分"), "分数是 61 分")
+        manifest = {"engine": "audio8", "language": "zh",
+                    "text_form": generate_audio8.text_form("zh", True, True, False, True)}
+        self.assertEqual(generate_audio8.spoken_text_of(manifest)("這個 sprint 原本"), "这个sprint原本")
+        self.assertEqual(generate_audio8.spoken_text("en", False, glue_latin=True)("a b"), "a b")
+
     def test_picks_give_each_f5_script_its_copy_and_sample(self):
         picks = generate_audio8.read_picks(generate_audio8.PICKS_PATH)
         self.assertEqual((picks["seed"], picks["simplified"], picks["space_latin"], picks["zhe"]), (7, True, True, True))
@@ -104,6 +115,18 @@ class Audio8Voices(unittest.TestCase):
             path.write_text(json.dumps(data))
             with self.assertRaisesRegex(SystemExit, "handoff is not a v2 collection script"):
                 generate_audio8.read_picks(path)
+
+    def test_a_picks_file_names_a_known_collection_and_is_used_on_its_own_scripts(self):
+        data = json.loads(generate_audio8.PICKS_PATH.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "picks.json"
+            path.write_text(json.dumps({**data, "collection": "v3"}))
+            with self.assertRaisesRegex(SystemExit, "not \"original\" or \"v2\""):
+                generate_audio8.read_picks(path)
+            path.write_text(json.dumps({**data, "collection": "v2", "picks": {}}))
+            args = types.SimpleNamespace(picks=path, seed=None, names=["handoff"], out=Path(folder) / "out")
+            with self.assertRaisesRegex(SystemExit, "another collection than handoff"):
+                generate_audio8.voice_picks(args)
 
     def test_a_pick_stops_when_its_reference_audio_differs(self):
         import numpy as np

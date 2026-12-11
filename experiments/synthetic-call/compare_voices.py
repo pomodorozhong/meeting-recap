@@ -208,6 +208,8 @@ def main():
     parser.add_argument("--turns", action="append", default=[], metavar="LABEL=REPORT",
                         help="a version's check_voice_turns.py report, if not FOLDER/voice-turns.json")
     args = parser.parse_args()
+    if args.no_baseline and not args.per_script:
+        parser.error("--no-baseline only matters with --per-script")
     try:
         versions = parse_versions(args.versions)
         given = {label: Path(path) for label, path in (pair.split("=", 1) for pair in args.turns)}

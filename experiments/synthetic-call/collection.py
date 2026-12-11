@@ -130,7 +130,8 @@ def audio8_fields(name, data):
     language = data.get("language", "zh")
     return {"engine": "audio8", "model": {pin["model"]["repository"]: pin["model"]["revision"]},
             "voice_config": {"audio8": pin}, "language": language,
-            "text_form": text_form(language, picks["simplified"], picks["space_latin"], picks["zhe"]),
+            "text_form": text_form(language, picks["simplified"], picks["space_latin"], picks["zhe"],
+                                   picks["glue_latin"]),
             "copied_from": copies or None, "samples": samples or None,
             "voice_pick": {"file": picks["file"], "sha256": picks["sha256"], "pick": pick} if pick else None}
 

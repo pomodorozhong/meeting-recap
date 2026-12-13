@@ -7,10 +7,12 @@
 <!-- Template for compare_voices.py, which writes data.js and the version links beside it. -->
 <style>
   :root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e3de; --hi:#fff4c2; --err:#c0392b;
-          --v0:#2f6fb0; --v1:#b0582f; --v2:#2f8a5b; --v3:#8a3fa8; --v4:#a8862f; }
+          --v0:#2f6fb0; --v1:#b0582f; --v2:#2f8a5b; --v3:#8a3fa8; --v4:#a8862f;
+          --v5:#b03a6e; --v6:#2a8f96; --v7:#6b7a1f; --v8:#5a5fc8; }
   @media (prefers-color-scheme: dark) { :root { --bg:#161615; --panel:#1f1f1d; --ink:#ececea;
           --muted:#9a9a94; --line:#33332f; --hi:#3d3720; --err:#ff6b5b;
-          --v0:#6aa6e0; --v1:#e08a5f; --v2:#5fc48f; --v3:#c18ae0; --v4:#e0c25f; } }
+          --v0:#6aa6e0; --v1:#e08a5f; --v2:#5fc48f; --v3:#c18ae0; --v4:#e0c25f;
+          --v5:#ef7fae; --v6:#5fd0d6; --v7:#b5c95a; --v8:#9da1f5; } }
   * { box-sizing:border-box; }
   body { margin:0; font:15px/1.5 -apple-system, system-ui, sans-serif; background:var(--bg); color:var(--ink);
          display:grid; grid-template-columns:220px 1fr; min-height:100vh; }
@@ -23,7 +25,7 @@
   nav .tag { color:var(--muted); font-size:12px; }
   nav button.on .tag { color:inherit; opacity:.7; }
   nav .done::after { content:" ✓"; }
-  main { padding:20px 28px 60px; max-width:1200px; min-width:0; }
+  main { padding:20px 28px 60px; max-width:1400px; min-width:0; }
   .top { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
   .top h2 { margin:0; font-size:22px; }
   .top label { color:var(--muted); font-size:13px; display:flex; gap:6px; align-items:center; }
@@ -34,23 +36,26 @@
   .card h3 span { color:var(--muted); font-weight:400; }
   .card audio { width:100%; }
   .card .none { color:var(--muted); font-size:13px; }
-  .table { overflow-x:auto; }
-  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
-  td, th { padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; text-align:left; }
-  th { font-size:12px; color:var(--muted); font-weight:600; }
-  tr.hi td { background:var(--hi); }
-  tr.err td:first-child { box-shadow:inset 4px 0 0 var(--err); }
-  .sent { display:block; } .sent + .sent { margin-top:4px; }
-  .heard { display:block; font-size:12px; color:var(--muted); margin-top:3px; }
-  .heard b { color:var(--err); font-weight:600; }
-  td.btns .count { font-size:11px; margin-left:4px; color:var(--err); }
-  tr.playing td { outline:2px solid var(--muted); outline-offset:-2px; }
-  td.n { color:var(--muted); width:2.5em; }
-  td.who { width:9em; font-size:13px; } td.who small { color:var(--muted); display:block; }
-  td.btns { white-space:nowrap; }
-  td.btns button { font:inherit; font-size:13px; border:1px solid currentColor; background:none; border-radius:6px;
-                   padding:3px 9px; cursor:pointer; margin:0 4px 4px 0; }
-  td.btns button:disabled { opacity:.35; cursor:default; }
+  .turns { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .turn { display:grid; grid-template-columns:2.5em 8.5em minmax(0, 1fr); column-gap:10px;
+          padding:10px 14px; border-bottom:1px solid var(--line); }
+  .turn:last-child { border-bottom:0; }
+  .turn.hi { background:var(--hi); }
+  .turn.err { box-shadow:inset 4px 0 0 var(--err); }
+  .turn.playing { outline:2px solid var(--muted); outline-offset:-2px; }
+  .turn .n { color:var(--muted); }
+  .turn .who { font-size:13px; } .turn .who small { color:var(--muted); display:block; }
+  .turn .body { min-width:0; }
+  .sent { display:block; font-size:16px; } .sent + .sent { margin-top:4px; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .btns button { font:inherit; font-size:13px; border:1px solid currentColor; background:none; border-radius:6px;
+                 padding:3px 9px; cursor:pointer; }
+  .btns button:disabled { opacity:.35; cursor:default; }
+  .btns .count { font-size:11px; margin-left:4px; color:var(--err); }
+  .heard { display:grid; grid-template-columns:max-content minmax(0, 1fr); gap:3px 12px; margin-top:8px;
+           font-size:12px; color:var(--muted); }
+  .heard b { font-weight:600; white-space:nowrap; }
+  .heard b i { font-style:normal; color:var(--err); }
   textarea { width:100%; min-height:70px; font:inherit; background:var(--panel); color:inherit; border:1px solid var(--line);
              border-radius:8px; padding:8px; }
   .notes { margin-top:18px; } .notes h3 { font-size:14px; margin:0 0 6px; }
@@ -59,7 +64,8 @@
                 background:var(--panel); color:inherit; cursor:pointer; }
   .help { color:var(--muted); font-size:12px; margin-top:24px; }
   @media (max-width:760px) { body { grid-template-columns:1fr; } nav { position:static; height:auto; border-right:0;
-    border-bottom:1px solid var(--line); } main { padding:16px; } }
+    border-bottom:1px solid var(--line); } main { padding:16px; }
+    .turn { grid-template-columns:2em minmax(0, 1fr); } .turn .body { grid-column:1 / -1; margin-top:4px; } }
 </style>
 </head>
 <body>
@@ -76,7 +82,7 @@ let current = CALLS.some(c => c.name === store.get('call')) ? store.get('call') 
 const player = new Audio();
 let playingRow = null;
 player.onended = () => { playingRow?.classList.remove('playing'); playingRow = null; };
-const color = label => `var(--v${VERSIONS.indexOf(label) % 5})`;
+const color = label => `var(--v${VERSIONS.indexOf(label) % 9})`;
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 const fmt = s => s == null ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
@@ -90,7 +96,8 @@ function order(name) {   // blind mode: a fixed shuffle per call, kept across re
   }
   return shuffles[name];
 }
-const name = (label, i) => blind ? 'Version ' + 'ABCDEFGH'[i] : label;
+const letter = i => String.fromCharCode(65 + i);   // A, B, ... for any number of versions
+const name = (label, i) => blind ? 'Version ' + letter(i) : label;
 const tint = label => blind ? 'var(--ink)' : color(label);
 
 function renderList() {
@@ -113,23 +120,24 @@ function render() {
       <div class="card"><h3 style="color:${tint(v)}">${esc(name(v, i))} <span>${fmt(c.seconds[v])}</span></h3>
         ${c.versions.includes(v) ? `<audio controls preload="none" src="${esc(v)}/${esc(c.name)}/call.wav"></audio>`
                                  : '<div class="none">Not generated for this call.</div>'}</div>`).join('')}</div>
-    <div class="table"><table><thead><tr><th>#</th><th>Speaker</th><th>Text sent to Audio8</th><th>Play this turn</th></tr></thead><tbody>
-    ${c.turns.map(t => `<tr class="${t.mark ? 'hi' : ''} ${Object.values(t.scores || {}).some(x => x.errors) ? 'err' : ''}">
-        <td class="n">${t.n}</td><td class="who">${esc(t.speaker)}<small>${blind ? '' : esc(c.speakers[t.speaker] || '')}</small></td>
-        <td>${(t.sent && t.sent.length ? t.sent : [{text: t.text, versions: []}]).map(x => `<span class="sent">${esc(x.text)}${
+    <div class="turns">
+    ${c.turns.map(t => { const bad = sides.map((v, i) => [v, i, (t.scores || {})[v]]).filter(([, , x]) => x && x.errors);
+      return `<div class="turn ${t.mark ? 'hi' : ''} ${bad.length ? 'err' : ''}">
+        <div class="n">${t.n}</div><div class="who">${esc(t.speaker)}<small>${blind ? '' : esc(c.speakers[t.speaker] || '')}</small></div>
+        <div class="body">${(t.sent && t.sent.length ? t.sent : [{text: t.text, versions: []}]).map(x => `<span class="sent">${esc(x.text)}${
             t.sent.length > 1 && !blind ? ` <small style="color:var(--muted)">(${esc(x.versions.join(', '))})</small>` : ''}</span>`).join('')}${
             t.mark ? ` <small style="color:var(--muted)">(${esc(t.mark)})</small>` : ''}
-          ${sides.map((v, i) => { const x = (t.scores || {})[v]; return x && x.errors ? `<span class="heard">
-            <b>${esc(name(v, i))}: ${x.errors} error${x.errors > 1 ? 's' : ''}</b> · Whisper heard “${esc(x.heard)}”${x.missed.length
-            ? ` · missed ${esc(x.missed.join(', '))}` : ''}</span>` : ''; }).join('')}</td>
-        <td class="btns">${sides.map((v, i) => `<button style="color:${tint(v)}" ${t.have.includes(v) ? '' : 'disabled'}
-            data-src="${esc(v)}/${esc(c.name)}/${esc(t.file)}">${esc(blind ? 'ABCDEFGH'[i] : v)}${(t.scores || {})[v]?.errors
-            ? `<span class="count">${t.scores[v].errors}</span>` : ''}</button>`).join('')}</td></tr>`).join('')}
-    </tbody></table></div>
+          <div class="btns">${sides.map((v, i) => `<button style="color:${tint(v)}" ${t.have.includes(v) ? '' : 'disabled'}
+            data-src="${esc(v)}/${esc(c.name)}/${esc(t.file)}">${esc(blind ? letter(i) : v)}${(t.scores || {})[v]?.errors
+            ? `<span class="count">${t.scores[v].errors}</span>` : ''}</button>`).join('')}</div>
+          ${bad.length ? `<div class="heard">${bad.map(([v, i, x]) => `<b style="color:${tint(v)}">${esc(name(v, i))} <i>${x.errors}</i></b>
+            <span>“${esc(x.heard)}”${x.missed.length ? ` · missed ${esc(x.missed.join(', '))}` : ''}</span>`).join('')}</div>` : ''}
+        </div></div>`; }).join('')}
+    </div>
     <div class="notes"><h3>Your notes on ${esc(c.name)}</h3>
       <textarea id="note" placeholder="Which sounds more natural? Mispronounced words, odd pauses, voices that sound alike?">${esc(notes[c.name] || '')}</textarea>
       <div class="row"><button id="copy">Copy all notes</button>${blind ? '<button id="reveal">Reveal versions for this call</button>' : ''}</div></div>
-    <p class="help">A red edge marks a Mandarin turn Whisper decoded with errors in some version; the red number on a button is that version's character errors, and the line under the text says what Whisper heard. Keys: ← / → previous or next call · Space stops a turn. Notes are kept in this browser; in blind mode they still name the letters, so reveal before copying.</p>`;
+    <p class="help">A red edge marks a Mandarin turn Whisper decoded with errors in some version; the red number on a button is that version's character errors, and the lines under the buttons say what Whisper heard from each version with errors. Keys: ← / → previous or next call · Space stops a turn. Notes are kept in this browser; in blind mode they still name the letters, so reveal before copying.</p>`;
   renderList();
 }
 
@@ -142,7 +150,7 @@ document.addEventListener('click', e => {
   if (src && !src.disabled) {
     document.querySelectorAll('audio').forEach(a => a.pause());
     playingRow?.classList.remove('playing');
-    playingRow = src.closest('tr'); playingRow.classList.add('playing');
+    playingRow = src.closest('.turn'); playingRow.classList.add('playing');
     player.src = src.dataset.src; player.play(); return;
   }
   if (e.target.id === 'copy') {
@@ -152,7 +160,7 @@ document.addEventListener('click', e => {
     navigator.clipboard.writeText('Versions: ' + VERSIONS.join(', ') + '\n\n' + text).then(done, () => alert(text));
   }
   if (e.target.id === 'reveal') {
-    e.target.textContent = order(current).map((v, i) => `${'ABCDEFGH'[i]} = ${v}`).join(', ');
+    e.target.textContent = order(current).map((v, i) => `${letter(i)} = ${v}`).join(', ');
   }
 });
 document.addEventListener('change', e => {

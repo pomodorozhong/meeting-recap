@@ -39,6 +39,9 @@ SCRIPTS = {
     "english-committee": HERE / "scripts/english-committee.json",
     "english-training": HERE / "scripts/english-training.json",
 }
+# The new collection's scripts, written from the backgrounds in backgrounds/; not part of the collection above.
+SCRIPTS_V2 = {path.stem: path for path in sorted((HERE / "scripts-v2").glob("*.json"))}
+SCRIPT_PATHS = {**SCRIPTS, **SCRIPTS_V2}
 REFERENCES = {"audio8": HERE / "reference/collection-sha256.json",
               "original": HERE / "reference/collection-sha256-original.json"}
 REFERENCE = REFERENCES["audio8"]
@@ -127,7 +130,8 @@ def audio8_fields(name, data):
     language = data.get("language", "zh")
     return {"engine": "audio8", "model": {pin["model"]["repository"]: pin["model"]["revision"]},
             "voice_config": {"audio8": pin}, "language": language,
-            "text_form": text_form(language, picks["simplified"], picks["space_latin"], picks["zhe"]),
+            "text_form": text_form(language, picks["simplified"], picks["space_latin"], picks["zhe"],
+                                   picks["glue_latin"]),
             "copied_from": copies or None, "samples": samples or None,
             "voice_pick": {"file": picks["file"], "sha256": picks["sha256"], "pick": pick} if pick else None}
 

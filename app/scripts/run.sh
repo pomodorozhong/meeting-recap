@@ -25,12 +25,28 @@ fi
 MEETING_RECAP_RUN=1 scripts/bundle.sh
 app="$PWD/.build/MeetingRecap.app"
 
-if ! osascript -e 'on run argv' -e 'set f to POSIX file (item 1 of argv) as alias' \
-    -e 'tell application "Finder" to open f' -e 'end run' \
-    "$app" >/dev/null; then
-    echo "Couldn't ask Finder to open the app. If macOS denied it, allow the terminal's app to control Finder in" >&2
-    echo "System Settings > Privacy & Security > Automation, or open this in Finder by hand:" >&2
+# Make the file reference here, before the tell block: inside it, Finder is asked to resolve `POSIX file` itself and
+# fails with -1728.
+if ! err="$(osascript -e 'on run argv' -e 'set f to POSIX file (item 1 of argv) as alias' \
+    -e 'tell application "Finder" to open f' -e 'end run' "$app" 2>&1 >/dev/null)"; then
+    echo "Couldn't ask Finder to open the app: $err" >&2
+    if [[ "$err" == *-1743* ]]; then
+        echo "macOS didn't let the terminal's app control Finder. Allow it in" >&2
+        echo "System Settings > Privacy & Security > Automation, then run this again." >&2
+    fi
+    echo "Or open this in Finder by hand:" >&2
     echo "  $app" >&2
     exit 1
 fi
-echo "opened $app"
+
+# Finder reports success once it accepts the request, so wait for the app to show up before saying it opened.
+for _ in {1..20}; do
+    if pgrep -x MeetingRecap >/dev/null; then
+        echo "opened $app"
+        exit 0
+    fi
+    sleep 0.5
+done
+echo "Finder accepted the request, but Meeting Recap didn't start within 10 seconds. Try opening this in Finder:" >&2
+echo "  $app" >&2
+exit 1

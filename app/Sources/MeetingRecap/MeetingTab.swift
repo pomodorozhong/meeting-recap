@@ -23,12 +23,14 @@ struct LiveControls {
     var stop: () -> Void
 }
 
-/// One stretch on the Turns row: who talked, and in which color.
+/// One stretch on the Turns row: who talked. `known` is false for someone on the call whose speaker isn't known yet,
+/// who is drawn in grey.
 struct TurnSpan: Hashable {
     var start: Double
     var end: Double
     var who: Int
-    var color: Color
+    var known = true
+    var color: Color { known ? Palette.speaker(who) : Palette.unknownSpeaker }
 }
 
 /// The meeting's timeline, the same while recording and afterwards: who talked when, with the screenshots above it,
@@ -146,7 +148,7 @@ struct SampleMeeting: View {
                     state: PlayerState(position: model.samplePosition, duration: sample.durationSeconds,
                                        isPlaying: model.samplePlaying,
                                        toggle: { model.toggleSample(duration: sample.durationSeconds) }),
-                    turns: sample.lines.map { TurnSpan(start: $0.start, end: $0.end, who: speakerOf($0), color: Palette.speaker(speakerOf($0))) },
+                    turns: sample.lines.map { TurnSpan(start: $0.start, end: $0.end, who: speakerOf($0)) },
                     shots: sample.shots, showShots: $showShots, notes: sample.notes
                 ) { seconds in jump(to: seconds, proxy: proxy) }
 

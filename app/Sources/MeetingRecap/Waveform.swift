@@ -36,8 +36,7 @@ enum Waveforms {
         if let last = spans.last, last.who == who, abs(last.end - start) < length / 2 {
             spans[spans.count - 1].end = start + length
         } else {
-            spans.append(TurnSpan(start: start, end: start + length, who: who,
-                                  color: who == 0 ? Palette.you : Palette.unknownSpeaker))
+            spans.append(TurnSpan(start: start, end: start + length, who: who, known: who == 0))
         }
     }
 

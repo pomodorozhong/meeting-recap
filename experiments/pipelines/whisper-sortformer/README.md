@@ -190,6 +190,34 @@ uv run --project experiments/synthetic-call experiments/synthetic-call/score_spe
 
 Add `--diarizer who` to `run`, into a new folder, for the Who column. On the same hardware and versions, expect the speaker agreement figures below. On other hardware or versions, expect close but not identical results: Whisper's word times, Sortformer's turns and the recap's wording can all shift slightly. Times scale with the chip and with what else is running. Compare the call's `call_sha256` first, as its README says.
 
+## Acceptance under 5 GB (2026-12-09 and 2026-12-10)
+
+[Decision 28](../../../docs/decisions.md)'s acceptance: every one of the 16 saved real calls and one new recording finishes, every stage's peak (`peak_bytes`) stays under 5 GB, and every recap has items. All of it passed, with the defaults (Turbo Q4, Who, MiniCPM5 2B sampled), on the M2 Pro with 16 GB of memory. The real calls are private and stay in the review dataset; the table gives only their lengths and results.
+
+| Call | Minutes | ASR (GB) | Diarize (GB) | Recap (GB) | Highest (GB) | Recap items |
+| --- | --- | --- | --- | --- | --- | --- |
+| real-01 | 16 | 2.35 | 0.33 | 3.67 | 3.67 | 32 |
+| real-02 | 19 | 2.55 | 0.35 | 3.32 | 3.32 | 32 |
+| real-03 | 30 | 2.61 | 0.39 | 3.66 | 3.66 | 52 |
+| real-04 | 37 | 2.47 | 0.42 | 3.67 | 3.67 | 39 |
+| real-05 | 38 | 2.69 | 0.42 | 3.71 | 3.71 | 44 |
+| real-06 | 41 | 2.86 | 0.43 | 3.59 | 3.59 | 56 |
+| real-07 | 50 | 2.99 | 0.47 | 3.35 | 3.35 | 43 |
+| real-08 | 53 | 3.01 | 0.48 | 3.38 | 3.38 | 58 |
+| real-09 | 58 | 3.36 | 0.50 | 3.42 | 3.42 | 37 |
+| real-10 | 133 | 2.79 | 0.80 | 3.69 | 3.69 | 277 |
+| real-11 | 77 | 3.81 | 0.57 | 3.67 | 3.81 | 55 |
+| real-12 | 79 | 4.01 | 0.58 | 3.68 | 4.01 | 110 |
+| real-13 | 97 | 4.54 | 0.65 | 3.69 | 4.54 | 54 |
+| real-14 | 117 | 2.68 | 0.73 | 3.73 | 3.73 | 95 |
+| real-15 | 154 | 2.95 | 0.87 | 3.70 | 3.70 | 122 |
+| real-16 | 52 | 3.08 | 0.48 | 3.70 | 3.70 | 46 |
+| New recording | 48.5 | 2.41 | 0.47 | 3.66 | 3.66 | 36 |
+
+- **Which code ran:** 13 real calls ran at `63565a0` on 2026-12-09. real-11 crashed there on punctuation-only segments with no word times, and finished with `--resume` after `4ba0110` fixed that. real-10, -14 and -15 first passed every stage but went over 5 GB in the ASR stage (6.06, 6.51 and 6.93 GB), so they were run again into new folders at `78e4181`, which computes the spectrogram in blocks; their rows are from that run. The other 13 calls weren't rerun at `78e4181`: the change only lowers the ASR stage's peak, and their ASR stage already stayed under 5 GB.
+- **The new recording:** a 48.5-minute two-track call made with the prototype app's recorder (`RecorderCore`, the same recorder as `record.swift`), mixed as `record` mixes it and run with `run` at `78e4181`. Who gave it 6 speaker labels; the number of people on the call wasn't checked against that.
+- **Not tested:** `record` itself, the command that runs the recorder and then the pipeline, ran only with a fake recorder in the tests. The recap's quality isn't graded here; that is the recap setup search's step 3 and the answer keys in [#28](https://github.com/pomodorozhong/meeting-recap/issues/28).
+
 ## Baseline on the synthetic call (2026-11-01)
 
 The [synthetic call](../../synthetic-call/README.md) (seed 7, 5:29, three speakers, 73 turns) ran through every stage with `run`, on an M2 Pro with 16 GB of memory running macOS 26.6.2. Nothing else heavy was running.

@@ -74,8 +74,11 @@ def log_mel_blocks(path, n_mels=80, padding=0, block_frames=MEL_BLOCK_FRAMES):
 
     with tempfile.TemporaryDirectory() as tmp:
         raw = os.path.join(tmp, "audio.s16le")
-        subprocess.run(["ffmpeg", "-nostdin", "-i", str(path), "-threads", "0", "-f", "s16le", "-ac", "1",
-                        "-acodec", "pcm_s16le", "-ar", str(SAMPLE_RATE), "-y", raw], capture_output=True, check=True)
+        try:
+            subprocess.run(["ffmpeg", "-nostdin", "-i", str(path), "-threads", "0", "-f", "s16le", "-ac", "1",
+                            "-acodec", "pcm_s16le", "-ar", str(SAMPLE_RATE), "-y", raw], capture_output=True, check=True)
+        except subprocess.CalledProcessError as error:  # as the library does, so the log says why
+            raise RuntimeError(f"Failed to load audio: {error.stderr.decode()}") from error
         size = os.path.getsize(raw) // 2
         audio = np.memmap(raw, dtype=np.int16, mode="r", shape=(size,)) if size else np.zeros(0, np.int16)
         edge = N_FFT // 2

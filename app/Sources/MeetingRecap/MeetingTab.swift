@@ -212,7 +212,7 @@ struct SampleMeeting: View {
         HStack(spacing: 16) {
             ForEach(0..<sample.speakerCount, id: \.self) { index in
                 HStack(spacing: 5) {
-                    Circle().fill(Palette.speaker(index)).frame(width: 8, height: 8)
+                    SpeakerMark(who: index)
                     Text(Palette.speakerName(index) + (index == 0 ? " (you)" : "")).font(.callout).foregroundStyle(.secondary)
                 }
             }
@@ -345,8 +345,7 @@ struct TurnsStrip: View {
                 RoundedRectangle(cornerRadius: 3).fill(.quaternary.opacity(0.5)).frame(width: width, height: 16)
                     .offset(y: top)
                 ForEach(Array(turns.enumerated()), id: \.offset) { _, turn in
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(turn.color)
+                    SpeakerFill(who: turn.who, known: turn.known)
                         .frame(width: max(2, (turn.end - turn.start) / total * width), height: 16)
                         .offset(x: (turn.start - start) / total * width, y: top)
                 }
@@ -540,13 +539,13 @@ struct ShotThumb: View {
         switch kind {
         case .slides:
             VStack(alignment: .leading, spacing: 10) {
-                RoundedRectangle(cornerRadius: 4).fill(Palette.teal.opacity(0.6)).frame(width: 150, height: 16)
+                RoundedRectangle(cornerRadius: 4).fill(Palette.speaker(1).opacity(0.6)).frame(width: 150, height: 16)
                 bar(180); bar(160); bar(120)
             }
         case .dashboard:
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach([40, 70, 55, 90, 30], id: \.self) { height in
-                    RoundedRectangle(cornerRadius: 3).fill(height == 30 ? Palette.coral.opacity(0.7) : Palette.teal.opacity(0.55))
+                    RoundedRectangle(cornerRadius: 3).fill(height == 30 ? Palette.speaker(0).opacity(0.7) : Palette.speaker(1).opacity(0.55))
                         .frame(width: 24, height: CGFloat(height))
                 }
                 Spacer()
@@ -560,9 +559,9 @@ struct ShotThumb: View {
         case .chat:
             VStack(alignment: .leading, spacing: 8) {
                 bar(120, 16)
-                HStack { Spacer(); RoundedRectangle(cornerRadius: 8).fill(Palette.purple.opacity(0.5)).frame(width: 110, height: 16) }
+                HStack { Spacer(); RoundedRectangle(cornerRadius: 8).fill(Palette.speaker(2).opacity(0.5)).frame(width: 110, height: 16) }
                 bar(150, 16)
-                HStack { Spacer(); RoundedRectangle(cornerRadius: 8).fill(Palette.purple.opacity(0.5)).frame(width: 80, height: 16) }
+                HStack { Spacer(); RoundedRectangle(cornerRadius: 8).fill(Palette.speaker(2).opacity(0.5)).frame(width: 80, height: 16) }
             }
         case .calendar:
             VStack(spacing: 5) {
@@ -570,7 +569,7 @@ struct ShotThumb: View {
                     HStack(spacing: 5) {
                         ForEach(0..<7, id: \.self) { column in
                             RoundedRectangle(cornerRadius: 3)
-                                .fill((row == 1 && column == 3) || (row == 2 && column == 5) ? Palette.coral.opacity(0.7) : .secondary.opacity(0.2))
+                                .fill((row == 1 && column == 3) || (row == 2 && column == 5) ? Palette.speaker(0).opacity(0.7) : .secondary.opacity(0.2))
                                 .frame(width: 26, height: 20)
                         }
                     }
@@ -578,7 +577,7 @@ struct ShotThumb: View {
             }
         case .ticket:
             VStack(alignment: .leading, spacing: 8) {
-                HStack { bar(120, 12); RoundedRectangle(cornerRadius: 4).fill(Palette.coral.opacity(0.7)).frame(width: 36, height: 12) }
+                HStack { bar(120, 12); RoundedRectangle(cornerRadius: 4).fill(Palette.speaker(0).opacity(0.7)).frame(width: 36, height: 12) }
                 bar(200, 6); bar(180, 6); bar(150, 6)
             }
         }

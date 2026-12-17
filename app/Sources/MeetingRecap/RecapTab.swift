@@ -58,7 +58,7 @@ struct RecapTab: View {
             } label: { Image(systemName: done ? "checkmark.square.fill" : "square") }
                 .buttonStyle(.plain)
             if let speaker = item.speaker {
-                Circle().fill(Palette.speaker(speaker)).frame(width: 8, height: 8)
+                SpeakerMark(who: speaker)
                 Text(Palette.speakerName(speaker) + ":").foregroundStyle(.secondary)
             }
             Text(item.text).strikethrough(done).foregroundStyle(done ? .secondary : .primary)

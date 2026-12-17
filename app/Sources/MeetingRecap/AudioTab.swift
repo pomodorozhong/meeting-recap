@@ -147,14 +147,14 @@ struct TalkTime: View {
             ForEach(0..<sample.speakerCount, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
-                        Circle().fill(Palette.speaker(index)).frame(width: 8, height: 8)
+                        SpeakerMark(who: index)
                         Text(Palette.speakerName(index) + (index == 0 ? " (you)" : ""))
                         Spacer()
                         Text("\(Int((totals[index] / sum * 100).rounded()))%").foregroundStyle(.secondary).monospacedDigit()
                     }
                     GeometryReader { box in
-                        Capsule().fill(Palette.speaker(index)).frame(width: box.size.width * totals[index] / sum, height: 4)
-                    }.frame(height: 4)
+                        SpeakerFill(who: index, radius: 3).frame(width: box.size.width * totals[index] / sum, height: 6)
+                    }.frame(height: 6)
                 }
             }
         }

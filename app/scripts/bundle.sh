@@ -65,4 +65,4 @@ if [[ "$(cdhash "$app")" != "$old_hash" ]]; then
     fi
 fi
 echo "built $(pwd)/$app"
-echo "open it with: open $(pwd)/$app"
+echo "open it with: app/scripts/run.sh"

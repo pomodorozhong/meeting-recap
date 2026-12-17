@@ -2,8 +2,10 @@ import AppKit
 import Observation
 import SwiftUI
 
-// MOCKUP ONLY: variants for a design review, switched while the app runs from the Mockup menu (Control-Option-N for
-// the Notes row, Control-Option-C for the speaker colors). Remove this file and the Mockup menu once one is chosen.
+// MOCKUP ONLY: variants for a design review, switched while the app runs from the Mockup menu: Control-Option-N for
+// the Notes row, Control-Option-C for the speaker colors (Look), Control-Option-P for the speaker patterns. The color
+// sets and patterns come from the feat/app-calmer-colors trial (97f1ae3). Remove this file and the Mockup menu once
+// one of each is chosen.
 
 /// How the Notes row on the timeline draws your notes.
 enum NotesStyle: String, CaseIterable {
@@ -23,42 +25,74 @@ enum NotesStyle: String, CaseIterable {
     }
 }
 
-/// Which colors (and patterns) the speakers get.
-enum SpeakerColors: String, CaseIterable {
-    /// The app's colors before this mockup: saturated coral, teal and purple, the same in light and dark.
-    case original
-    /// Lower saturation, picked to stay apart for the common kinds of color blindness, with a light and a dark version.
-    case soft
-    /// The soft colors, plus a pattern per speaker: solid, stripes, dots.
-    case softPatterns
-    /// No hue at all: three greys of different lightness, plus the patterns. Only your notes keep a color.
-    case greyPatterns
+/// The speaker color schemes to compare. Original is the first design, in custom colors; the others use only Apple's
+/// system colors, which adapt to light and dark mode and to Increase Contrast. Only the speaker and note colors change,
+/// never the app's tint, so buttons keep their colors.
+enum Look: String, CaseIterable {
+    case original, system, blueOrange, indigoMint, cyanPink
 
     var title: String {
         switch self {
-        case .original: "Original"
-        case .soft: "Soft"
-        case .softPatterns: "Soft with patterns"
-        case .greyPatterns: "Grey with patterns"
+        case .original: "Original (custom colors)"
+        case .system: "System: orange, teal, purple"
+        case .blueOrange: "System: blue, orange, mint"
+        case .indigoMint: "System: indigo, mint, pink"
+        case .cyanPink: "System: cyan, pink, brown"
         }
     }
 }
 
-/// How a speaker's turns are filled, so speakers can be told apart without color.
-enum SpeakerPattern {
-    case solid, stripes, dots
+/// How a stretch on the timeline is filled. With fewer colors, a pattern per speaker keeps them apart.
+enum FillPattern {
+    case solid, dotted, striped, crosshatch, outline, tint
 }
 
-/// The variant on screen. Remembered in the app's defaults, which also lets a launch pick one, for example
-/// `MeetingRecap -mockupColors soft -mockupNotes pins`.
+/// Which pattern each speaker gets. All solid is the first design. Your notes are not patterned.
+enum PatternSet: String, CaseIterable {
+    case solid, stripesDots, outlineStripes, dotsOutline, allPatterned, weight
+
+    var title: String {
+        switch self {
+        case .solid: "All solid"
+        case .stripesDots: "Solid, stripes, dots"
+        case .outlineStripes: "Solid, outline, stripes"
+        case .dotsOutline: "Solid, dots, outline"
+        case .allPatterned: "Stripes, dots, crosshatch"
+        case .weight: "Solid, light, outline"
+        }
+    }
+
+    /// Speakers A, B and C, in order; A is you.
+    var patterns: [FillPattern] {
+        switch self {
+        case .solid: [.solid, .solid, .solid]
+        case .stripesDots: [.solid, .striped, .dotted]
+        case .outlineStripes: [.solid, .outline, .striped]
+        case .dotsOutline: [.solid, .dotted, .outline]
+        case .allPatterned: [.striped, .dotted, .crosshatch]
+        case .weight: [.solid, .tint, .outline]
+        }
+    }
+
+    static func speaker(_ index: Int) -> FillPattern {
+        let patterns = Mockup.shared.patterns.patterns
+        return patterns[index % patterns.count]
+    }
+}
+
+/// The variants on screen. Remembered in the app's defaults (the same `look` and `patterns` keys as the trial branch),
+/// which also lets a launch pick them, for example `MeetingRecap -look indigoMint -patterns stripesDots -mockupNotes pins`.
 @Observable final class Mockup {
     static let shared = Mockup()
 
     var notesStyle: NotesStyle {
         didSet { UserDefaults.standard.set(notesStyle.rawValue, forKey: "mockupNotes") }
     }
-    var colors: SpeakerColors {
-        didSet { UserDefaults.standard.set(colors.rawValue, forKey: "mockupColors") }
+    var look: Look {
+        didSet { UserDefaults.standard.set(look.rawValue, forKey: "look") }
+    }
+    var patterns: PatternSet {
+        didSet { UserDefaults.standard.set(patterns.rawValue, forKey: "patterns") }
     }
     /// The label shown for a moment after a switch, naming what is on screen now.
     private(set) var banner: String?
@@ -67,20 +101,27 @@ enum SpeakerPattern {
     private init() {
         let defaults = UserDefaults.standard
         notesStyle = defaults.string(forKey: "mockupNotes").flatMap(NotesStyle.init) ?? .bars
-        colors = defaults.string(forKey: "mockupColors").flatMap(SpeakerColors.init) ?? .original
+        look = defaults.string(forKey: "look").flatMap(Look.init) ?? .original
+        patterns = defaults.string(forKey: "patterns").flatMap(PatternSet.init) ?? .solid
     }
 
     func nextNotesStyle() { setNotesStyle(Self.next(after: notesStyle)) }
-    func nextColors() { setColors(Self.next(after: colors)) }
+    func nextLook() { setLook(Self.next(after: look)) }
+    func nextPatterns() { setPatterns(Self.next(after: patterns)) }
 
     func setNotesStyle(_ style: NotesStyle) {
         notesStyle = style
         announce("Notes row", style.title, style)
     }
 
-    func setColors(_ colors: SpeakerColors) {
-        self.colors = colors
-        announce("Speaker colors", colors.title, colors)
+    func setLook(_ look: Look) {
+        self.look = look
+        announce("Look", look.title, look)
+    }
+
+    func setPatterns(_ patterns: PatternSet) {
+        self.patterns = patterns
+        announce("Speaker patterns", patterns.title, patterns)
     }
 
     private func announce<T: CaseIterable & Equatable>(_ what: String, _ title: String, _ value: T) {
@@ -108,14 +149,19 @@ struct MockupCommands: Commands {
         CommandMenu("Mockup") {
             Button("Next Notes Row Style") { Mockup.shared.nextNotesStyle() }
                 .keyboardShortcut("n", modifiers: [.control, .option])
-            Button("Next Speaker Colors") { Mockup.shared.nextColors() }
+            Button("Next Look (Speaker Colors)") { Mockup.shared.nextLook() }
                 .keyboardShortcut("c", modifiers: [.control, .option])
+            Button("Next Speaker Patterns") { Mockup.shared.nextPatterns() }
+                .keyboardShortcut("p", modifiers: [.control, .option])
             Divider()
             Picker("Notes Row", selection: Binding(get: { Mockup.shared.notesStyle }, set: { Mockup.shared.setNotesStyle($0) })) {
                 ForEach(NotesStyle.allCases, id: \.self) { Text($0.title).tag($0) }
             }
-            Picker("Speaker Colors", selection: Binding(get: { Mockup.shared.colors }, set: { Mockup.shared.setColors($0) })) {
-                ForEach(SpeakerColors.allCases, id: \.self) { Text($0.title).tag($0) }
+            Picker("Look", selection: Binding(get: { Mockup.shared.look }, set: { Mockup.shared.setLook($0) })) {
+                ForEach(Look.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            Picker("Speaker Patterns", selection: Binding(get: { Mockup.shared.patterns }, set: { Mockup.shared.setPatterns($0) })) {
+                ForEach(PatternSet.allCases, id: \.self) { Text($0.title).tag($0) }
             }
         }
     }
@@ -138,31 +184,25 @@ struct MockupBanner: View {
     }
 }
 
-/// A speaker's turn, legend mark or talk-time bar: the speaker's color, with the speaker's pattern on top when the
-/// chosen colors use patterns.
+/// A speaker's turn, legend mark or talk-time bar, in the speaker's color and pattern. Grey and solid for someone on
+/// the call whose speaker isn't known yet.
 struct SpeakerFill: View {
     let who: Int
     var known = true
     var radius: CGFloat = 2
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: radius)
-        let pattern = known ? Palette.pattern(who) : .solid
-        shape.fill(known ? Palette.speaker(who) : Palette.unknownSpeaker)
-            .overlay {
-                if pattern != .solid {
-                    PatternMarks(pattern: pattern).clipShape(shape)
-                }
-            }
+        TimelineBlock(color: known ? Palette.speaker(who) : Palette.unknownSpeaker,
+                      pattern: known ? PatternSet.speaker(who) : .solid, radius: radius)
     }
 }
 
-/// A speaker's mark beside their name: a dot, or a small swatch showing the pattern when the colors use patterns.
+/// A speaker's mark beside their name: a dot, or a small swatch showing the pattern when the speakers are patterned.
 struct SpeakerMark: View {
     let who: Int
 
     var body: some View {
-        if Palette.pattern(who) == .solid {
+        if Mockup.shared.patterns == .solid {
             Circle().fill(Palette.speaker(who)).frame(width: 8, height: 8)
         } else {
             SpeakerFill(who: who, radius: 2.5).frame(width: 16, height: 10)
@@ -170,39 +210,46 @@ struct SpeakerMark: View {
     }
 }
 
-/// Stripes or dots cut out of a fill in the window's background color.
-struct PatternMarks: View {
-    let pattern: SpeakerPattern
+/// One stretch on the timeline, or a legend swatch, filled in its color and pattern (from feat/app-calmer-colors).
+struct TimelineBlock: View {
+    let color: Color
+    var pattern: FillPattern = .solid
+    var radius: CGFloat = 2
 
     var body: some View {
-        Canvas { context, size in
-            let ink = GraphicsContext.Shading.color(Color(nsColor: .windowBackgroundColor).opacity(0.75))
-            switch pattern {
-            case .solid:
-                break
-            case .stripes:
-                var path = Path()
-                var x = -size.height
-                while x < size.width + size.height {
-                    path.move(to: CGPoint(x: x, y: size.height))
-                    path.addLine(to: CGPoint(x: x + size.height, y: 0))
-                    x += 5
-                }
-                context.stroke(path, with: ink, lineWidth: 1.6)
-            case .dots:
-                let step: CGFloat = 4
-                var row = 0
-                var y = step / 2
-                while y < size.height {
-                    var x = step / 2 + (row.isMultiple(of: 2) ? 0 : step / 2)
-                    while x < size.width {
-                        context.fill(Path(ellipseIn: CGRect(x: x - 1.1, y: y - 1.1, width: 2.2, height: 2.2)), with: ink)
-                        x += step
+        let shape = RoundedRectangle(cornerRadius: radius)
+        switch pattern {
+        case .solid:
+            shape.fill(color)
+        case .dotted:
+            shape.fill(color.opacity(0.12))
+                .overlay(Canvas { context, size in
+                    for y in stride(from: 2.5, to: size.height, by: 4) {
+                        for x in stride(from: 2.5, to: size.width, by: 4) {
+                            context.fill(Path(ellipseIn: CGRect(x: x - 1.2, y: y - 1.2, width: 2.4, height: 2.4)), with: .color(color))
+                        }
                     }
-                    y += step
-                    row += 1
-                }
-            }
+                })
+                .clipShape(shape)
+        case .striped, .crosshatch:
+            shape.fill(color.opacity(0.18))
+                .overlay(Canvas { context, size in
+                    var lines = Path()
+                    for x in stride(from: -size.height, to: size.width, by: 5) {
+                        lines.move(to: CGPoint(x: x, y: size.height))
+                        lines.addLine(to: CGPoint(x: x + size.height, y: 0))
+                        if pattern == .crosshatch {
+                            lines.move(to: CGPoint(x: x, y: 0))
+                            lines.addLine(to: CGPoint(x: x + size.height, y: size.height))
+                        }
+                    }
+                    context.stroke(lines, with: .color(color), lineWidth: pattern == .crosshatch ? 1.2 : 2)
+                })
+                .clipShape(shape)
+        case .outline:
+            shape.fill(color.opacity(0.12)).overlay(shape.strokeBorder(color, lineWidth: 1.5))
+        case .tint:
+            shape.fill(color.opacity(0.45))
         }
     }
 }

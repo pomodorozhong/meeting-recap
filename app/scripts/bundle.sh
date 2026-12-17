@@ -65,4 +65,5 @@ if [[ "$(cdhash "$app")" != "$old_hash" ]]; then
     fi
 fi
 echo "built $(pwd)/$app"
-echo "open it with: app/scripts/run.sh"
+# run.sh sets this when it calls this script, and opens the app itself.
+[[ -n "${MEETING_RECAP_RUN:-}" ]] || echo "open it with: $(pwd)/scripts/run.sh"

@@ -1,6 +1,6 @@
 # whisper-sortformer pipeline
 
-The first end-to-end pipeline for a saved recording ([#28](https://github.com/pomodorozhong/meeting-recap/issues/28)): audio → Whisper Large v3 (Mandarin by default, word timestamps) and Sortformer → speaker labels attached per word → an editable speaker mapping → a Traditional Chinese Markdown transcript → a local recap of topics, decisions, action items, proposals and open questions, each with transcript timestamps.
+The first end-to-end pipeline for a saved recording ([#28](https://github.com/pomodorozhong/meeting-recap/issues/28)): audio → Whisper Large v3 Turbo Q4 (Mandarin by default, word timestamps) and Who → speaker labels attached per word → an editable speaker mapping → a Traditional Chinese Markdown transcript → a local recap of topics, decisions, action items, proposals and open questions, each with transcript timestamps.
 
 It assembles the baseline from [decision 1](../../../docs/decisions.md) without further model comparison. It is made for an online call with two or three speakers in Mandarin with English terms. Everything runs locally on an M2 Pro with 16 GB of memory.
 
@@ -11,7 +11,7 @@ sequenceDiagram
     participant F as ffmpeg
     participant A as asr_stage.py (Whisper, MLX)
     participant D as fluidaudiocli / who-diarize (Swift)
-    participant S as summary_stage.py (Qwen3.5, MLX)
+    participant S as summary_stage.py (MiniCPM5 2B, MLX)
     participant O as OUT folder
 
     U->>R: run AUDIO OUT [--diarizer sortformer]
@@ -49,7 +49,7 @@ sequenceDiagram
     S->>O: summary.json, summary.md
 ```
 
-`recap.py` drives every stage, and the stages pass data only through files in the output folder. Each model (Whisper, the diarizer, Qwen) runs in its own process, one at a time, so only one model is in memory at once. `--resume` continues from the first stage that `stages.json` doesn't record as completed. Editing `speakers.json` and running `render` or `summarize --replace` rebuilds the transcript or recap from saved files, without rerunning ASR or diarization.
+`recap.py` drives every stage, and the stages pass data only through files in the output folder. Each model (Whisper, the diarizer, the recap model) runs in its own process, one at a time, so only one model is in memory at once. `--resume` continues from the first stage that `stages.json` doesn't record as completed. Editing `speakers.json` and running `render` or `summarize --replace` rebuilds the transcript or recap from saved files, without rerunning ASR or diarization.
 
 ## Setup (once, needs the network)
 
@@ -64,7 +64,7 @@ uv run --project experiments/pipelines/whisper-sortformer experiments/pipelines/
 ```
 
 - `swift build` takes about two and a half minutes. It builds FluidAudio's `fluidaudiocli` and Who's `who-diarize` at the pinned revisions into this folder's `.build/`.
-- `setup` downloads the two pinned Hugging Face snapshots (Whisper about 3 GB, Qwen about 5.6 GB) to the Hugging Face cache. It also runs Sortformer once on generated silence, so FluidAudio downloads its models to `~/Library/Application Support/FluidAudio/Models`, and downloads Who's int8 weights (44 MB) to `~/Library/Application Support/meeting-recap/who`, or to `$WHO_MODELS` if set. The old `--who` flag is still accepted and changes nothing.
+- `setup` downloads the pinned Hugging Face snapshots (Turbo Q4 by default, or `--asr all` for every recognizer; MiniCPM5 2B, about 1.3 GB) to the Hugging Face cache. It also runs Sortformer once on generated silence, so FluidAudio downloads its models to `~/Library/Application Support/FluidAudio/Models`, and downloads Who's int8 weights (44 MB) to `~/Library/Application Support/meeting-recap/who`, or to `$WHO_MODELS` if set. The old `--who` flag is still accepted and changes nothing.
 - `ffmpeg` and `ffprobe` must be on `PATH` (`brew install ffmpeg`).
 - **Weight digests:** FluidAudio fetches Sortformer's weights from its model repo's `main` branch, not a fixed revision. So `setup` hashes every downloaded diarizer file and refuses weights whose SHA-256 differs from `pins.py`. If it refuses after a fresh download, the upstream weights changed and the baseline below no longer applies to them.
 
@@ -78,8 +78,13 @@ uv run --project experiments/pipelines/whisper-sortformer experiments/pipelines/
 - **Output folder:** must be new or empty, and outside this Git checkout. An existing run is never replaced.
 - **Offline:** both Python model stages run with `HF_HUB_OFFLINE=1`, so they fail rather than download a different revision. Who and Sortformer load their cached weights. Before any stage runs, `run` checks the chosen diarizer's weights against their pinned SHA-256 (about 0.2 s), and refuses on a mismatch.
 - **Qwen3-ASR:** `--asr qwen3-asr-0.6b` transcribes with Qwen3-ASR 0.6B and its forced aligner (`mlx-qwen3-asr`), with the `--language` declared rather than detected, and writes the same `asr.json` shape as Whisper. The aligner drops punctuation, so each chunk's punctuation goes back on the word before it (or on a word the aligner spelled differently, when the mark follows the text that word stands for), and a mark inside a word ("twenty-four", "don't") stays in it; a Latin word gets Whisper's leading space only where the recognizer's text has one. The run records the aligner's revision and refuses a resume with another; a chunk the aligner gives no words stays as one word over the chunk, marked `"aligned": false`, and a result with text but no chunks becomes one such chunk over the recording. It passed its own test on the Audio8 calls (#113, #125); step 2 of the recap setup search times it (#136). `--split-digital-pauses` stays full Whisper only.
-- **Fast option:** cache every ASR revision with `setup --asr all`; then add `--asr turbo-q4` to `run`. You can also use Turbo with Sortformer. The run records the exact ASR revision and rejects a resume with a different model.
+- **Recognizer:** Turbo Q4 by default ([decision 28](../../../docs/decisions.md)): it stays under 5 GB with MLX's cache capped (4.41 GB on a 79-minute call), where full Whisper took 5.7 to 6.6 GB. The stage computes Whisper's log-Mel spectrogram five minutes at a time (`asr_stage.log_mel_blocks`), bit for bit the one `mlx-whisper` computes for the whole recording at once, which grew with the call's length and put Turbo at 6.06 to 6.93 GB on calls of 117 to 154 minutes. On the 154-minute call the stage's peak fell from 6.93 to 1.98 GB. Turbo's transcript of that call isn't the same from run to run either way (two runs with the library's spectrogram were 97.9% alike, and the blocked run was 97.5% and 98.8% like them), while three runs on a 16-minute call were identical. `--asr large-v3` uses full Whisper; cache it first with `setup --asr large-v3` or `setup --asr all`. The run records the exact ASR revision and rejects a resume with a different model.
 - **Long digital pauses:** `--split-digital-pauses` decodes speech spans separately with full Whisper when at least five seconds of samples are exactly zero. It keeps 250 ms of context at each cut and restores the source timestamps. This option targets digital edits and mutes; ordinary room noise does not trigger it. `run` refuses it with `--asr turbo-q4`: on the Audio8 collection Turbo invented a different fragment at the stretch before a digital pause, and the split raised its Mandarin error ([decision 27](../../../docs/decisions.md)).
+- **Record a call:** `record RECORDING OUT` runs [the recorder](../../capture/README.md) into the new folder RECORDING (`--app` and `--mic` as there) until you press Ctrl-C, mixes `system.m4a` and `mic.m4a` into `RECORDING/mixed.wav` (16 kHz mono, 32-bit float, not normalized; the ASR stage reads it as 16-bit, so a sum above full scale clips there), then runs every stage on it into OUT with `run`'s options. It checks OUT, RECORDING and the diarizer's weights before recording, so a mistake fails before the call. Wear headphones, as the recorder's README says.
+
+  ```bash
+  uv run --project experiments/pipelines/whisper-sortformer experiments/pipelines/whisper-sortformer/recap.py record ~/meeting-notes/2026-12-10-call-audio ~/meeting-notes/2026-12-10-call --app Teams
+  ```
 - **Digital silence:** when every converted sample is exactly zero, the transcript is empty and the recap identifies the silent recording. Neither Whisper nor the recap model runs. Quiet nonzero audio takes the ordinary path.
 
 Use `--keep-asr-segments` to give the recap a timestamp for each Whisper segment even when the speaker stays the same. With Turbo + Who, on three synthetic calls, this improved citation support on two and tied on one. With the defaults (full Whisper + Sortformer) it didn't help: on the same three calls no recap gained a fact you can rely on, and two facts went from stated to marked as still to check ([summary](../../../docs/experiments/2026-11-06-keep-segments-defaults.md)). Use it mainly with Turbo. Check the cited words: two lines can share a displayed second, and a valid timestamp does not guarantee a correct claim.
@@ -91,11 +96,11 @@ Use `--keep-asr-segments` to give the recap a timestamp for each Whisper segment
 | Stage | Writes | What it does |
 | --- | --- | --- |
 | `convert` | `audio.wav` | ffmpeg to 16 kHz mono 32-bit float, keeping the time origin |
-| `asr` | `asr.json` | Whisper Large v3 through `mlx-whisper`: explicit `zh` or `en`, word timestamps, `condition_on_previous_text=False` |
+| `asr` | `asr.json` | Whisper Large v3 Turbo Q4 (or `--asr`'s choice) through `mlx-whisper`: explicit `zh` or `en`, word timestamps, `condition_on_previous_text=False` |
 | `diarize` | `sortformer.raw.json` or `who.raw.json`, `diarization.json` | FluidAudio Sortformer (`fluidaudiocli sortformer`) or Who (`who-diarize`), converted to segments |
 | `attach` | `turns.json`, `speakers.json` | Each word gets the label it overlaps most (else the nearest within 1 s). Same-label words less than 1 s apart form one turn |
 | `transcript` | `transcript.md` | Speaker names applied, OpenCC `s2tw` to Traditional characters, one `**[HH:MM:SS] Name:**` paragraph per turn |
-| `summary` | `summary.json`, `summary.md` | Qwen3.5 9B through `mlx-lm`, described below |
+| `summary` | `summary.json`, `summary.md` | MiniCPM5 2B through `mlx-lm` with step 1's recap, described below |
 
 `run.json` records the input's name and SHA-256, the code commit, the pinned models and the diarizer weights' SHA-256. It also records the environment: macOS, Mac model, chip, memory, and the Python, MLX, `mlx-whisper`, `mlx-lm`, Swift and ffmpeg versions. `stages.json` records each stage's status, wall time, peak memory and output digests, or its error. `logs/` holds each process's output and `/usr/bin/time -l` report.
 
@@ -119,22 +124,22 @@ The recap names speakers as they were when it ran. `render` says when the names 
 
 The transcript goes to the model as `[HH:MM:SS] Name: text` lines, split into chunks of about 6,000 characters (about 15 minutes of speech), never mid-line.
 
-**Prompts and decoding.** Each chunk gets one prompt: [`pipeline.extract_prompt`](pipeline.py). A recording with several chunks gets one more prompt that merges the chunk notes. Decoding is greedy with thinking disabled, up to 4,096 tokens per reply.
+**Prompts and decoding.** The stage runs [`recap_model.py`](recap_model.py), the recap that [step 1 of the recap setup search](../../../docs/experiments/2026-12-01-recap-setups-by-budget.md) chose and the search's runner imports ([decision 28](../../../docs/decisions.md)), with the model, setting and fix pinned in [`pins.py`](pins.py): MiniCPM5 2B (`openbmb/MiniCPM5-2B-MLX`), thinking on with its model card's sampling (temperature 1.0, top-p 0.95) and seed 0 before each reply, up to 16,384 tokens per reply, and the fix `code-merge+loop-stop+split-retry+line-ids+salvage`. Each chunk gets one prompt ([`pipeline.extract_prompt`](pipeline.py)'s, with each line numbered `L1`, `L2`, … and cited by its number). Chunk notes are merged in code, not by another prompt; a reply that repeats one citation ten times in a row is stopped and its JSON closed; a chunk whose reply can't be read is split in half and asked again, down to quarters; and a reply still unreadable keeps the items that read on their own. The stage's peak was 3.2 to 3.6 GB on hour-long real calls in step 2.
 
 **What the model is told:**
 - Write in Traditional Chinese and keep English terms.
 - Keep decisions apart from proposals and open questions.
 - Fill an owner or deadline only when the transcript states it.
-- Cite the timestamps that support each point.
+- Cite the line numbers that support each point; code maps each to its line's timestamp.
 
-**Checks after the reply.** The pipeline keeps only cited timestamps that begin a transcript line. `summary.md` marks an item with no remaining support as "(no supporting timestamp)". `summary.json` keeps every raw reply, the parsed notes and the counts of dropped evidence.
+**Checks after the reply.** The pipeline keeps only cited timestamps that begin a transcript line. `summary.md` marks an item with no remaining support as "(no supporting timestamp)". `summary.json` keeps every raw reply, the parsed notes, the counts of dropped evidence, and what each fix did (`loops_stopped`, `splits`, `salvaged`, `salvage_items_dropped`).
 
 **Limits.** The recap is a first draft. Nothing checks that a cited line actually says what the item claims. Read the cited lines before relying on a decision or an action item.
 
 ## Failures and reruns
 
 - **A failed stage:** the run exits nonzero with `error: stage <name> failed: …` and the last log lines. `stages.json` records the failure, and every completed output stays. Fix the cause and rerun with `--resume`. It reruns only stages that aren't recorded as completed with unchanged output digests, and it refuses a different recording.
-- **An unreadable recap:** when Qwen's reply holds no JSON object, the summary stage fails and keeps every reply it got in `.summary.partial.json` in the output folder, so the reply can be read. Decoding is greedy, so `--resume` gets the same reply.
+- **An unreadable recap:** when no reply can be read, even after the split and the salvage, the summary stage fails and keeps every reply it got in `.summary.partial.json` in the output folder, so the reply can be read. The seed is set before each reply, so `--resume` gets the same replies on the same machine and versions.
 - **Sortformer:** `fluidaudiocli` exits 0 even when it fails, so the diarize stage treats a missing output file as a failure.
 - **Partial files:** outputs are written beside their destination and renamed into place, so a crash leaves no half-written file under its final name.
 - **Summary refusal:** `summarize` refuses to replace `summary.md` unless given `--replace`.
@@ -146,13 +151,13 @@ Each stage process runs under `/usr/bin/time -l`. `stages.json` records:
 - **`max_rss_bytes`:** maximum resident set size.
 - **`peak_footprint_bytes`:** the peak memory footprint macOS reports.
 
-Neither of the last two counts Metal buffers fully. For an MLX model they can show under 1 GB while the GPU holds about 5 GB of weights. The MLX stages therefore also record **`mlx_peak_bytes`**, MLX's own peak allocation; read memory for those stages from that field. The `total` entry is the wall time of that invocation only, so a resumed run counts just the stages it ran.
+Neither of the last two counts Metal buffers fully. For an MLX model they can show under 1 GB while the GPU holds about 5 GB of weights. The MLX stages therefore also record **`mlx_peak_bytes`**, MLX's own peak allocation. Each stage's **`peak_bytes`** is the larger of its peak footprint and `mlx_peak_bytes`, and the `peaks` entry lists them with the highest and whether every stage stayed under the 5 GB stage limit (`within_limit`); `run` prints that line at the end. Every MLX stage caps MLX's buffer cache at 1 GB (`pins.limit_mlx_cache`), since the footprint counts the cache: uncapped, Turbo peaked at 11.3 GB on a 50-minute call. The `total` entry is the wall time of that invocation only, so a resumed run counts just the stages it ran, and `peaks` covers the stages recorded so far.
 
 ## Pins
 
 Each pin is written down once:
 
-- **Model revisions and weight digests:** [`pins.py`](pins.py) holds the Whisper and Qwen Hugging Face revisions and the SHA-256 of the Sortformer and Who weight folders. Whisper runs through `mlx-whisper` and the recap through `mlx-lm`. Licences: Qwen3.5 is Apache-2.0, and Who is under the Desert Ant Labs Source-Available License.
+- **Model revisions and weight digests:** [`pins.py`](pins.py) holds the recognizers' and the recap models' Hugging Face revisions, the recap's model, setting and fix, and the SHA-256 of the Sortformer and Who weight folders. Whisper runs through `mlx-whisper` and the recap through `mlx-lm`. Licences: Qwen3.5 is Apache-2.0, and Who is under the Desert Ant Labs Source-Available License.
 - **Swift packages:** [`Package.resolved`](Package.resolved) holds the FluidAudio and `desert-ant-core` revisions. `pins.py` reads them from there, and a test checks that `Package.swift` asks for the same ones. The `desert-ant-core` revision is tag `v4.2.1`, which names the Who weights `desert-ant-labs/who` `v0.3.4`, Core ML int8. Sortformer's model is `Sortformer_v2.1.mlmodelc`, as in [docs/runners.md](../../../docs/runners.md).
 - **Python packages and interpreter:** [`uv.lock`](uv.lock) and [`.python-version`](.python-version). Script conversion uses `opencc-python-reimplemented`'s `s2tw`.
 
@@ -184,6 +189,34 @@ uv run --project experiments/synthetic-call experiments/synthetic-call/score_spe
 ```
 
 Add `--diarizer who` to `run`, into a new folder, for the Who column. On the same hardware and versions, expect the speaker agreement figures below. On other hardware or versions, expect close but not identical results: Whisper's word times, Sortformer's turns and the recap's wording can all shift slightly. Times scale with the chip and with what else is running. Compare the call's `call_sha256` first, as its README says.
+
+## Acceptance under 5 GB (2026-12-09 and 2026-12-10)
+
+[Decision 28](../../../docs/decisions.md)'s acceptance: every one of the 16 saved real calls and one new recording finishes, every stage's peak (`peak_bytes`) stays under 5 GB, and every recap has items. All of it passed, with the defaults (Turbo Q4, Who, MiniCPM5 2B sampled), on the M2 Pro with 16 GB of memory. The real calls are private and stay in the review dataset; the table gives only their lengths and results.
+
+| Call | Minutes | ASR (GB) | Diarize (GB) | Recap (GB) | Highest (GB) | Recap items |
+| --- | --- | --- | --- | --- | --- | --- |
+| real-01 | 16 | 2.35 | 0.33 | 3.67 | 3.67 | 32 |
+| real-02 | 19 | 2.55 | 0.35 | 3.32 | 3.32 | 32 |
+| real-03 | 30 | 2.61 | 0.39 | 3.66 | 3.66 | 52 |
+| real-04 | 37 | 2.47 | 0.42 | 3.67 | 3.67 | 39 |
+| real-05 | 38 | 2.69 | 0.42 | 3.71 | 3.71 | 44 |
+| real-06 | 41 | 2.86 | 0.43 | 3.59 | 3.59 | 56 |
+| real-07 | 50 | 2.99 | 0.47 | 3.35 | 3.35 | 43 |
+| real-08 | 53 | 3.01 | 0.48 | 3.38 | 3.38 | 58 |
+| real-09 | 58 | 3.36 | 0.50 | 3.42 | 3.42 | 37 |
+| real-10 | 133 | 2.79 | 0.80 | 3.69 | 3.69 | 277 |
+| real-11 | 77 | 3.81 | 0.57 | 3.67 | 3.81 | 55 |
+| real-12 | 79 | 4.01 | 0.58 | 3.68 | 4.01 | 110 |
+| real-13 | 97 | 4.54 | 0.65 | 3.69 | 4.54 | 54 |
+| real-14 | 117 | 2.68 | 0.73 | 3.73 | 3.73 | 95 |
+| real-15 | 154 | 2.95 | 0.87 | 3.70 | 3.70 | 122 |
+| real-16 | 52 | 3.08 | 0.48 | 3.70 | 3.70 | 46 |
+| New recording | 48.5 | 2.41 | 0.47 | 3.66 | 3.66 | 36 |
+
+- **Which code ran:** 13 real calls ran at `63565a0` on 2026-12-09. real-11 crashed there on punctuation-only segments with no word times, and finished with `--resume` after `4ba0110` fixed that. real-10, -14 and -15 first passed every stage but went over 5 GB in the ASR stage (6.06, 6.51 and 6.93 GB), so they were run again into new folders at `78e4181`, which computes the spectrogram in blocks; their rows are from that run. The other 13 calls weren't rerun at `78e4181`: the change only lowers the ASR stage's peak, and their ASR stage already stayed under 5 GB.
+- **The new recording:** a 48.5-minute two-track call made with the prototype app's recorder (`RecorderCore`, the same recorder as `record.swift`), mixed as `record` mixes it and run with `run` at `78e4181`. Who gave it 6 speaker labels; the number of people on the call wasn't checked against that.
+- **Not tested:** `record` itself, the command that runs the recorder and then the pipeline, ran only with a fake recorder in the tests. The recap's quality isn't graded here; that is the recap setup search's step 3 and the answer keys in [#28](https://github.com/pomodorozhong/meeting-recap/issues/28).
 
 ## Baseline on the synthetic call (2026-11-01)
 
@@ -247,4 +280,5 @@ The point of this baseline is to see where the whole pipeline loses most before 
 - **Speakers:** the speaker count is not set. Sortformer handles at most four speakers; Who is built for at most four per five-minute piece.
 - **Overlaps:** overlapping speech goes to one speaker per word.
 - **ASR runtime:** Whisper runs through MLX, not the WhisperKit CLI used on 2026-10-24. It has the same model weights but no VAD chunking, and long silences can still produce stray text.
-- **Scope:** no live capture, GUI, or search.
+- **Recap model:** MiniCPM5 2B sampled was pinned on step 3's first grades, on two short synthetic calls; the project owner's pick between the setups under 5 GB may change `pins.RECAP_MODEL` and `pins.RECAP_SETTING`. LFM3-1.7B loads through `mlx-vlm`, which this environment doesn't install, so pinning it needs that package added here first.
+- **Scope:** no live transcription, GUI, or search.

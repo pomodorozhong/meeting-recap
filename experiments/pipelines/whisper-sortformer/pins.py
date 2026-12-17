@@ -21,8 +21,25 @@ QWEN_PATTERNS = ["*.json", "*.safetensors", "*.txt", "*.model"]
 
 def is_qwen(model):
     return model.startswith("qwen3-asr")
-SUMMARY_REPO = "mlx-community/Qwen3.5-9B-4bit"
-SUMMARY_REVISION = "8b2b98c00a6b4d291155e4890773ca8f769aee53"
+# Recap models: name -> (repository, revision, loader), pinned as in experiments/small-recap-models/run.py (a test
+# checks they match). recap_model.py runs them; experiments/recap-setups compares them.
+RECAP_MODELS = {
+    "qwen3.5-9b": ("mlx-community/Qwen3.5-9B-4bit", "8b2b98c00a6b4d291155e4890773ca8f769aee53", "mlx-lm"),
+    "gemma4-e2b": ("lmstudio-community/gemma-4-E2B-it-MLX-4bit", "31512dab743c73974a99795270031a6f85072d94", "mlx-lm"),
+    "minicpm5-2b": ("openbmb/MiniCPM5-2B-MLX", "c8c072dbfbc5ce9c8faf3fbff9665b86fdc29c62", "mlx-lm"),
+    "lfm3-1.7b": ("LiquidAI/LFM3-1.7B-MLX-4bit", "91f34088d6946482cbcae11b85d4657093618c34", "mlx-vlm"),
+    "spark-x2.6-4b": ("mlx-community/Spark-X2.6-4B-OptiQ-4bit", "6d83e911abefcbbb9c7c595e6517264f36db03dd", "mlx-lm"),
+}
+# Qwen3.5 9B, the recap model until decision 28; step 1 of the recap setup search and older experiments compare
+# against it.
+QWEN_RECAP = "qwen3.5-9b"
+QWEN_RECAP_REPO, QWEN_RECAP_REVISION = RECAP_MODELS[QWEN_RECAP][:2]
+# The pipeline's recap (decision 28): step 1's fix with one model and setting, each stage under 5 GB. MiniCPM5 2B
+# sampled graded best of the setups under 5 GB on step 3's first two calls (8 of 9 facts safe), at a 3.2 to 3.6 GB
+# peak in step 2.
+RECAP_MODEL, RECAP_SETTING = "minicpm5-2b", "sampled"
+RECAP_FIX = "code-merge+loop-stop+split-retry+line-ids+salvage"
+SUMMARY_REPO, SUMMARY_REVISION = RECAP_MODELS[RECAP_MODEL][:2]
 
 
 def swift_revision(identity):

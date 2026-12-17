@@ -28,6 +28,8 @@ swift experiments/capture/record.swift --mic '?'
 
 The first run asks to allow **Screen & System Audio Recording** and **Microphone** for your terminal app (System Settings > Privacy & Security). Restart the terminal after granting them.
 
+To record a call and get its notes in one command, use the pipeline's `record` command ([its README](../pipelines/whisper-sortformer/README.md#run-offline)): it runs this recorder, mixes the two tracks and runs every stage.
+
 ## Output
 
 | File | Holds |

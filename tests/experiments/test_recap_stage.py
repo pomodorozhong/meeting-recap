@@ -67,7 +67,7 @@ class Prompts(unittest.TestCase):
         self.assertEqual(stage.extract_prompt(lines, 2, 3), pipeline.extract_prompt(lines, 2, 3))
         self.assertEqual(stage.merge_prompt([NOTES]), pipeline.merge_prompt([NOTES]))
         self.assertEqual(stage.chunks(transcript(200)), pipeline.chunks(transcript(200)))
-        self.assertEqual((stage.MODEL_REPO, stage.MODEL_REVISION), (pins.SUMMARY_REPO, pins.SUMMARY_REVISION))
+        self.assertEqual((stage.MODEL_REPO, stage.MODEL_REVISION), (pins.QWEN_RECAP_REPO, pins.QWEN_RECAP_REVISION))
 
     def test_noise_variant_only_reorders_the_schema(self):
         a, b = json.loads(stage.SCHEMA), json.loads(stage.SCHEMA_REORDERED)

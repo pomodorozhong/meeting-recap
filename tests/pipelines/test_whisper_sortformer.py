@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -13,6 +14,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "experiments/pipelines/whisper-sortformer"))
 
+import keep_models  # noqa: E402
+import pins  # noqa: E402
 import pipeline  # noqa: E402
 import recap  # noqa: E402
 
@@ -701,6 +704,100 @@ class Pins(unittest.TestCase):
             with mock.patch.object(recap.pins, "diarizer_weights", return_value=(Path(directory) / "none", digest)):
                 with self.assertRaisesRegex(ValueError, "run `recap.py setup` first"):
                     recap.pins.check_weights("who")
+
+
+class KeepPinnedModels(unittest.TestCase):
+    """#138: pinned snapshots get a ref, so `hf cache prune` keeps them; checked on a fake cache, never the real one."""
+    UNPINNED = "0123456789abcdef0123456789abcdef01234567"
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.cache = self.home / "hub"
+
+    def cached(self, repo, revision):
+        """A snapshot laid out as huggingface_hub downloads it by commit hash: a blob, a symlink to it, no refs."""
+        folder = self.cache / f"models--{repo.replace('/', '--')}"
+        (folder / "blobs").mkdir(parents=True)
+        (folder / "blobs" / "f00d").write_text("{}")
+        snapshot = folder / "snapshots" / revision
+        snapshot.mkdir(parents=True)
+        (snapshot / "config.json").symlink_to("../../blobs/f00d")
+        return snapshot
+
+    def hf(self, *arguments):
+        """The hf CLI of this uv project's huggingface_hub, on the fake cache only."""
+        executable = Path(sys.executable).with_name("hf")
+        if not executable.exists():
+            self.skipTest("the hf CLI is not installed beside this Python")
+        env = {**os.environ, "HF_HOME": str(self.home), "HF_HUB_OFFLINE": "1", "NO_COLOR": "1"}
+        return subprocess.run([str(executable), "cache", *arguments, "--cache-dir", str(self.cache)], env=env,
+                              capture_output=True, text=True, check=True).stdout
+
+    def refs(self):
+        from huggingface_hub import scan_cache_dir
+
+        return {(repo.repo_id, revision.commit_hash): set(revision.refs)
+                for repo in scan_cache_dir(self.cache).repos for revision in repo.revisions}
+
+    def test_a_pinned_download_gets_a_ref_and_prune_keeps_it(self):
+        repo, revision = pins.SUMMARY_REPO, pins.SUMMARY_REVISION
+        snapshot = self.cached(repo, revision)
+        self.cached("example/unpinned", self.UNPINNED)
+        with mock.patch("huggingface_hub.snapshot_download", return_value=str(snapshot)) as download:
+            self.assertEqual(pins.snapshot(repo, revision), str(snapshot))
+        download.assert_called_once_with(repo_id=repo, revision=revision, allow_patterns=None)
+        ref = f"meeting-recap-{revision[:12]}"
+        self.assertEqual((snapshot.parent.parent / "refs" / ref).read_text(), revision)
+        self.assertEqual(self.refs(), {(repo, revision): {ref}, ("example/unpinned", self.UNPINNED): set()})
+        listed = {row["repo_id"]: row["refs"] for row in json.loads(self.hf("ls", "--format", "json"))}
+        self.assertEqual(listed, {repo: [ref], "example/unpinned": []})
+        pruned = self.hf("prune", "--dry-run")
+        self.assertIn("example/unpinned", pruned)
+        self.assertNotIn(repo, pruned)
+        self.assertTrue(snapshot.is_dir())
+
+    def test_keeping_twice_changes_nothing_and_two_revisions_of_one_repo_both_keep(self):
+        first = self.cached("example/two", "1" * 40)
+        second = first.parent / ("2" * 40)
+        shutil.copytree(first, second, symlinks=True)
+        ref = pins.keep(first)
+        written = ref.stat().st_mtime_ns
+        self.assertEqual(pins.keep(first), ref)
+        self.assertEqual(ref.stat().st_mtime_ns, written)
+        pins.keep(second)
+        self.assertEqual(sorted(p.name for p in ref.parent.iterdir()),
+                         ["meeting-recap-111111111111", "meeting-recap-222222222222"])
+        self.assertEqual(self.refs()[("example/two", "2" * 40)], {"meeting-recap-222222222222"})
+
+    def test_keep_refuses_a_path_that_is_not_a_cached_snapshot(self):
+        for path in [self.home, self.home / "snapshots" / "main", self.home / "snapshots" / ("1" * 40)]:
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "not a cached Hugging Face snapshot"):
+                pins.keep(path)
+
+    def test_keep_models_refs_the_cached_pins_of_every_experiment_without_downloading(self):
+        revisions = keep_models.pinned_revisions()
+        # Pins from the pipeline and from experiments that call snapshot_download themselves.
+        self.assertLessEqual({pins.SUMMARY_REVISION, pins.QWEN_ALIGNER[1], *(r for _, r in pins.ASR_MODELS.values()),
+                              *(r for _, r, _ in pins.RECAP_MODELS.values())}, revisions)
+        mlx = (ROOT / "experiments/mlx/run.py").read_text()
+        self.assertTrue(set(keep_models.HASH_IN_TEXT.findall(mlx)) <= revisions)
+        self.assertNotIn(self.UNPINNED, revisions)
+        pinned = [self.cached(repo, revision) for repo, revision in [pins.QWEN_ALIGNER, pins.ASR_MODELS["turbo-q4"]]]
+        self.cached("example/unpinned", self.UNPINNED)
+        output = io.StringIO()
+        with mock.patch.dict(sys.modules, {"huggingface_hub": None}), \
+                mock.patch.object(sys, "argv", ["keep_models.py", "--cache-dir", str(self.cache)]), \
+                contextlib.redirect_stdout(output):
+            keep_models.main()
+        self.assertIn("2 pinned snapshots", output.getvalue())
+        self.assertIn(f"kept {pins.QWEN_ALIGNER[0]}@{pins.QWEN_ALIGNER[1]}", output.getvalue())
+        refs = self.refs()
+        for snapshot in pinned:
+            self.assertEqual(len(refs[next(k for k in refs if k[1] == snapshot.name)]), 1)
+        self.assertEqual(refs[("example/unpinned", self.UNPINNED)], set())
+        self.assertNotIn(pins.QWEN_ALIGNER[0], self.hf("prune", "--dry-run"))
 
 
 if __name__ == "__main__":

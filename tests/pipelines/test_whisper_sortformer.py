@@ -207,6 +207,41 @@ class Runs(unittest.TestCase):
         self.assertEqual(saved["notes"]["topics"][0]["title"], "Demo")
         self.assertFalse(any(p.name.startswith(".") for p in self.out.iterdir()), "partial files left behind")
 
+    def test_a_language_warning_is_printed_and_recorded_but_changes_nothing_else(self):
+        warning = "the recording sounds like English (5 of 5 windows), but --language zh was given"
+        plain = self.fake_python_stage
+
+        def warned(out, name, script, *args):
+            stats = plain(out, name, script, *args)
+            if name == "asr":
+                target = Path(args[1])
+                data = json.loads(target.read_text())
+                target.write_text(json.dumps({**data, "language_check": {"warning": warning}}))
+            return stats
+
+        errors = io.StringIO()
+        with mock.patch.object(self, "fake_python_stage", warned), \
+             mock.patch.object(recap.sys, "stderr", errors):
+            with mock.patch.object(recap, "python_stage", warned), \
+                 mock.patch.object(recap, "diarize", self.fake_diarize), \
+                 mock.patch.object(recap.pins, "check_weights", self.fake_check_weights), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(recap.main(["run", str(self.audio), str(self.out)]), 0)
+        self.assertIn(f"warning: {warning}", errors.getvalue())
+        self.assertEqual(self.stages()["asr"]["language_warning"], warning)
+        self.assertEqual(self.stages()["summary"]["status"], "completed")
+
+        quiet = self.root / "quiet"
+        errors = io.StringIO()
+        with mock.patch.object(recap.sys, "stderr", errors):
+            with mock.patch.object(recap, "python_stage", plain), \
+                 mock.patch.object(recap, "diarize", self.fake_diarize), \
+                 mock.patch.object(recap.pins, "check_weights", self.fake_check_weights), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(recap.main(["run", str(self.audio), str(quiet)]), 0)
+        self.assertNotIn("warning:", errors.getvalue())
+        self.assertNotIn("language_warning", json.loads((quiet / "stages.json").read_text())["asr"])
+
     def test_an_existing_output_folder_is_refused(self):
         self.out.mkdir()
         (self.out / "keep.txt").write_text("mine")
@@ -478,6 +513,95 @@ class Runs(unittest.TestCase):
         self.assertEqual(self.main(*args, "--split-digital-pauses"), 0)
         self.assertEqual(self.main(*args, "--resume"), 1)
 
+    def test_language_check_windows_stay_inside_speech(self):
+        import asr_stage
+
+        rate, window = 16000, 30 * 16000
+        self.assertEqual(asr_stage.check_windows([], rate), [])
+        self.assertEqual(asr_stage.check_windows([(0, 10 * rate)], rate), [(0, 10 * rate)])
+        one = asr_stage.check_windows([(0, 600 * rate)], rate)
+        self.assertEqual(len(one), 5)
+        self.assertTrue(all(b - a == window for a, b in one))
+        self.assertEqual([a for a, _ in one], sorted({a for a, _ in one}))
+        spans = [(0, 40 * rate), (200 * rate, 260 * rate), (500 * rate, 505 * rate)]
+        windows = asr_stage.check_windows(spans, rate)
+        self.assertEqual(len(windows), 3)  # 105 s of speech holds three windows
+        for a, b in windows:
+            self.assertTrue(any(x <= a and b <= y for x, y in spans), (a, b))
+
+    def test_language_check_warns_only_when_most_windows_name_the_other_language(self):
+        import asr_stage
+
+        def windows(*found):
+            return [{"detected": code} for code in found]
+
+        mixed = asr_stage.verdict(windows("zh", "en", "zh", "zh", "en"), "zh")
+        self.assertEqual((mixed["detected"], mixed["warning"]), ("zh", None))
+        wrong = asr_stage.verdict(windows("en", "en", "zh", "en", "en"), "zh")
+        self.assertEqual(wrong["detected"], "en")
+        self.assertIn("sounds like English (4 of 5 windows)", wrong["warning"])
+        self.assertIn("--language en", wrong["warning"])
+        self.assertIn("rerun with --language zh", asr_stage.verdict(windows("zh"), "en")["warning"])
+        tie = asr_stage.verdict(windows("en", "zh"), "zh")
+        self.assertEqual((tie["detected"], tie["warning"]), (None, None))
+        other = asr_stage.verdict(windows(None, None, "en"), "zh")  # Qwen naming a third language counts for neither
+        self.assertEqual(other["detected"], "en")
+        self.assertIsNone(asr_stage.verdict([], "zh")["warning"])
+
+    def test_language_check_failure_keeps_the_transcript(self):
+        import asr_stage
+        import numpy as np
+        from scipy.io import wavfile
+
+        wav = self.root / "speech.wav"
+        wavfile.write(wav, 16000, np.full(16000, 0.01, dtype="float32"))
+        reply = {"text": " x", "segments": [{"start": 0.1, "end": 0.2, "text": " x",
+                                             "words": [{"start": 0.1, "end": 0.2, "word": " x"}]}]}
+        model = mock.MagicMock()
+        model.transcribe.return_value = reply
+        targets = {}
+        for name, failing in (("checked", False), ("failed", True)):
+            found = [{"detected": "en", "start_samples": 0, "end_samples": 16000}]
+            side = RuntimeError("no model") if failing else None
+            with mock.patch.dict(sys.modules, {"mlx_whisper": model}), mock.patch.object(asr_stage, "snapshot"), \
+                 mock.patch.object(asr_stage, "whisper_languages", return_value=found, side_effect=side), \
+                 mock.patch.object(asr_stage, "mlx_peak_bytes", return_value=1), \
+                 mock.patch.object(asr_stage, "limit_mlx_cache", return_value=5):
+                targets[name] = self.root / f"{name}.json"
+                asr_stage.main(wav, targets[name], "zh")
+        checked, failed = (json.loads(targets[n].read_text()) for n in ("checked", "failed"))
+        self.assertIn("sounds like English", checked["language_check"]["warning"])
+        self.assertEqual(failed["language_check"]["error"], "RuntimeError: no model")
+        self.assertIsNone(failed["language_check"]["warning"])
+        self.assertEqual((checked["text"], checked["segments"]), (failed["text"], failed["segments"]))
+        self.assertEqual(model.transcribe.call_count, 2)
+
+    def test_language_check_evaluation_scores_both_settings_and_skips_silence(self):
+        import asr_stage
+        import language_check_eval
+        import numpy as np
+        from scipy.io import wavfile
+
+        fixtures = self.root / "fixtures"
+        for name, language, samples in (("english", "en", np.full(16000, 100, np.int16)),
+                                        ("mandarin", None, np.full(16000, 100, np.int16)),
+                                        ("silence", None, np.zeros(16000, np.int16))):
+            (fixtures / name).mkdir(parents=True)
+            wavfile.write(fixtures / name / "call.wav", 16000, samples)
+            (fixtures / name / "manifest.json").write_text(json.dumps({"language": language} if language else {}))
+
+        def check(samples, rate, language, model, path):  # hears English everywhere
+            return asr_stage.verdict([{"detected": "en"}], language)
+
+        with mock.patch.object(language_check_eval, "model_path", return_value="model"):
+            rows = language_check_eval.evaluate(fixtures, "large-v3", check)
+        self.assertEqual(rows["silence"], {"spoken": "zh", "skipped": "digital_silence"})
+        self.assertEqual((rows["english"]["warns_when_right"], rows["english"]["warns_when_wrong"]), (False, True))
+        self.assertEqual((rows["mandarin"]["warns_when_right"], rows["mandarin"]["warns_when_wrong"]), (True, False))
+        self.assertEqual(language_check_eval.summary(rows),
+                         {"recordings": 3, "checked": 2, "false_warnings": ["mandarin"],
+                          "missed_wrong_language": ["mandarin"], "errors": []})
+
     def test_qwen_writes_whisper_shaped_asr_with_the_language_declared(self):
         import asr_stage
         import numpy as np
@@ -499,7 +623,12 @@ class Runs(unittest.TestCase):
             target = self.root / "asr.json"
             asr_stage.main(wav, target, "zh", "qwen3-asr-0.6b")
         data = json.loads(target.read_text())
-        self.assertEqual(transcribe.call_args.kwargs["language"], "Chinese")
+        self.assertEqual(transcribe.call_args_list[0].kwargs["language"], "Chinese")
+        # then the language check, on the one window of speech, with no language given
+        self.assertEqual(transcribe.call_count, 2)
+        self.assertNotIn("language", transcribe.call_args_list[1].kwargs)
+        self.assertEqual(data["language_check"]["detected"], "zh")
+        self.assertIsNone(data["language_check"]["warning"])
         self.assertEqual((data["model"], data["language"], data["mlx_cache_limit_bytes"]), ("Qwen/Qwen3-ASR-0.6B", "zh", 5))
         self.assertEqual([w["word"] for w in data["segments"][0]["words"]], ["我们", " OK"])
         with self.assertRaises(ValueError):

@@ -379,7 +379,8 @@ def mix(recording):
     """The recorder's two tracks as one 16 kHz mono file for the pipeline: system audio downmixed, plus the mic.
 
     The recorder writes both on one timeline and pads them to the same length, so they add sample for sample. The mix
-    is 32-bit float and not normalized, so neither side is turned down and loud overlaps don't clip."""
+    is 32-bit float and not normalized, so neither side is turned down and the file itself keeps loud overlaps
+    unclipped; the ASR stage decodes it to 16-bit, which clips any sum above full scale."""
     recording = Path(recording)
     partial, mixed = recording / ".mixed.partial.wav", recording / "mixed.wav"
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(recording / "system.m4a"),
@@ -392,8 +393,12 @@ def mix(recording):
 
 def record(args):
     """Record with experiments/capture/record.swift until Ctrl-C, mix its tracks, then run every stage on the mix."""
-    recording = Path(args.recording).resolve()
+    recording, out = Path(args.recording).resolve(), Path(args.out).resolve()
     check_out(args.out)
+    if recording == out or recording in out.parents or out in recording.parents:
+        raise ValueError("RECORDING and OUT must be separate folders, neither inside the other")
+    if recording.exists() and any(recording.iterdir()):
+        raise ValueError(f"{recording} already exists and is not empty; choose a new folder for the recording")
     if args.split_digital_pauses:
         raise ValueError("record takes no --split-digital-pauses; run the pipeline on RECORDING/mixed.wav for it")
     pins.check_weights(args.diarizer)  # fail before the call, not after it

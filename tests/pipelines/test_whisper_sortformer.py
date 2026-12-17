@@ -336,6 +336,12 @@ class Runs(unittest.TestCase):
         self.assertEqual(self.main("summarize", str(self.out)), 0)
         self.assertEqual(self.stages()["peaks"]["stages"]["summary"], 2)
 
+    def test_record_refuses_an_output_folder_inside_the_recording(self):
+        with mock.patch.object(recap.subprocess, "run", side_effect=AssertionError("recorded")):
+            self.assertEqual(self.main("record", str(self.root / "recording"), str(self.root / "recording" / "out")),
+                             1)
+            self.assertEqual(self.main("record", str(self.out), str(self.out)), 1)
+
     def test_who_is_the_default_diarizer(self):
         self.assertEqual(self.main("run", str(self.audio), str(self.out), "--no-summary"), 0)
         self.assertTrue((self.out / "who.raw.json").exists())

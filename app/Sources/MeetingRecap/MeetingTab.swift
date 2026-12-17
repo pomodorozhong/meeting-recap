@@ -423,34 +423,97 @@ struct NotesStrip: View {
     let pick: ((Double) -> Void)?
 
     var body: some View {
+        let style = Mockup.shared.notesStyle
+        let height: CGFloat = switch style {
+        case .bars: 10
+        case .pins: 22
+        case .outline: 16
+        }
         GeometryReader { box in
             let width = box.size.width
             let total = max(duration, 1)
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 3).fill(.quaternary.opacity(0.5)).frame(width: width, height: 10)
+                switch style {
+                case .bars:
+                    RoundedRectangle(cornerRadius: 3).fill(.quaternary.opacity(0.5)).frame(width: width, height: 10)
+                case .pins:
+                    // A hairline the pins stand on, not a lane like the turns.
+                    Rectangle().fill(.secondary.opacity(0.35)).frame(width: width, height: 1).offset(y: 18)
+                case .outline:
+                    EmptyView()
+                }
                 ForEach(notes) { note in
                     let end: Double = note.end ?? now ?? (start + duration)
                     let span: Double = (end - note.start) / total * Double(width)
                     let x: Double = (note.start - start) / total * Double(width)
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Palette.note.opacity(note.end == nil ? 0.55 : 1))
-                        .frame(width: max(4, span), height: 10)
-                        .offset(x: x)
+                    let typing = note.end == nil
+                    switch style {
+                    case .bars:
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(Palette.note.opacity(typing ? 0.55 : 1))
+                            .frame(width: max(4, span), height: 10)
+                            .offset(x: x)
+                    case .pins:
+                        NotePin(span: span, typing: typing).offset(x: x - 7)
+                    case .outline:
+                        NoteChip(typing: typing).frame(width: max(18, span), height: 16).offset(x: x)
+                    }
                 }
                 if let position {
-                    Rectangle().fill(.primary).frame(width: 1.5, height: 10)
+                    Rectangle().fill(.primary).frame(width: 1.5, height: height)
                         .offset(x: min(max((position - start) / total, 0), 1) * width - 0.75)
                 }
             }
-            .frame(width: width, height: 10, alignment: .topLeading)
+            .frame(width: width, height: height, alignment: .topLeading)
             .clipped()
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
                 pick?(start + min(max(drag.location.x / width, 0), 1) * total)
             })
         }
-        .frame(height: 10)
+        .frame(height: height)
         .help("Your notes, from first keystroke to Return.")
+    }
+}
+
+/// MOCKUP: a note on the Notes row as a pin. A round head with a pencil marks when you started typing; its stem stands
+/// on the row's hairline, and a thicker stretch of that line runs until you pressed Return.
+struct NotePin: View {
+    /// How wide, in points, the typing took on the row.
+    let span: Double
+    let typing: Bool
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Capsule().fill(Palette.note.opacity(typing ? 0.45 : 0.8))
+                .frame(width: max(3, span), height: 3)
+                .offset(x: 7, y: 17)
+            Rectangle().fill(Palette.note).frame(width: 1.5, height: 6).offset(x: 6.25, y: 12)
+            Circle()
+                .fill(Palette.note.opacity(typing ? 0.55 : 1))
+                .overlay(Image(systemName: "pencil").font(.system(size: 7.5, weight: .bold))
+                    .foregroundStyle(Color.adaptive(light: 0xFFFFFF, dark: 0x1C1C1E)))
+                .frame(width: 14, height: 14)
+        }
+        .frame(width: 14 + max(3, span), height: 22, alignment: .topLeading)
+    }
+}
+
+/// MOCKUP: a note on the Notes row as an outlined chip with a pencil, lighter than the solid speaker turns and with
+/// round ends. Dashed while the note is still being typed.
+struct NoteChip: View {
+    let typing: Bool
+
+    var body: some View {
+        Capsule()
+            .fill(Palette.note.opacity(0.14))
+            .overlay(
+                Capsule().strokeBorder(Palette.note, style: StrokeStyle(lineWidth: 1.25, dash: typing ? [3, 2] : []))
+            )
+            .overlay(alignment: .leading) {
+                Image(systemName: "pencil").font(.system(size: 8, weight: .semibold)).foregroundStyle(Palette.note)
+                    .padding(.leading, 5)
+            }
     }
 }
 

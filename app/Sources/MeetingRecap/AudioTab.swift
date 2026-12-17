@@ -147,7 +147,7 @@ struct TalkTime: View {
             ForEach(0..<sample.speakerCount, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
-                        Circle().fill(Palette.speaker(index)).frame(width: 8, height: 8)
+                        TimelineBlock(color: Palette.speaker(index), pattern: PatternSet.speaker(index)).frame(width: 16, height: 10)
                         Text(Palette.speakerName(index) + (index == 0 ? " (you)" : ""))
                         Spacer()
                         Text("\(Int((totals[index] / sum * 100).rounded()))%").foregroundStyle(.secondary).monospacedDigit()

@@ -25,7 +25,8 @@ fi
 MEETING_RECAP_RUN=1 scripts/bundle.sh
 app="$PWD/.build/MeetingRecap.app"
 
-if ! osascript -e 'on run argv' -e 'tell application "Finder" to open POSIX file (item 1 of argv)' -e 'end run' \
+if ! osascript -e 'on run argv' -e 'set f to POSIX file (item 1 of argv) as alias' \
+    -e 'tell application "Finder" to open f' -e 'end run' \
     "$app" >/dev/null; then
     echo "Couldn't ask Finder to open the app. If macOS denied it, allow the terminal's app to control Finder in" >&2
     echo "System Settings > Privacy & Security > Automation, or open this in Finder by hand:" >&2

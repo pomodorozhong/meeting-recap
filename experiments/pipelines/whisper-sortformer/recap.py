@@ -145,12 +145,14 @@ def python_stage(out, name, script, *args):
 def peak_bytes(record):
     """A stage's peak: the larger of its process's peak footprint and MLX's own peak, since the footprint can miss
     memory the GPU holds; 0 for a stage run inside recap.py."""
-    return max(record.get("peak_footprint_bytes") or 0, record.get("mlx_peak_bytes") or 0)
+    return max(record.get(key) or 0 for key in ("peak_bytes", "peak_footprint_bytes", "mlx_peak_bytes"))
 
 
 def peaks(stages):
-    """The memory check written to stages.json: each stage's peak, the highest, and whether all stay under the limit."""
-    found = {name: record["peak_bytes"] for name, record in stages.items() if record.get("peak_bytes")}
+    """The memory check written to stages.json: each stage's peak, the highest, and whether all stay under the limit.
+
+    Each peak is worked out from the record, so a stage recorded before `peak_bytes` existed still counts."""
+    found = {name: peak_bytes(record) for name, record in stages.items() if peak_bytes(record)}
     highest = max(found, key=found.get, default=None)
     return {"stages": found, "highest_stage": highest, "highest_bytes": found.get(highest, 0),
             "limit_bytes": STAGE_LIMIT_BYTES, "within_limit": all(b < STAGE_LIMIT_BYTES for b in found.values())}
@@ -190,6 +192,7 @@ class Run:
                       outputs={f: sha256(self.out / f) for f in outputs})
         if peak_bytes(record):
             record["peak_bytes"] = peak_bytes(record)
+        self.stages["peaks"] = peaks({k: v for k, v in self.stages.items() if k in STAGES})
         write_atomic(self.stages_path, self.stages)
         print(f"[{name}] completed in {record['seconds']:.1f} s", flush=True)
 

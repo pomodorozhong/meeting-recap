@@ -326,6 +326,16 @@ class Runs(unittest.TestCase):
         self.assertEqual((check["highest_stage"], check["within_limit"]), ("summary", False))
         self.assertEqual(recap.peak_bytes({"peak_footprint_bytes": 2, "mlx_peak_bytes": 7}), 7)
 
+    def test_a_stage_recorded_without_peak_bytes_still_counts(self):
+        check = recap.peaks({"asr": {"mlx_peak_bytes": 6_600_000_000}, "summary": {"peak_bytes": 3_600_000_000}})
+        self.assertEqual((check["highest_stage"], check["within_limit"]), ("asr", False))
+
+    def test_summarize_updates_the_memory_check(self):
+        self.assertEqual(self.main("run", str(self.audio), str(self.out), "--no-summary"), 0)
+        self.assertNotIn("summary", self.stages()["peaks"]["stages"])
+        self.assertEqual(self.main("summarize", str(self.out)), 0)
+        self.assertEqual(self.stages()["peaks"]["stages"]["summary"], 2)
+
     def test_who_is_the_default_diarizer(self):
         self.assertEqual(self.main("run", str(self.audio), str(self.out), "--no-summary"), 0)
         self.assertTrue((self.out / "who.raw.json").exists())

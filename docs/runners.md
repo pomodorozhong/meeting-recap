@@ -18,6 +18,8 @@ All runs so far used macOS 26.6.2, Apple M2 Pro, 16 GB, Swift 6.3.3.
 
 Each Python runner's folder is a uv project, with a `pyproject.toml` and a committed `uv.lock`; run it from the repository root with `uv run --project <folder>`. The locks were made on 2026-10-29, after the 2026-10-24 experiments, so they don't record the package versions those runs used.
 
+The runners download Hugging Face models by commit hash, which writes no ref, so `hf cache prune` would delete every one of them as detached ([#138](https://github.com/pomodorozhong/meeting-recap/issues/138)). After a runner downloads a model, run the pipeline's [`keep_models.py`](../experiments/pipelines/whisper-sortformer/README.md#setup-once-needs-the-network), which gives each cached snapshot the repository pins a `meeting-recap-…` ref so prune keeps it. Remove a model on purpose with `hf cache rm`.
+
 Input audio for all runners is 16 kHz mono WAV:
 
 ```bash

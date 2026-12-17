@@ -63,8 +63,6 @@ def thinking_tags(name):
     return THINKING_TAGS.get(name, (THINK_START, THINK_END))
 
 
-# The three cells of the Audio8 reruns where Turbo's two long english-audit lines made the recap loop (#115).
-
 # Step 1's candidates, in the order a combined name lists them.
 FIXES = {
     "cap-8k": f"output cap of {CAP_TOKENS} tokens instead of {MAX_TOKENS}",

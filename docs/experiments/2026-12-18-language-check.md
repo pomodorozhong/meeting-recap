@@ -1,8 +1,8 @@
 # 2026-12-18: a warning when `--language` looks wrong
 
-**Status:** planned
+**Status:** complete
 
-**Outcome:** pending.
+**Outcome:** the check passed for all three recognizers on both collections: no false warning on any of the 16 spoken recordings, including the eight Mandarin calls with English terms and the two with long digital pauses, and a warning on all 16 with the wrong language. All 98 windows were heard as the recording's own language. It adds about 3 seconds per recording and doesn't change the transcript, so the transcript stage keeps it for full Whisper, Turbo and Qwen3-ASR.
 
 ## Reproduce
 
@@ -14,7 +14,7 @@
 
 - **It needs:** `FIXTURES`, a verified collection built by [`collection.py`](../../experiments/synthetic-call/README.md#seventeen-recording-collection). This runs on both: the original voices (`collection.py --voices original`) and Audio8 (decision 26). `RESULTS` is a folder outside Git.
 - **It writes:** one JSON per collection and recognizer, with each recording's windows, the language each window was heard as, and whether the check warns with the recording's own language and with the other one.
-- **Takes about:** not run yet; a few seconds per recording.
+- **Takes about:** about 3 seconds per recording once the model is loaded (median 3.0 to 6.1 s per recognizer), and 2 to 4 minutes per collection and recognizer with loading, measured while other model jobs shared the machine.
 - **By hand:** nothing.
 - **Expect to differ:** nothing on the same machine and MLX build; language detection is deterministic.
 
@@ -50,23 +50,38 @@ Since the detection doesn't depend on the setting, each recording is checked onc
 
 ### Changes to the plan
 
-None yet.
+None.
 
 ## Results
 
-Not run yet.
+Each collection has 16 spoken recordings (the 12 s of digital silence skips recognition and so the check). Recordings under 2.5 minutes get fewer than five windows, so the original voices gave 47 windows and Audio8 51.
+
+| Collection | Recognizer | Windows heard as the other language | False warnings (right language) | Warnings with the wrong language |
+| --- | --- | ---: | ---: | ---: |
+| Original voices | Full Whisper | 0 of 47 | 0 of 16 | 16 of 16 |
+| Original voices | Turbo Q4 | 0 of 47 | 0 of 16 | 16 of 16 |
+| Original voices | Qwen3-ASR 0.6B | 0 of 47 | 0 of 16 | 16 of 16 |
+| Audio8 | Full Whisper | 0 of 51 | 0 of 16 | 16 of 16 |
+| Audio8 | Turbo Q4 | 0 of 51 | 0 of 16 | 16 of 16 |
+| Audio8 | Qwen3-ASR 0.6B | 0 of 51 | 0 of 16 | 16 of 16 |
+
+- **Mandarin with English terms:** every window of the eight Mandarin calls was heard as Mandarin. On Audio8, full Whisper's lowest probability for the right language in any window was 0.85; the next lowest were 0.94 and above.
+- **Long pauses and remixes:** onboarding and stocktake, with long digital pauses, and the two remixes (a quieter speaker with noise, overlapping speech) gave no false warning. The windows sit inside speech, so none landed in a pause.
+- **Qwen3-ASR** named only Mandarin or English for every window, so no window counted for neither.
+
+**Limits.** These are generated voices reading scripts in one language each. Calls that change language between speakers, real rooms and long real calls aren't tested; on a long call five windows cover a smaller share.
 
 ## Runtime and memory
 
-Not run yet. The check's time per recording is recorded with each result.
+The check ran in its own process here, one recognizer at a time, while other model jobs shared the machine, so times are upper bounds. Median time per recording was 3.0 to 3.2 s for full Whisper and Turbo and 4.8 to 6.1 s for Qwen3-ASR; the slowest single recordings (up to 44 s) coincided with the other jobs. MLX's peak was 3.94 GB for full Whisper, 1.33 GB for Turbo and 3.14 GB for Qwen3-ASR, the models themselves plus 30 seconds of audio, below each stage's peak when transcribing, so the check doesn't raise the stage's peak.
 
 ## Decision
 
-Pending.
+The transcript stage keeps the check for all three recognizers (decision rule met). `recap.py run` prints the warning and goes on; it doesn't stop the run, since the transcript is still the one the user asked for.
 
 ## Open questions
 
-- Calls that change language between speakers.
+- Calls that change language between speakers: the check warns only when most windows name the other language, so a call that is mostly English with `--language zh` warns, and an even mix may not.
 - Long real calls, where five windows cover a smaller share of the call.
 
 ## Where this ran

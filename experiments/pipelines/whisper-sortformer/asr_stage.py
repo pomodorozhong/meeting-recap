@@ -275,7 +275,102 @@ def qwen(samples, model, language):
         report["segments"] = [whole_chunk(result, len(samples) / 16000)]
     punctuated(report["segments"])
     return {"model": repo, "model_revision": revision, "aligner": "@".join(QWEN_ALIGNER),
-            "elapsed_seconds": time.time() - started, **report}
+            "elapsed_seconds": time.time() - started, **report}, path
+
+
+# The language check (#53): after the transcript is written, the recognizer names the spoken language of a few
+# windows of speech, and the stage warns when most of them name the other language the pipeline offers. It reads only
+# the audio, so the transcript is the same with or without it.
+CHECK_WINDOWS = 5
+CHECK_SECONDS = 30
+OTHER_LANGUAGE = {"zh": "en", "en": "zh"}
+LANGUAGE_NAMES = {"zh": "Mandarin", "en": "English"}
+
+
+def check_windows(spans, rate, count=CHECK_WINDOWS, seconds=CHECK_SECONDS):
+    """Up to `count` windows of `seconds` (half-open sample ranges), spread evenly over the speech spans, each inside
+    one span, so none falls in a long digital pause. Fewer when there is less speech; a span shorter than a window is
+    used whole."""
+    window = seconds * rate
+    total = sum(b - a for a, b in spans)
+    if not total:
+        return []
+    windows, number = [], max(1, min(count, total // window))
+    for index in range(number):
+        position = (index + 0.5) * total / number
+        for a, b in spans:
+            if position < b - a:
+                start = min(max(a, a + int(position) - window // 2), max(a, b - window))
+                windows.append((start, min(b, start + window)))
+                break
+            position -= b - a
+    return windows
+
+
+def as_float(samples):
+    import numpy as np
+
+    if np.issubdtype(samples.dtype, np.integer):
+        return np.asarray(samples, dtype=np.float32) / float(np.iinfo(samples.dtype).max + 1)
+    return np.asarray(samples, dtype=np.float32)
+
+
+def whisper_languages(samples, windows, path):
+    """Whisper's language for each window, between Mandarin and English only (the choices `--language` offers), with
+    both probabilities. Reuses the model mlx_whisper.transcribe loaded, or loads it."""
+    import importlib
+
+    import mlx.core as mx
+    from mlx_whisper.audio import N_FRAMES, log_mel_spectrogram, pad_or_trim
+
+    # the module, not the package's function of the same name
+    model = importlib.import_module("mlx_whisper.transcribe").ModelHolder.get_model(path, mx.float16)
+    found = []
+    for first, last in windows:
+        mel = log_mel_spectrogram(as_float(samples[first:last]), n_mels=model.dims.n_mels)
+        _, probs = model.detect_language(pad_or_trim(mel, N_FRAMES, axis=-2).astype(mx.float16))
+        top = max(probs, key=probs.get)
+        found.append({"start_samples": first, "end_samples": last, "zh": round(probs["zh"], 4),
+                      "en": round(probs["en"], 4), "top": top,
+                      "detected": "zh" if probs["zh"] >= probs["en"] else "en"})
+    return found
+
+
+def qwen_languages(samples, windows, path):
+    """Qwen3-ASR's language for each window, transcribed with no language given; one it names other than Mandarin or
+    English counts for neither."""
+    from mlx_qwen3_asr import transcribe
+
+    names = {name: code for code, name in QWEN_LANGUAGES.items()}
+    found = []
+    for first, last in windows:
+        named = transcribe(as_float(samples[first:last]), model=path).language
+        found.append({"start_samples": first, "end_samples": last, "top": named, "detected": names.get(named)})
+    return found
+
+
+def verdict(windows, language):
+    """The check's record: the windows, the language most of them name, and a warning when that is the other one."""
+    votes = [w["detected"] for w in windows if w["detected"] in OTHER_LANGUAGE]
+    other = OTHER_LANGUAGE[language]
+    against = sum(vote == other for vote in votes)
+    detected = other if against * 2 > len(votes) else language if (len(votes) - against) * 2 > len(votes) else None
+    warning = None
+    if votes and detected == other:
+        warning = (f"the recording sounds like {LANGUAGE_NAMES[other]} ({against} of {len(votes)} windows), but "
+                   f"--language {language} was given; if it is {LANGUAGE_NAMES[other]}, rerun with --language {other}")
+    return {"language": language, "detected": detected, "windows": windows, "warning": warning}
+
+
+def language_check(samples, rate, language, model, path):
+    """Check the declared language against the recognizer's own detection; never fails the stage."""
+    try:
+        windows = check_windows(speech_spans(samples, rate), rate)
+        found = (qwen_languages if is_qwen(model) else whisper_languages)(samples, windows, path)
+        return verdict(found, language)
+    except Exception as error:  # the transcript is already written; a failed check must not lose it
+        return {"language": language, "detected": None, "windows": [], "warning": None,
+                "error": f"{type(error).__name__}: {error}"}
 
 
 def main(wav, out, language="zh", model="large-v3", pause_mode="whole"):
@@ -304,7 +399,8 @@ def main(wav, out, language="zh", model="large-v3", pause_mode="whole"):
         return
     cache_limit = limit_mlx_cache()
     if is_qwen(model):
-        record = qwen(samples, model, language)
+        record, path = qwen(samples, model, language)
+        record["language_check"] = language_check(samples, rate, language, model, path)
         record.update(language=language, settings={**QWEN_SETTINGS, "language": QWEN_LANGUAGES[language],
                                                   "digital_pauses": pause_mode},
                       spans_samples=spans, mlx_peak_bytes=mlx_peak_bytes(), mlx_cache_limit_bytes=cache_limit)
@@ -335,11 +431,13 @@ def main(wav, out, language="zh", model="large-v3", pause_mode="whole"):
             segments.extend({"start": s["start"] + offset, "end": s["end"] + offset, "text": s["text"],
                              "words": [{"word": w["word"], "start": w["start"] + offset, "end": w["end"] + offset}
                                        for w in s.get("words", [])]} for s in result["segments"])
+    elapsed = time.time() - started
+    check = language_check(samples, rate, language, model, path)
     with open(out, "w", encoding="utf-8") as handle:
         json.dump({"model": repo, "model_revision": revision, "language": language, "settings": settings,
-                   "spans_samples": spans, "elapsed_seconds": time.time() - started, "mlx_peak_bytes": mlx_peak_bytes(),
-                   "mlx_cache_limit_bytes": cache_limit, "text": " ".join(texts), "segments": segments},
-                  handle, ensure_ascii=False, indent=1)
+                   "spans_samples": spans, "elapsed_seconds": elapsed, "mlx_peak_bytes": mlx_peak_bytes(),
+                   "mlx_cache_limit_bytes": cache_limit, "language_check": check, "text": " ".join(texts),
+                   "segments": segments}, handle, ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":

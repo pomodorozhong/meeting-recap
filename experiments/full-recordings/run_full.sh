@@ -1,9 +1,11 @@
 #!/bin/zsh
 # Sortformer + Whisper Large v3 (Chinese forced) on full recordings.
 # Env: WHISPERKIT_CLI, FLUIDAUDIO_CLI (fluidaudiocli built from FluidAudio ea50062), WHISPER_MODEL_DIR, OUT
+# Optional: LANGUAGE forces Whisper's language (default zh); set LANGUAGE=en for English recordings.
 # Args: 16 kHz mono WAV files
 set -eu
 W=${WHISPERKIT_CLI:?}; C=${FLUIDAUDIO_CLI:?}; M=${WHISPER_MODEL_DIR:?}; OUT=${OUT:?Set OUT to a private dataset run directory}
+LANGUAGE=${LANGUAGE:-zh}
 # Outputs are named after each file's basename: refuse two inputs with one name, or outputs from an earlier
 # run, before any model starts, so no result is silently replaced.
 typeset -A seen
@@ -19,5 +21,5 @@ t() { name=$1; shift; mkdir -p $OUT/$name; { /usr/bin/time -l "$@" > $OUT/$name/
 for wav in "$@"; do
   r=$(basename $wav .wav)
   t sortformer_$r $C sortformer $wav --output $OUT/sortformer_$r.json
-  t whisper_$r $W transcribe --audio-path $wav --model-path $M --language zh --use-prefill-prompt --chunking-strategy vad --word-timestamps --report --report-path $OUT/whisper_$r
+  t whisper_$r $W transcribe --audio-path $wav --model-path $M --language $LANGUAGE --use-prefill-prompt --chunking-strategy vad --word-timestamps --report --report-path $OUT/whisper_$r
 done

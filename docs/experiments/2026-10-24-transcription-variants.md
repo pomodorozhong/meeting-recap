@@ -48,6 +48,8 @@ Breeze-ASR-25 was too slow through transformers, so both models were run again t
 | Whisper Large v3 | `mlx-community/whisper-large-v3-mlx` at `49e6aa286ad60c14352c404340ded53710378a11` | 2.6 min (0.12×) | 8.9 min (0.14×) | 2.6–3.6 GB |
 | Breeze-ASR-25 | `eoleedi/Breeze-ASR-25-mlx` at `172151e3fd93ab6dc841d639f23dd48b24bc8301` | 5.7 min (0.25×) | 14.4 min (0.22×) | 3.3–3.6 GB |
 
+**Peak memory here is the maximum resident set** from `/usr/bin/time -l`, which counts little of the GPU's memory. Full Whisper's real peak is higher: 5.4 to 5.8 GB with MLX's cache capped, as the pipeline runs it, and up to 12.4 GB uncapped ([2026-12-18 follow-up](2026-12-18-recognizer-memory.md)). Use those for a memory budget, not these.
+
 Settings: mlx-whisper 0.4.2, `language=zh`, word timestamps, `condition_on_previous_text=False`. Each run overlapped another job (a Swift build or a Sortformer run), so the times are upper bounds and not a fair speed comparison between the two models.
 
 Over the full 87 minutes, Breeze again wrote Traditional characters (0.1% of CJK characters change under `s2tw`, against 14% for Whisper) and produced fewer segments with no CJK (9 against 25). Text accuracy was not compared: the planned listening review was dropped, and comparing the two models' text is left for its own experiment.

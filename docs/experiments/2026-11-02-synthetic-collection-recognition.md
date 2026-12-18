@@ -74,7 +74,7 @@ The 17 audio files span 33.76 minutes. Two WAVs are byte-identical to the trial'
 
 ## Runtime and memory
 
-One inference process ran at a time on the M2 Pro with 16 GB. Timings include process startup, model load and device teardown, measured with `/usr/bin/time -l`. The desktop was in normal use, a two-job Swift compilation overlapped part of the early English audit and silence timing, and toolchain caches were warm. These are individual observations on this machine, not latency guarantees.
+One inference process ran at a time on the M2 Pro with 16 GB. Timings include process startup, model load and device teardown, measured with `/usr/bin/time -l`. The desktop was in normal use, a two-job Swift compilation overlapped part of the early English audit and silence timing, and toolchain caches were warm. These are individual observations on this machine, not latency guarantees. Peak process footprint here counts MLX's cache of freed buffers, which was uncapped: with the 1 GB cap the pipeline uses, full Whisper's footprint on the same call is 5.2 GB, and the stage needs 5.4 GB ([2026-12-18 follow-up](2026-12-18-recognizer-memory.md)).
 
 | ASR, script-matched language | Median wall time, 17 fixtures | Total stage time | Peak process footprint | Fastest on |
 | --- | ---: | ---: | ---: | --- |

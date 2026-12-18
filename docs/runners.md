@@ -54,12 +54,12 @@ uv run --project experiments/mlx experiments/mlx/run.py recording-16k.wav breeze
 - Arguments: WAV, output path, Hugging Face repo, language (default `zh`). Decoding uses `condition_on_previous_text=False` to limit repetition loops.
 - The two listed repositories use the exact revisions in the table. The runner resolves that snapshot first, checks its revision, and passes its local path to MLX; the output records `model_revision`. An unlisted model requires `--revision <full-40-character-commit>`, which also permits an explicit revision for a listed model. Branch and tag names are refused.
 - Set `HF_HUB_OFFLINE=1` when that exact revision is already cached. If it is missing, the runner fails rather than loading another cached version.
-- Wrap in `/usr/bin/time -l` to record wall time and peak memory for the run spec.
+- Wrap in `/usr/bin/time -l` to record wall time and peak memory for the run spec. Quote its peak memory footprint, not the maximum resident set, and for MLX runners also MLX's own peak with the cache capped ([why](experiments/2026-12-18-recognizer-memory.md)).
 
 Results from the [MLX follow-up](experiments/2026-10-24-transcription-variants.md#follow-up-whisper-and-breeze-through-mlx-2026-10-29) on 87 minutes of audio:
 
-- Breeze-ASR-25 through MLX ran at about 0.22–0.25× real time (5.7 min for 22 min, 14.4 min for 65 min), against about 8× real time through transformers on MPS. Peak memory was 3.3–3.6 GB.
-- Whisper Large v3 through MLX ran at about 0.12–0.14× real time with 2.6–3.6 GB peak memory.
+- Breeze-ASR-25 through MLX ran at about 0.22–0.25× real time (5.7 min for 22 min, 14.4 min for 65 min), against about 8× real time through transformers on MPS. Its maximum resident set was 3.3–3.6 GB, which undercounts MLX's memory.
+- Whisper Large v3 through MLX ran at about 0.12–0.14× real time with a 2.6–3.6 GB maximum resident set, which undercounts MLX's memory: count the larger of the peak footprint and `mlx_peak_bytes` with MLX's cache capped, 5.4–5.8 GB for full Whisper's pipeline stage ([2026-12-18](experiments/2026-12-18-recognizer-memory.md)).
 - Breeze writes Traditional characters (0.1% of CJK characters change under OpenCC `s2tw`); Whisper's output had 14% that change, so it still needs conversion.
 
 ## `experiments/hushscribe-harness/`

@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -106,7 +107,11 @@ def snapshot(repo, revision, allow_patterns=None):
     path = snapshot_download(repo_id=repo, revision=revision, allow_patterns=allow_patterns)
     if Path(path).name != revision:
         raise ValueError(f"{repo} snapshot {Path(path).name} does not match the pinned revision {revision}")
-    keep(path)
+    try:
+        keep(path)
+    except OSError as error:  # a read-only cache must not stop a run that used to work; prune just won't spare it
+        print(f"warning: could not write the {keep_ref(revision)} ref for {repo}, so `hf cache prune` may delete "
+              f"this snapshot: {error}", file=sys.stderr)
     return path
 
 
@@ -136,9 +141,10 @@ def keep(path):
     if ref.is_file() and ref.read_text() == revision:
         return ref
     ref.parent.mkdir(exist_ok=True)
-    # No trailing newline: the cache scan compares the file's whole text with the snapshot folder's name. Written
-    # beside the ref and renamed over it, so a reader never sees half a ref.
-    partial = ref.with_name(f"{ref.name}.{os.getpid()}.partial")
+    # No trailing newline: the cache scan compares the file's whole text with the snapshot folder's name. Written in
+    # the repository folder, outside refs/ (the scan reads every file there as a ref, so a leftover would hide the
+    # repository from `hf cache`), and renamed over the ref on the same filesystem, so a reader never sees half a ref.
+    partial = ref.parent.parent / f".{ref.name}.{os.getpid()}.partial"
     partial.write_text(revision)
     partial.replace(ref)
     return ref

@@ -771,6 +771,25 @@ class KeepPinnedModels(unittest.TestCase):
                          ["meeting-recap-111111111111", "meeting-recap-222222222222"])
         self.assertEqual(self.refs()[("example/two", "2" * 40)], {"meeting-recap-222222222222"})
 
+    def test_a_cache_without_write_access_warns_and_still_returns_the_snapshot(self):
+        repo, revision = pins.SUMMARY_REPO, pins.SUMMARY_REVISION
+        snapshot = self.cached(repo, revision)
+        folder = snapshot.parent.parent
+        folder.chmod(0o555)
+        self.addCleanup(folder.chmod, 0o755)
+        error = io.StringIO()
+        with mock.patch("huggingface_hub.snapshot_download", return_value=str(snapshot)), \
+                contextlib.redirect_stderr(error):
+            self.assertEqual(pins.snapshot(repo, revision), str(snapshot))
+        self.assertIn("could not write the meeting-recap-", error.getvalue())
+        with self.assertRaises(OSError):
+            pins.keep(snapshot)
+
+    def test_keep_leaves_nothing_but_the_ref_in_refs(self):
+        ref = pins.keep(self.cached("example/clean", "3" * 40))
+        self.assertEqual([p.name for p in ref.parent.iterdir()], [ref.name])
+        self.assertEqual([p.name for p in ref.parent.parent.iterdir() if p.name.endswith(".partial")], [])
+
     def test_keep_refuses_a_path_that_is_not_a_cached_snapshot(self):
         for path in [self.home, self.home / "snapshots" / "main", self.home / "snapshots" / ("1" * 40)]:
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "not a cached Hugging Face snapshot"):

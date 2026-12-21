@@ -18,6 +18,7 @@ Private material lives in the review dataset outside the checkout, at `$MEETING_
 - Record each decision as a numbered entry in `docs/decisions.md`.
 - Conventional Commits.
 - Pin models and dependencies by revision or hash.
+- A Hugging Face model downloaded by commit hash gets no ref, so `hf cache prune` deletes it. After code downloads a new pinned model, commit its hash in a tracked file under `experiments/` and run `uv run --project experiments/pipelines/whisper-sortformer experiments/pipelines/whisper-sortformer/keep_models.py` once to give it a ref ([docs/runners.md](docs/runners.md)). Never run `hf cache prune` without `--dry-run`; remove a model on purpose with `hf cache rm`.
 - Python tools run with `uv` or the standard library. A folder whose Python needs packages is its own uv project: a `pyproject.toml` (`package = false`) and a committed `uv.lock` beside its scripts, run with `uv run --project <folder>` from the repository root or `uv run` inside it. Rerun `uv lock` there after changing its dependencies. Never add a `pyproject.toml` at the repository root; `app/` will be its own project too.
 - After changing the skill, run its tests from the repository root (they use generated audio only):
 

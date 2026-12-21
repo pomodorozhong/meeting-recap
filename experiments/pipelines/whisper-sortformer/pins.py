@@ -2,6 +2,8 @@
 import hashlib
 import json
 import os
+import re
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -99,13 +101,53 @@ def check_weights(diarizer):
 
 
 def snapshot(repo, revision, allow_patterns=None):
-    """Local path of the exact revision; with HF_HUB_OFFLINE=1 it must already be cached."""
+    """Local path of the exact revision, named with a ref (`keep`); with HF_HUB_OFFLINE=1 it must already be cached."""
     from huggingface_hub import snapshot_download
 
     path = snapshot_download(repo_id=repo, revision=revision, allow_patterns=allow_patterns)
     if Path(path).name != revision:
         raise ValueError(f"{repo} snapshot {Path(path).name} does not match the pinned revision {revision}")
+    try:
+        keep(path)
+    except OSError as error:  # a read-only cache must not stop a run that used to work; prune just won't spare it
+        print(f"warning: could not write the {keep_ref(revision)} ref for {repo}, so `hf cache prune` may delete "
+              f"this snapshot: {error}", file=sys.stderr)
     return path
+
+
+# #138: a download by commit hash writes no ref (only a branch or tag name gets one, such as refs/main), so
+# `hf cache prune` counts the snapshot as detached and deletes it. A ref of the project's own keeps it. One ref per
+# pinned revision, so two experiments that pin different revisions of one repository keep both.
+KEEP_REF_PREFIX = "meeting-recap-"
+COMMIT_HASH = re.compile(r"[0-9a-f]{40}")
+
+
+def keep_ref(revision):
+    return KEEP_REF_PREFIX + revision[:12]
+
+
+def keep(path):
+    """Write refs/meeting-recap-<short hash> beside the cached snapshot at `path`; returns the ref's path.
+
+    The ref is a file in the repository's cache folder (`models--<org>--<name>/refs/`) holding the commit hash, as
+    huggingface_hub writes refs/main. That layout has no public API, so a test checks that the library's cache scan
+    reads the ref and its prune keeps the snapshot. Removing the model on purpose with `hf cache rm` deletes the ref too.
+    """
+    snapshot_path = Path(path)
+    revision = snapshot_path.name
+    if snapshot_path.parent.name != "snapshots" or not COMMIT_HASH.fullmatch(revision) or not snapshot_path.is_dir():
+        raise ValueError(f"{snapshot_path} is not a cached Hugging Face snapshot (<repo>/snapshots/<commit hash>)")
+    ref = snapshot_path.parent.parent / "refs" / keep_ref(revision)
+    if ref.is_file() and ref.read_text() == revision:
+        return ref
+    ref.parent.mkdir(exist_ok=True)
+    # No trailing newline: the cache scan compares the file's whole text with the snapshot folder's name. Written in
+    # the repository folder, outside refs/ (the scan reads every file there as a ref, so a leftover would hide the
+    # repository from `hf cache`), and renamed over the ref on the same filesystem, so a reader never sees half a ref.
+    partial = ref.parent.parent / f".{ref.name}.{os.getpid()}.partial"
+    partial.write_text(revision)
+    partial.replace(ref)
+    return ref
 
 
 # MLX keeps freed buffers in a cache that by default may grow to the GPU's recommended working set (12.7 GB on a

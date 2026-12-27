@@ -1,12 +1,13 @@
 """Transcribe the synthetic collection's fourteen scripted calls with Qwen3-ASR and its forced aligner (#113).
 
 Usage: uv run --locked --project experiments/qwen3-asr python experiments/qwen3-asr/run.py
-           FIXTURES RUNS --language declared|auto [--model 1.7b|0.6b]
+           FIXTURES RUNS --language declared|auto [--model 1.7b|0.6b|0.6b-zh-tw-q8]
 FIXTURES is the verified collection from experiments/synthetic-call/collection.py. Each call is written to
 RUNS/<call>/asr.json, in the shape score_transcripts.py reads and with word timestamps in the shape the pipeline's
 attach step reads. Calls whose report already exists are skipped. Run setup.sh once first: this runs offline, from
-the pinned snapshots only. Plan and results: docs/experiments/2026-12-01-qwen3-asr-synthetic.md, and for the 0.6B
-model docs/experiments/2026-12-04-qwen3-asr-0.6b-synthetic.md.
+the pinned snapshots only. Plan and results: docs/experiments/2026-12-01-qwen3-asr-synthetic.md, for the 0.6B
+model docs/experiments/2026-12-04-qwen3-asr-0.6b-synthetic.md, and for the 8-bit zh-TW fine-tune of the 0.6B (#154)
+docs/experiments/2026-12-28-qwen3-asr-0.6b-zh-tw-q8.md.
 """
 import argparse
 import hashlib
@@ -18,7 +19,10 @@ import time
 HERE = Path(__file__).resolve().parent
 SYNTHETIC = HERE.parent / "synthetic-call"
 MODELS = {"1.7b": {"repository": "Qwen/Qwen3-ASR-1.7B", "revision": "7278e1e70fe206f11671096ffdd38061171dd6e5"},
-          "0.6b": {"repository": "Qwen/Qwen3-ASR-0.6B", "revision": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0"}}
+          "0.6b": {"repository": "Qwen/Qwen3-ASR-0.6B", "revision": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0"},
+          # 8-bit weights; the package reads the bits from the snapshot's quantization_config.json.
+          "0.6b-zh-tw-q8": {"repository": "Maxkuo/Qwen3-ASR-0.6B-zh-TW-mlx-q8",
+                            "revision": "c5657d65ce884eaea33aaef61ea922cffb8c3b7e"}}
 MODEL = MODELS["1.7b"]
 ALIGNER = {"repository": "Qwen/Qwen3-ForcedAligner-0.6B", "revision": "c7cbfc2048c462b0d63a45797104fc9db3ad62b7"}
 # The package downloads only these files; the same patterns keep the pinned snapshots to what it loads.

@@ -265,6 +265,10 @@ def asr(out, language="zh", model="large-v3", split_pauses=False):
     stats["mlx_peak_bytes"] = data["mlx_peak_bytes"]
     if "skipped" in data:
         stats["skipped"] = data["skipped"]
+    warning = (data.get("language_check") or {}).get("warning")
+    if warning:  # #53: a wrong --language gives a translated or empty transcript with no error, so say so
+        stats["language_warning"] = warning
+        print(f"warning: {warning}", file=sys.stderr, flush=True)
     os.replace(partial, out / "asr.json")
     return stats
 

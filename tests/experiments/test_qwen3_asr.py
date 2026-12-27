@@ -153,6 +153,13 @@ class Memory(unittest.TestCase):
         self.assertEqual([(r["recording"], r["peak_gb"]) for r in rows], [("2", "5.85"), ("10", "4.5")])
         self.assertNotIn("review", "".join(lines))
 
+    def test_the_aligner_loads_with_no_cache_of_freed_buffers(self):
+        calls = Mock()
+        self.memory.load_aligner_first(calls.mx, calls.aligner)
+        self.assertEqual([c[0] for c in calls.mock_calls],
+                         ["mx.set_cache_limit", "aligner._ensure_loaded", "mx.clear_cache"])
+        calls.mx.set_cache_limit.assert_called_once_with(0)
+
     def test_a_time_report_without_a_footprint_is_refused(self):
         with self.assertRaisesRegex(ValueError, "footprint"):
             self.memory.footprint_gb("  111  maximum resident set size")

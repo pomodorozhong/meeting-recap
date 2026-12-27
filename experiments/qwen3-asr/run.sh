@@ -14,7 +14,8 @@
 # <run>-scores.json (score_transcripts.py) and <run>-rule.json (score_recognizer.py). Calls already transcribed
 # are skipped. Each RECORDING (any format ffmpeg reads) is then transcribed by memory.py in a process of its own, for its
 # time and peak memory, into <prefix>-recordings/<number>/, numbered in the order given. Those folders hold transcripts,
-# so keep RUNS private when a recording is. Run setup.sh once first.
+# so keep RUNS private when a recording is. With LOW_MEMORY=1 in the environment, memory.py loads the aligner first with
+# a smaller MLX cache, and the folder is <prefix>-recordings-low-memory/. Run setup.sh once first.
 set -eu
 usage="usage: $0 FIXTURES COLLECTION RUNS [--model 1.7b|0.6b|0.6b-zh-tw-q8 [RECORDING ...]]"
 model=1.7b
@@ -44,16 +45,20 @@ for language in declared auto; do
         "$runs/$prefix-$language" "$runs/$prefix-$language-scores.json" --output "$runs/$prefix-$language-rule.json"
 done
 number=0
+recordings="$runs/$prefix-recordings"
+low=()
+if [[ ${LOW_MEMORY:-} == 1 ]]; then recordings+=-low-memory; low=(--low-memory); fi
 for recording in "${@:6}"; do
     number=$((number + 1))
-    dest="$runs/$prefix-recordings/$number"
+    dest="$recordings/$number"
     [[ -f "$dest/done" ]] && continue
     echo "== Qwen3-ASR $model, recording $number"
     rm -rf "$dest" && mkdir -p "$dest"
     ffmpeg -nostdin -y -loglevel error -i "$recording" -ac 1 -ar 16000 -c:a pcm_f32le "$dest/audio.wav"
     # The environment's Python directly, not uv run: /usr/bin/time reports only the process it starts.
-    /usr/bin/time -l -o "$dest/time.txt" "$here/.venv/bin/python" "$here/memory.py" "$dest/audio.wav" "$dest" --model "$model"
+    /usr/bin/time -l -o "$dest/time.txt" "$here/.venv/bin/python" "$here/memory.py" "$dest/audio.wav" "$dest" --model "$model" \
+        ${low[@]+"${low[@]}"}
     rm "$dest/audio.wav" && touch "$dest/done"
 done
-[[ $number -eq 0 ]] || python3 "$here/memory.py" --summary "$runs/$prefix-recordings"
+[[ $number -eq 0 ]] || python3 "$here/memory.py" --summary "$recordings"
 echo "Rule results are in $runs/$prefix-declared-rule.json and $runs/$prefix-auto-rule.json. No hand step."

@@ -57,6 +57,33 @@ class CollectionTranscription(unittest.TestCase):
         self.download.assert_not_called()
         self.assertEqual(before, {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in before})
 
+    def test_each_setting_changes_only_its_own_option(self):
+        self.assertEqual(transcription.decoding_settings(), transcription.SETTINGS)
+        timed = transcription.decoding_settings(word_timestamps=True)
+        self.assertEqual({key for key in timed if timed[key] != transcription.SETTINGS[key]}, {"word_timestamps"})
+        fallback = transcription.decoding_settings(temperature_fallback=True)
+        self.assertEqual({key for key in fallback if fallback[key] != transcription.SETTINGS[key]}, {"temperature"})
+
+    def test_pipeline_settings_decode_with_fallback_temperatures_and_record_them(self):
+        settings = transcription.decoding_settings(word_timestamps=True, temperature_fallback=True)
+        transcription.transcribe_collection(self.fixtures, self.runs, settings)
+        for call in self.decoder.call_args_list:
+            self.assertEqual(call.kwargs["temperature"], (0.0, 0.2, 0.4, 0.6, 0.8, 1.0))
+            self.assertIs(call.kwargs["word_timestamps"], True)
+        report = json.loads((self.runs / "english/asr.json").read_text())
+        self.assertEqual(report["settings"], {**settings, "language": "en"})
+        self.decoder.reset_mock()
+        transcription.transcribe_collection(self.fixtures, self.runs, settings)
+        self.decoder.assert_not_called()
+
+    def test_a_report_from_another_setting_is_not_reused(self):
+        transcription.transcribe_collection(self.fixtures, self.runs)
+        self.decoder.reset_mock()
+        with self.assertRaisesRegex(ValueError, "stale ASR provenance"):
+            transcription.transcribe_collection(self.fixtures, self.runs,
+                                                transcription.decoding_settings(word_timestamps=True))
+        self.decoder.assert_not_called()
+
     def test_stale_report_prevents_any_decoding_or_output_mutation(self):
         transcription.transcribe_collection(self.fixtures, self.runs)
         stale = self.runs / "mandarin/asr.json"

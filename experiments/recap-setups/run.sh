@@ -5,9 +5,12 @@
 #
 #   experiments/recap-setups/run.sh REAL AUDIO8 OUT [FIX ...]
 #   experiments/recap-setups/run.sh step2 REAL OUT [--budget 5|9] [--check] [--capped-asr DIR ...]
+#   experiments/recap-setups/run.sh apple STEP3 OUT [apple.py options]
 #
 # run.sh is the experiment's one entry point (decision 11): `step2` runs step 2 through step2.sh, which says what it
-# takes and writes; anything else runs step 1, as follows.
+# takes and writes; `apple` builds the Swift helper and recaps step 3's synthetic transcripts with Apple's on-device
+# model (#70; apple.py says what it takes and writes, and the time report goes to OUT/apple.time); anything else runs
+# step 1, as follows.
 #
 # REAL is the folder of the 16 saved real-call pipeline outputs; AUDIO8 is the Audio8 reruns' output folder; OUT is
 # a folder outside the repository. With no FIX, the baseline and each single fix run in turn; name fixes (such as
@@ -20,8 +23,19 @@ if [ "${1:-}" = step2 ]; then
     shift
     exec "$(cd "$(dirname "$0")" && pwd)/step2.sh" "$@"
 fi
+if [ "${1:-}" = apple ]; then
+    shift
+    here=$(cd "$(dirname "$0")" && pwd)
+    [ $# -ge 2 ] || { echo "usage: $0 apple STEP3 OUT [apple.py options]" >&2; exit 2; }
+    case "$2/" in "$(cd "$here/../.." && pwd)"/*) echo "OUT must be outside the repository" >&2; exit 2 ;; esac
+    [ -x "$here/.venv/bin/python" ] || { echo "run $here/setup.sh first" >&2; exit 1; }
+    swift build -c release --package-path "$here/apple" > /dev/null  # offline, a few seconds
+    mkdir -p "$2"
+    exec /usr/bin/time -l -o "$2/apple.time" "$here/.venv/bin/python" "$here/apple.py" "$@"
+fi
 usage="usage: $0 REAL AUDIO8 OUT [FIX ...]
-       $0 step2 REAL OUT [--budget 5|9] [--check] [--capped-asr DIR ...]"
+       $0 step2 REAL OUT [--budget 5|9] [--check] [--capped-asr DIR ...]
+       $0 apple STEP3 OUT [apple.py options]"
 case "${1:-}" in -h|--help) echo "$usage"; exit 0 ;; esac
 [ $# -ge 3 ] || { echo "$usage" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)

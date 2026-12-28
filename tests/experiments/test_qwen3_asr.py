@@ -125,5 +125,45 @@ class Runner(unittest.TestCase):
         self.assertEqual(run.MODEL, run.MODELS["1.7b"])
 
 
+class Memory(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("qwen3_asr_memory", ROOT / "experiments/qwen3-asr/memory.py")
+        cls.memory = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {"run": run}):
+            spec.loader.exec_module(cls.memory)
+
+    def save(self, folder, footprint, mlx_peak, done=True):
+        folder.mkdir()
+        report = {**run.report(result(), "auto", "zh"), "audio_seconds": 960.0, "elapsed_seconds": 44.5,
+                  "peak_memory_gb": mlx_peak}
+        (folder / "asr.json").write_text(json.dumps(report))
+        (folder / "time.txt").write_text(f"  111  maximum resident set size\n  {footprint}  peak memory footprint\n")
+        if done:
+            (folder / "done").touch()
+
+    def test_the_peak_is_the_larger_of_footprint_and_mlx_and_no_text_is_printed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.save(root / "10", 4_100_000_000, 4.5)
+            self.save(root / "2", 5_850_000_000, 5.25)
+            self.save(root / "3", 1, 1, done=False)
+            header, *lines = self.memory.summary(root).split("\n")
+        rows = [dict(zip(header.split("\t"), line.split("\t"))) for line in lines]
+        self.assertEqual([(r["recording"], r["peak_gb"]) for r in rows], [("2", "5.85"), ("10", "4.5")])
+        self.assertNotIn("review", "".join(lines))
+
+    def test_the_aligner_loads_with_no_cache_of_freed_buffers(self):
+        calls = Mock()
+        self.memory.load_aligner_first(calls.mx, calls.aligner)
+        self.assertEqual([c[0] for c in calls.mock_calls],
+                         ["mx.set_cache_limit", "aligner._ensure_loaded", "mx.clear_cache"])
+        calls.mx.set_cache_limit.assert_called_once_with(0)
+
+    def test_a_time_report_without_a_footprint_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "footprint"):
+            self.memory.footprint_gb("  111  maximum resident set size")
+
+
 if __name__ == "__main__":
     unittest.main()
